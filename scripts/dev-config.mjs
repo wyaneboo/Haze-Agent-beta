@@ -541,7 +541,7 @@ export function createDevConfig({ root, env = process.env }) {
   return {
     execute,
     launchEnvironment() {
-      // Resolve the same precedence used by config show before Docker startup.
+      // Resolve the same precedence used by config show before launching the app.
       // The returned values are server-only and must never be logged wholesale.
       return { ...load().effective };
     },

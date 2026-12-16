@@ -12,9 +12,9 @@ const killMarker = '__DEV_STARTUP_KILL__';
 
 interface Scenario {
   sampleMode?: string;
+  smokeLedgerDb?: 'reachable' | 'unavailable';
   tty?: boolean;
   failAt?: number;
-  errorAt?: number;
   interruptAt?: number;
   exitCode?: number;
   signal?: 'SIGINT' | 'SIGTERM';
@@ -52,20 +52,42 @@ async function launch(scenario: Scenario = {}, args: string[] = []) {
     preload,
     `
 import childProcess from 'node:child_process';
+import fs from 'node:fs';
 import nodeModule, { syncBuiltinESMExports } from 'node:module';
+import net from 'node:net';
 import { EventEmitter } from 'node:events';
 import { PassThrough } from 'node:stream';
 
 const scenario = ${JSON.stringify(scenario)};
+if (scenario.smokeLedgerDb) {
+  const existsSync = fs.existsSync;
+  const envFile = ${JSON.stringify(resolve(root, 'smokeledger/.env'))};
+  const dependencies = ${JSON.stringify(['node_modules', 'vendor'].map((name) => resolve(root, 'smokeledger', name)))};
+  fs.existsSync = (path) => path !== envFile && (dependencies.includes(path) || existsSync(path));
+  net.createConnection = () => {
+    const socket = new EventEmitter();
+    socket.destroy = () => {};
+    queueMicrotask(() => {
+      if (scenario.smokeLedgerDb === 'reachable') socket.emit('connect');
+      else socket.emit('error', new Error('connection refused'));
+    });
+    return socket;
+  };
+}
 if (scenario.tty) {
   Object.defineProperty(process.stdout, 'isTTY', { value: true });
   Object.defineProperty(process.stdout, 'columns', { value: 80 });
   process.env.TERM = 'xterm';
 }
 if (scenario.consoleCommands) Object.defineProperty(process, 'stdin', { value: new PassThrough() });
+let smokeLedgerServing = false;
 globalThis.fetch = async (input) => {
   if (scenario.apiFailure) throw new TypeError('connection refused');
   const url = new URL(input);
+  if (url.pathname === '/health') {
+    if (!smokeLedgerServing) throw new TypeError('connection refused');
+    return Response.json({ status: 'ready', mode: 'live' });
+  }
   if (url.pathname === '/') return new Response('<html>Haze app</html>', { headers: { 'content-type': 'text/html' } });
   const responses = {
     '/api/health': { ok: true, mode: scenario.sampleMode ? 'live' : 'fixture', sampleMode: ['true', '1'].includes(scenario.sampleMode), watchers: [], hazeops: { scheduler: 'disabled', reason: 'fixture mode' } },
@@ -89,6 +111,7 @@ nodeModule.createRequire = (filename) => {
 let nextIndex = 0;
 childProcess.spawn = (command, args, options) => {
   const index = nextIndex++;
+  if (args[0] === 'scripts/serve-smokeledger.mjs') smokeLedgerServing = true;
   console.log(${JSON.stringify(callMarker)} + JSON.stringify({
     command, args, cwd: options.cwd, stdio: options.stdio,
     banner: options.env?.HAZE_DEV_BANNER,
@@ -118,13 +141,6 @@ childProcess.spawn = (command, args, options) => {
       process.emit(scenario.signal ?? 'SIGINT');
       return;
     }
-    if (scenario.errorAt === index) {
-      const error = new Error('spawn docker ENOENT');
-      error.code = 'ENOENT';
-      child.emit('error', error);
-      child.emit('close', -2, null);
-      return;
-    }
     const isVite = args[0]?.endsWith('vite.js');
     if (isVite && scenario.failAt !== index && !scenario.noReady) child.emit('message', {
       type: 'haze-dev-ready', local: ['http://localhost:5174/'], network: [],
@@ -150,8 +166,7 @@ syncBuiltinESMExports();
       '--import',
       pathToFileURL(preload).href,
       resolve(root, 'scripts/dev.mjs'),
-      // The sidecar's own spawns would shift the stubbed call order asserted below.
-      '--no-smokeledger',
+      ...(scenario.smokeLedgerDb ? [] : ['--no-smokeledger']),
       ...args,
     ],
     {
@@ -201,9 +216,9 @@ describe('root development startup', () => {
     expect(result.status).toBe(0);
     expect(result.output).toContain('haze>');
     expect(result.output).toContain('Haze commands');
-    expect(result.calls).toHaveLength(4);
-    expect(result.calls[3]?.stdio[0]).toBe('ignore');
-    expect(result.calls[3]?.args).not.toContain('--console');
+    expect(result.calls).toHaveLength(2);
+    expect(result.calls[1]?.stdio[0]).toBe('ignore');
+    expect(result.calls[1]?.args).not.toContain('--console');
     expect(result.output).toContain(killMarker + 'SIGINT');
   });
 
@@ -214,39 +229,33 @@ describe('root development startup', () => {
     expect(result.output).toContain('Cannot reach the app API');
   });
 
-  it('starts Zetaris, displays its status, builds, then launches Vite with CLI options', async () => {
+  it('builds and launches Vite with CLI options when Docker services are absent', async () => {
     const args = ['--port', '5174', '--host', '127.0.0.1'];
-    const result = await launch({}, args);
+    const result = await launch({ smokeLedgerDb: 'unavailable' }, args);
 
     expect(result.status).toBe(0);
-    expect(result.calls).toHaveLength(4);
-    expect(result.calls[0]).toMatchObject({
-      command: 'docker',
-      args: ['compose', '--progress', 'plain', 'up', '--detach'],
-      cwd: root,
-      stdio: ['inherit', 'pipe', 'pipe'],
-    });
-    expect(result.calls[1]).toMatchObject({
-      command: 'docker',
-      args: ['compose', 'ps', '--all', '--format', 'json'],
-    });
-    expect(result.calls[2]?.command).toBe(process.execPath);
-    expect(result.calls[2]?.args.slice(1)).toEqual([
+    expect(result.calls).toHaveLength(2);
+    expect(result.calls[0]?.command).toBe(process.execPath);
+    expect(result.calls[0]?.args.slice(1)).toEqual([
       '--silent',
       'run',
       'build',
     ]);
-    expect(result.calls[3]).toMatchObject({
+    expect(result.calls[1]).toMatchObject({
       command: process.execPath,
       cwd: resolve(root, 'frontend'),
       stdio: ['inherit', 'pipe', 'pipe', 'ipc'],
       banner: 'true',
+      sampleMode: 'false',
     });
-    expect(result.calls[3]?.args[0]?.replaceAll('\\', '/')).toMatch(
+    expect(result.calls[1]?.args[0]?.replaceAll('\\', '/')).toMatch(
       /\/vite\/bin\/vite\.js$/,
     );
-    expect(result.calls[3]?.args.slice(1)).toEqual(args);
-    expect(result.output).toMatch(/Zetaris platform[^\n]*STARTED/);
+    expect(result.calls[1]?.args.slice(1)).toEqual(args);
+    expect(result.output).toMatch(
+      /Zetaris platform[^\n]*MANUAL[^\n]*npm run docker:up/,
+    );
+    expect(result.output).toMatch(/SmokeLedger sidecar[^\n]*UNAVAILABLE/);
     expect(result.output).toMatch(/Haze TypeScript build[^\n]*BUILT/);
     expect(result.output).toMatch(/Haze web app[^\n]*READY/);
     expect(result.output).not.toContain('STARTING');
@@ -265,103 +274,38 @@ describe('root development startup', () => {
       expect(result.output.split(name)).toHaveLength(2);
   });
 
-  it.each([
-    {
-      failure: 'Docker Compose startup fails',
-      scenario: {
-        failAt: 0,
-        exitCode: 17,
-        outputAt: 0,
-        stderr: 'The Zetaris driver failed to start\n',
-      },
-      dockerCalls: 1,
-      diagnostic: 'The Zetaris driver failed to start',
-    },
-    {
-      failure: 'Docker is missing',
-      scenario: { errorAt: 0 },
-      dockerCalls: 1,
-      diagnostic: 'spawn docker ENOENT',
-    },
-    {
-      failure: 'Compose status inspection fails',
-      scenario: { failAt: 1, exitCode: 19 },
-      dockerCalls: 2,
-      diagnostic: 'docker exited with code 19.',
-    },
-    {
-      failure: 'a Zetaris container is unhealthy',
-      scenario: {
-        outputAt: 1,
-        stdout: JSON.stringify({
-          Service: 'api',
-          State: 'running',
-          Health: 'unhealthy',
-        }),
-      },
-      dockerCalls: 2,
-      diagnostic: 'api reported "unhealthy"',
-    },
-    {
-      failure: 'the Zetaris bootstrap job fails',
-      scenario: {
-        outputAt: 1,
-        stdout: JSON.stringify([
-          { Service: 'bootstrap', State: 'exited', ExitCode: 1 },
-        ]),
-      },
-      dockerCalls: 2,
-      diagnostic: 'bootstrap reported "failed (exit 1)"',
-    },
-  ])(
-    'skips Zetaris and starts the app when $failure',
-    async ({ scenario, dockerCalls, diagnostic }) => {
-      const result = await launch(scenario);
+  it('starts SmokeLedger alongside the app when PostgreSQL is reachable', async () => {
+    const result = await launch({ smokeLedgerDb: 'reachable' });
 
-      expect(result.status).toBe(0);
-      expect(result.calls).toHaveLength(dockerCalls + 2);
-      expect(result.calls.at(-1)?.sampleMode).toBe('false');
-      expect(result.output).toMatch(/Zetaris platform[^\n]*SKIPPED/);
-      expect(result.output).toContain(diagnostic);
-      expect(result.output).toMatch(/Haze TypeScript build[^\n]*BUILT/);
-      expect(result.output).toMatch(/Haze web app[^\n]*READY/);
-      expect(result.output).toContain('http://localhost:5174/');
-    },
-  );
+    expect(result.status).toBe(0);
+    expect(result.calls.every((call) => call.command !== 'docker')).toBe(true);
+    expect(result.calls).toContainEqual(
+      expect.objectContaining({ args: ['scripts/serve-smokeledger.mjs'] }),
+    );
+    expect(result.output).toMatch(/SmokeLedger sidecar[^\n]*READY/);
+  });
 
   it('does not launch Vite after a failed backend build', async () => {
-    const result = await launch({ failAt: 2, exitCode: 23 });
+    const result = await launch({ failAt: 0, exitCode: 23 });
 
     expect(result.status).toBe(23);
-    expect(result.calls).toHaveLength(3);
+    expect(result.calls).toHaveLength(1);
     expect(result.output).toContain('FAILED');
     expect(result.output).not.toContain('Haze web app: STARTING');
   });
 
   it('propagates the Vite process exit code', async () => {
-    const result = await launch({ failAt: 3, exitCode: 42 });
+    const result = await launch({ failAt: 1, exitCode: 42 });
 
     expect(result.status).toBe(42);
-    expect(result.calls).toHaveLength(4);
-  });
-
-  it('hides successful Compose progress instead of printing status history', async () => {
-    const result = await launch({
-      outputAt: 0,
-      stderr:
-        'Container zetaris-api-1 Starting\nContainer zetaris-api-1 Started\n',
-    });
-
-    expect(result.status).toBe(0);
-    expect(result.output).not.toContain('Container zetaris-api-1');
-    expect(result.output).toMatch(/Zetaris platform[^\n]*STARTED/);
+    expect(result.calls).toHaveLength(2);
   });
 
   it('keeps captured diagnostics visible when a startup command fails', async () => {
     const result = await launch({
-      failAt: 2,
+      failAt: 0,
       exitCode: 23,
-      outputAt: 2,
+      outputAt: 0,
       stdout: 'TypeScript build diagnostic\n',
       stderr: 'The backend could not compile\n',
     });
@@ -376,14 +320,14 @@ describe('root development startup', () => {
     const diagnostic = 'Error: Source file inventory differs: world_model';
     const result = await launch({
       tty: true,
-      failAt: 2,
+      failAt: 0,
       exitCode: 23,
-      outputAt: 2,
+      outputAt: 0,
       stderr: `${diagnostic}\n`,
     });
 
     expect(result.status).toBe(23);
-    expect(result.calls).toHaveLength(3);
+    expect(result.calls).toHaveLength(1);
     expect(result.output).toMatch(/Haze TypeScript build[^\n]*FAILED/);
     expect(result.output).toContain(diagnostic);
     const diagnosticPosition = result.output.lastIndexOf(diagnostic);
@@ -396,7 +340,7 @@ describe('root development startup', () => {
   it('preserves runtime lines and UTF-8 characters across output chunks', async () => {
     const bytes = [...Buffer.from('café warning\nfinal tail')];
     const result = await launch({
-      outputAt: 3,
+      outputAt: 1,
       afterReady: true,
       stdoutChunks: [bytes.slice(0, 4), bytes.slice(4, 8), bytes.slice(8)],
     });
@@ -405,28 +349,9 @@ describe('root development startup', () => {
     expect(result.output).toContain('café warning\nfinal tail\n');
   });
 
-  it('summarizes container health without printing another container table', async () => {
-    const result = await launch({
-      outputAt: 1,
-      stdout: [
-        JSON.stringify({ Service: 'api', State: 'running', Health: 'healthy' }),
-        JSON.stringify({ Service: 'bootstrap', State: 'exited', ExitCode: 0 }),
-        JSON.stringify({
-          Service: 'smokeledger-db',
-          State: 'exited',
-          ExitCode: 1,
-        }),
-      ].join('\n'),
-    });
-
-    expect(result.status).toBe(0);
-    expect(result.output).toContain('1 healthy, 1 completed');
-    expect(result.output).not.toContain('"Service"');
-  });
-
   it('preserves Vite help output without claiming the server is ready', async () => {
     const result = await launch(
-      { outputAt: 3, stdout: 'Vite command help\n', noReady: true },
+      { outputAt: 1, stdout: 'Vite command help\n', noReady: true },
       ['--help'],
     );
 
@@ -437,9 +362,8 @@ describe('root development startup', () => {
   });
 
   it.each([
-    { interruptAt: 0, signal: 'SIGINT' as const },
-    { interruptAt: 2, signal: 'SIGTERM' as const },
-    { interruptAt: 3, signal: 'SIGINT' as const },
+    { interruptAt: 0, signal: 'SIGTERM' as const },
+    { interruptAt: 1, signal: 'SIGINT' as const },
   ])(
     'forwards $signal during stage $interruptAt and stops startup',
     async (scenario) => {

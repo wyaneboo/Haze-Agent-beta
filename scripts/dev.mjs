@@ -11,12 +11,7 @@ import { createDevCommands, localAppUrl } from './dev-commands.mjs';
 import { createDevApi } from './dev-api.mjs';
 import { createDevConfig } from './dev-config.mjs';
 import { createSmokeLedgerSidecar } from './dev-smokeledger.mjs';
-import {
-  runDevTool,
-  terminateDevChild,
-  composeServiceState,
-  parseComposeStatus,
-} from './dev-process.mjs';
+import { runDevTool, terminateDevChild } from './dev-process.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const startedAt = Date.now();
@@ -167,7 +162,7 @@ function runCommand(
     activeChild = child;
     if (ipc) appChild = child;
     const capture = (stream, text) => {
-      // Keep bounded diagnostics even during a large first-time image pull.
+      // Bound the amount of child output retained for diagnostics.
       if (stream === 'stdout')
         stdout = (stdout + text).slice(-10 * 1024 * 1024);
       else stderr = (stderr + text).slice(-10 * 1024 * 1024);
@@ -255,64 +250,15 @@ async function main() {
   process.once('SIGINT', onInterrupt);
   process.once('SIGTERM', onTerminate);
   try {
-    starting(0);
-    if (sampleMode) {
-      finished(
-        'SKIPPED',
-        'Sample evidence from data/; Docker and Zetaris are not required',
-      );
-    } else {
-      try {
-        // Capture Compose progress so the panel is the only terminal renderer.
-        // Whole-project --wait does not handle the standalone bootstrap job.
-        const docker = await runCommand('docker', [
-          'compose',
-          '--progress',
-          'plain',
-          'up',
-          '--detach',
-        ]);
-        if (stopping) return;
-        const inspection = await runCommand('docker', [
-          'compose',
-          'ps',
-          '--all',
-          '--format',
-          'json',
-        ]);
-        if (stopping) return;
-        const counts = new Map();
-        for (const container of parseComposeStatus(inspection.stdout)) {
-          if (container.Service === 'smokeledger-db') continue;
-          const exited = container.State === 'exited';
-          const state = exited
-            ? composeServiceState(container)
-            : container.Health || container.State;
-          if (state === 'unhealthy' || (exited && container.ExitCode !== 0)) {
-            throw new Error(
-              `Zetaris container ${container.Service ?? container.Name} reported "${state}".`,
-            );
-          }
-          if (state) counts.set(state, (counts.get(state) ?? 0) + 1);
-        }
-        finished(
-          'STARTED',
-          [...counts].map(([state, count]) => `${count} ${state}`).join(', '),
-        );
-        const warnings = docker.stderr
-          .split(/\r?\n/)
-          .filter((line) => /\bwarn(?:ing)?\b/i.test(line));
-        if (warnings.length) log(warnings.join('\n'));
-      } catch (error) {
-        if (stopping) return;
-        finished('SKIPPED', 'Continuing Haze startup');
-        log(
-          [error.output?.trimEnd(), error.message].filter(Boolean).join('\n'),
-        );
-      }
-    }
+    display.update(
+      0,
+      sampleMode ? 'SKIPPED' : 'MANUAL',
+      sampleMode
+        ? 'Sample evidence from data/'
+        : 'Start with npm run docker:up',
+    );
 
-    // Starts alongside the build; its row reports independently of the stages below.
+    // Starts alongside the build when its dependencies are available.
     if (withSmokeLedger) void smokeLedger.start();
     else display.update(smokeLedgerRow, 'DISABLED', '--no-smokeledger');
 

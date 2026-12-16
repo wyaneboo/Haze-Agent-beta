@@ -1,15 +1,39 @@
 import { spawn } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import { createConnection } from 'node:net';
 import { resolve } from 'node:path';
 import { StringDecoder } from 'node:string_decoder';
+import { parseEnv } from 'node:util';
 import { runDevTool, terminateDevChild } from './dev-process.mjs';
 
 const READY_TIMEOUT_MS = 120_000;
 
+function postgresReachable(connectionString, signal) {
+  const url = URL.parse(connectionString ?? 'postgres://localhost:5433');
+  // The sidecar's Postgres client handles non-URL connection strings.
+  if (!url || !['postgres:', 'postgresql:'].includes(url.protocol)) return true;
+
+  const host = url.searchParams.get('host') || decodeURIComponent(url.hostname);
+  const port = Number(url.searchParams.get('port') || url.port || 5432);
+  const address = host.startsWith('/')
+    ? { path: resolve(host, `.s.PGSQL.${port}`) }
+    : { host: host.replace(/^\[(.*)\]$/, '$1') || 'localhost', port };
+  return new Promise((resolveProbe) => {
+    const socket = createConnection({
+      ...address,
+      signal: AbortSignal.any([signal, AbortSignal.timeout(1500)]),
+    });
+    socket.once('error', () => resolveProbe(false));
+    socket.once('connect', () => {
+      socket.destroy();
+      resolveProbe(true);
+    });
+  });
+}
+
 /**
- * Run the SmokeLedger sidecar next to the dev app: wait for its Postgres, install it on
- * first use, then start scripts/serve-smokeledger.mjs and report /health. Never fatal:
- * Haze runs without SmokeLedger, and its tools report the sidecar as unreachable.
+ * Start SmokeLedger next to the dev app when its configured store is available.
+ * The app can start while the sidecar installs, initializes, and reports health.
  */
 export function createSmokeLedgerSidecar({
   root,
@@ -65,6 +89,7 @@ export function createSmokeLedgerSidecar({
   async function start() {
     onStatus('STARTING');
     const existing = await health();
+    if (signal.aborted) return;
     if (existing) {
       onStatus(
         existing.status === 'ready' ? 'READY' : 'DEGRADED',
@@ -73,14 +98,19 @@ export function createSmokeLedgerSidecar({
       return;
     }
     try {
-      // The schema is created by the sidecar on boot, so its database must accept
-      // connections first; compose up already started it.
-      await runDevTool(
-        'docker',
-        ['compose', 'up', '--detach', '--wait', 'smokeledger-db'],
-        { cwd: root, signal, timeout: 120_000 },
-      );
       const cwd = resolve(root, 'smokeledger');
+      const envFile = resolve(cwd, '.env');
+      const hasEnv = existsSync(envFile);
+      const settings = hasEnv ? parseEnv(readFileSync(envFile, 'utf8')) : {};
+      if (
+        settings.SAMPLE_MODE !== 'true' &&
+        (settings.DB_MODE ?? 'postgres') === 'postgres' &&
+        !(await postgresReachable(settings.PG_URL, signal))
+      ) {
+        if (!signal.aborted)
+          onStatus('UNAVAILABLE', 'Start the configured PostgreSQL database');
+        return;
+      }
       if (
         !existsSync(resolve(cwd, 'node_modules')) ||
         !existsSync(resolve(cwd, 'vendor'))
@@ -92,7 +122,7 @@ export function createSmokeLedgerSidecar({
           { cwd: root, signal, timeout: 600_000, onOutput },
         );
       }
-      if (!existsSync(resolve(cwd, '.env')))
+      if (!hasEnv)
         onOutput(
           'SmokeLedger: smokeledger/.env not found; copy smokeledger/.env.example and fill it in.\n',
         );

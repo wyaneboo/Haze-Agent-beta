@@ -50,7 +50,7 @@ See the [task engine guide](docs/orchestration/general-engine.md) and [LangGraph
 
 ## 5. Setup
 
-Use **Node 24.22.1** and **npm 11.8.0**, as pinned in [.nvmrc](.nvmrc) and [package.json](package.json). The full dev launcher also needs running Docker Desktop and access to the issued Zetaris images.
+Use **Node 24.22.1** and **npm 11.8.0**, as pinned in [.nvmrc](.nvmrc) and [package.json](package.json). Running the live data services requires Docker Desktop and access to the issued Zetaris images.
 
 ```sh
 cp .env.example .env
@@ -64,11 +64,19 @@ Configure the Zetaris image references, `POSTGRES_PASSWORD` and `ZETARIS_ADMIN_P
 
 Live PM2.5 retrieval also needs `ZETARIS_API_KEY` and published evidence snapshots; follow the [source guide](docs/evidence/pm25-evidence-source.md) or [historical comparison workflow](docs/guides/historical-haze-comparison.md). Tasks read published data rather than refreshing it automatically.
 
+Start the Compose services for live data in a separate command.
+
+```sh
+npm run docker:up
+```
+
+Start the web app and API.
+
 ```sh
 npm run dev
 ```
 
-This starts Zetaris through Compose, builds the backend and starts Vite with shared APIs, normally at `http://localhost:5173`. At `haze>`, use `open` for the browser, `status` for readiness and `help` for commands. `Ctrl+C` at the idle prompt stops the app; `docker compose stop` stops Zetaris.
+`npm run dev` builds the backend and starts Vite with shared APIs, normally at `http://localhost:5173`. SmokeLedger starts in the background when its configured database is reachable. At `haze>`, use `open` for the browser, `status` for readiness and `help` for commands. `Ctrl+C` at the idle prompt stops the app. Run `docker compose stop` to stop the Compose services.
 
 For the standalone API at `http://127.0.0.1:8787`:
 
@@ -138,8 +146,7 @@ With no configured provider, a miss uses local Ollama and an installed
 that fallback. The runtime prepares a dedicated 16,384-token alias from cached
 weights without downloading weights or altering the original model. New inputs
 without a matching response still need a working configured or local model.
-No Zetaris or external evidence credentials are needed, and the dev launcher
-skips Docker.
+You can leave Docker stopped when using sample evidence.
 
 Run the three sample requests and generate their matching outputs:
 

@@ -154,9 +154,9 @@ the actual generated outputs and validation evidence for the executed run.
 ## Use the normal app
 
 Set `SAMPLE_MODE=true` in the repository `.env`, then run `npm run dev`.
-The launcher skips Docker and retains model readiness checks. The default state
-directory is `.state/sample-mode`, separate from live evidence; set
-`HAZE_TASK_STATE_DIR` explicitly to choose another directory.
+You can leave Docker stopped for sample evidence. The launcher checks model
+readiness during startup. The default state directory is `.state/sample-mode`,
+separate from live evidence. Set `HAZE_TASK_STATE_DIR` to choose another directory.
 
 For the PM2.5 question, use the location and UTC period in
 `input_examples/example_1.json`, or request another bounded interval. The source

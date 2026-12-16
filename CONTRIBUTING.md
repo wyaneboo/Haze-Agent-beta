@@ -6,6 +6,8 @@ Use Node 24.22.1 and npm 11.8.0 from the repository pins. Install with `npm ci` 
 
 | Command                                                                 | Purpose                                                                      |
 | ----------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `npm run docker:up`                                                     | Start Zetaris and the SmokeLedger database through Compose                   |
+| `npm run dev`                                                           | Build the backend and start Vite with the web app and API                    |
 | `npm run build`                                                         | Verify/vendor pinned engines and compile the backend                         |
 | `npm run check`                                                         | Run root checks, unit/engine suites, frontend checks and fixture integration |
 | `npm run frontend:check`                                                | Build and test the frontend                                                  |
@@ -24,14 +26,13 @@ Use Node 24.22.1 and npm 11.8.0 from the repository pins. Install with `npm ci` 
 
 The v1/v2 task paths and `hybrid:*`/`orchestration:*` command aliases are retired. Use the general v3 commands above. Historical state is never migrated automatically.
 
-With `SAMPLE_MODE=true`, `npm run dev` uses local synthetic evidence and skips
-Docker/Zetaris startup. The configured model routes remain active and their
-readiness is reported normally. The launcher reads root and development `.env`
-files before choosing this path; process variables take precedence. Sample
-state defaults to `.state/sample-mode`; an explicit `HAZE_TASK_STATE_DIR`
-overrides it. Direct Vite development and preview servers use the same state
-selection. This mode requires a configured model, and it does not select the
-deterministic fixture adapters.
+With `SAMPLE_MODE=true`, `npm run dev` uses local synthetic evidence, so you can
+leave Docker stopped. The startup checks report readiness for the configured
+model routes. The launcher reads root and development `.env` files before
+choosing this path. Process variables take precedence. Sample state defaults
+to `.state/sample-mode`. Set `HAZE_TASK_STATE_DIR` to choose another directory.
+Direct Vite development and preview servers use the same state selection. This
+mode requires a configured model and uses the normal model adapters.
 
 Build before tests that load the pinned local engines. Default unit tests use disposable memory or temporary SQLite state and require no API credentials. PostgreSQL tests require a dedicated disposable database through `HAZE_TEST_POSTGRES_URL`; the library does not load that environment variable from a file. Run that suite when changing saver configuration, checkpoint behavior or PostgreSQL dependencies.
 
