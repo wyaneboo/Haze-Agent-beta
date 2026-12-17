@@ -15,7 +15,7 @@ import {
   type Settings,
   type Spend,
 } from './policy.js';
-import { researchConstraints } from './assessment.js';
+import { researchConstraints, verifyResearch } from './assessment.js';
 import type {
   Objective,
   ResearchRepository,
@@ -161,6 +161,65 @@ export function ordered(repo: ResearchRepository, settings: Settings) {
           settings.categories.findIndex((c) => c.id === b.category),
     );
 }
+function followUp(
+  repo: ResearchRepository,
+  library: ResearchLibrary,
+  objective: Objective,
+  settings: Settings,
+) {
+  const leads: string[] = [];
+  const id = objective.investigation_id;
+  if (!id || (!settings.investigate_uncertainty && !settings.retain_leaders))
+    return { leads, uncertainty: false };
+  const previous = repo.attempt(id);
+  const result = previous.assessment;
+  if (
+    !previous.current ||
+    !previous.finished_at ||
+    previous.objective_id !== objective.id ||
+    previous.objective_revision !== objective.revision ||
+    !result ||
+    result.input.mode !== repo.scope.mode ||
+    result.synthetic !== (repo.scope.mode === 'fixture') ||
+    result.input.category !== objective.category ||
+    result.input.question !== objective.question ||
+    !library.isCurrent(repo.scope, id)
+  )
+    return { leads, uncertainty: false };
+
+  const gap =
+    settings.investigate_uncertainty &&
+    (result.objections.find((o) => o.state !== 'resolved')?.reason ??
+      result.gaps[0] ??
+      previous.gaps[0]);
+  if (gap) leads.push('Investigate unresolved evidence gap. ' + gap);
+  // Only the synthetic reference exercise currently has replayable leaders.
+  // Carry mechanisms, never prior effects, scores or review decisions.
+  if (
+    settings.retain_leaders &&
+    result.synthetic &&
+    result.status === 'provisional' &&
+    verifyResearch(result, result.input.evidenceFingerprint)
+  ) {
+    for (const [label, ids] of [
+      ['highest potential', result.highestPotential],
+      ['most robust', result.mostRobust],
+    ] as const) {
+      const mechanisms = result.candidates
+        .filter((c) => ids.includes(c.id) && c.independentlyChecked)
+        .map((c) => c.action);
+      if (mechanisms.length)
+        leads.push(
+          'Retest synthetic ' +
+            label +
+            ' with fresh evidence. ' +
+            mechanisms.join(' / '),
+        );
+    }
+  }
+  return { leads, uncertainty: !!gap };
+}
+
 export function createAdmission(
   host: TaskRuntimeExtensionHost,
   library: ResearchLibrary,
@@ -188,15 +247,25 @@ export function createAdmission(
     evidenceFingerprint,
     previous,
   ]);
-  const leads = library
+  const priority = followUp(repo, library, objective, settings);
+  const related = library
     .search(repo.scope, objective.question, {
       limit: 3,
       prepared,
       synthetic: repo.scope.mode === 'fixture',
       includeStale: false,
     })
-    .items.map((hit) => hit.summary.slice(0, 450));
+    // Same-objective results must pass the follow-up checks above.
+    .items.filter((hit) => hit.objectiveId !== objective.id)
+    .map((hit) => hit.summary);
+  const leads = [...priority.leads, ...related]
+    .slice(0, 3)
+    .map((lead) => lead.slice(0, 450));
   const question = objective.question;
+  // Never send private gap, trigger or proposal text to the search provider.
+  const searchFocus = priority.uncertainty
+    ? ' uncertainty sensitivity analysis'
+    : '';
   const research = {
     category: objective.category,
     question,
@@ -220,7 +289,7 @@ export function createAdmission(
         research,
         search: {
           schema_version: 'haze.websearch.query.v1',
-          query: (question + ' ' + trigger).slice(0, 400),
+          query: question.slice(0, 400 - searchFocus.length) + searchFocus,
           max_results: 5,
           ...(trigger.startsWith('Scheduled news')
             ? { topic: 'news', recency_days: 7 }
