@@ -51,11 +51,14 @@ export function researchTemplates(
     typeof scope !== 'object' ||
     Array.isArray(scope) ||
     scope.capability !== 'damage-evidence-research' ||
-    !scope.research
+    !scope.research ||
+    typeof scope.research !== 'object' ||
+    Array.isArray(scope.research)
   )
     return [];
-  const input = scope.research;
   const discovery = mode === 'live';
+  const input = { ...scope.research };
+  if (discovery) delete input.leads;
   return [
     {
       key: 'scope',
@@ -143,6 +146,22 @@ function proposals(value: ResearchAssessment) {
   );
 }
 
+// The producer can supply a reproducible calculation, not a verdict on its own work.
+function draft(value: ResearchAssessment) {
+  const { input, synthetic, baseline, unit, account, sources, manifest } =
+    value;
+  return {
+    status: 'unreviewed',
+    input,
+    synthetic,
+    baseline,
+    unit,
+    account,
+    sources,
+    manifest,
+  };
+}
+
 /** Mode is fixed by composition. No task or Manager-supplied field can enable a fixture. */
 export function createResearchAssignments(
   mode: ExecutionMode,
@@ -183,6 +202,7 @@ export function createResearchAssignments(
         content: unknown,
         summary: string,
         gaps: string[],
+        verified = false,
       ) => {
         const artifact = services.save(kind, content, {
           evidence_origin: fixture ? 'synthetic_fixture' : 'derived',
@@ -190,7 +210,7 @@ export function createResearchAssignments(
         return {
           status: 'completed' as const,
           summary: (fixture ? 'Synthetic exercise. ' : '') + summary,
-          support: 'partial' as const,
+          support: verified ? ('supported' as const) : ('partial' as const),
           uncertainty: [
             ...gaps.slice(0, 15),
             'No scientific qualification or field authorisation.',
@@ -228,7 +248,7 @@ export function createResearchAssignments(
       if (stage === 'account') {
         return save(
           'research.calculation',
-          { assessment: value },
+          draft(value),
           value.baseline
             ? 'Baseline of ' +
                 value.baseline +
@@ -242,7 +262,7 @@ export function createResearchAssignments(
         );
       }
       const calculation = dependency(services, 'research.calculation');
-      if (!isDeepStrictEqual(calculation.content, { assessment: value }))
+      if (!isDeepStrictEqual(calculation.content, draft(value)))
         throw new Error(
           'Calculation does not match the admitted evidence and settings.',
         );
@@ -293,6 +313,7 @@ export function createResearchAssignments(
               ' findings only.'
           : 'Evidence gaps prevent a numerical recommendation.',
         value.gaps,
+        verified,
       );
     },
   });

@@ -5,6 +5,10 @@ import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { createExecutionRegistry } from '../../app/composition.js';
 import { TaskRuntime, localTaskIdentity } from '../../app/tasks/runtime.js';
+import { validateArtifactClosure } from '../../app/orchestration/runtime.js';
+import { quantitativeCapabilities } from '../../app/orchestration/final-answer.js';
+import { fixtureDecision } from '../../app/agents/manager/fixture.js';
+import type { ManagerContext } from '../../app/contracts/manager.js';
 import { expect, it } from 'vitest';
 import {
   artifactSchema,
@@ -47,11 +51,12 @@ const request = taskRequestSchema.parse({
 });
 it('completes the registered fixture plan under runtime assignment fences with no external providers', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'research-specialist-'));
+  const registry = createExecutionRegistry({ mode: 'fixture', env: {} });
   const runtime = new TaskRuntime({
     stateDirectory: directory,
     env: {},
     mode: 'fixture',
-    registry: createExecutionRegistry({ mode: 'fixture', env: {} }),
+    registry,
   });
   try {
     const { task_id } = runtime.admit(request, 'research-specialists');
@@ -87,11 +92,10 @@ it('completes the registered fixture plan under runtime assignment fences with n
       'WorkerShield',
     ]);
     const critic = task.assignments.find((a) => a.role === 'EvidenceCritic')!;
-    const reviewed = task.artifacts
-      .map(({ artifact: r }) =>
-        runtime.store.artifact(r.id, localTaskIdentity, r),
-      )
-      .filter((a) => a.kind === 'research.assessment');
+    const artifacts = task.artifacts.map(({ artifact: r }) =>
+      runtime.store.artifact(r.id, localTaskIdentity, r),
+    );
+    const reviewed = artifacts.filter((a) => a.kind === 'research.assessment');
     expect(reviewed).toHaveLength(1);
     const assessment = reviewed[0];
     expect(assessment?.assignment_id).toBe(critic.id);
@@ -99,11 +103,163 @@ it('completes the registered fixture plan under runtime assignment fences with n
       verified: true,
       assessment: { synthetic: true, baseline: '1000' },
     });
+    const noReview = artifacts.filter((a) => a.kind !== 'research.assessment');
+    for (const product of ['research.calculation', 'research.proposals']) {
+      const item = artifacts.find((a) => a.kind === product)!;
+      expect(() =>
+        validateArtifactClosure(task, registry, noReview, [item], (r) =>
+          runtime.store.artifact(r.id, localTaskIdentity, r),
+        ),
+      ).toThrow(/review/i);
+      expect(
+        task.result?.review.checks?.find(
+          (check) => check.artifact.id === item.id,
+        ),
+      ).toMatchObject({
+        verdict: 'supported',
+        review_artifact: { id: assessment!.id, sha256: assessment!.sha256 },
+      });
+    }
+    expect(task.result?.answer).toContain('Synthetic');
+    expect(task.result?.answer).toContain('72/100');
+    expect(task.result?.answer).toContain('94/100');
+    const incomplete = {
+      ...task,
+      assignments: [],
+      original_request: {
+        ...request,
+        scope: {
+          capability: 'damage-evidence-research',
+          research: { question: research.question },
+        },
+      },
+    };
+    expect(quantitativeCapabilities(incomplete, registry)).toContain(
+      'damage-evidence-research',
+    );
   } finally {
     await runtime.close();
     await rm(directory, { recursive: true, force: true });
   }
 });
+
+it('gives unverified leads to live discovery only and passes the bounded numerical policy downstream', () => {
+  const [discovery, ...later] = researchTemplates(request, 'live');
+  expect(discovery?.input).toMatchObject({
+    research: { leads: ['prior plan'] },
+  });
+  for (const stage of later) {
+    expect(stage.input).not.toHaveProperty('leads');
+    expect(stage.input).toMatchObject({
+      evidenceFingerprint: 'original',
+      targetPercent: 10,
+    });
+  }
+});
+
+it.each(['research', 'no plan', 'legacy'])(
+  'renders a live gap without relying on Manager figures for %s',
+  async (variant) => {
+    const directory = await mkdtemp(join(tmpdir(), 'research-answer-'));
+    const registry = createExecutionRegistry({ mode: 'live', env: {} });
+    const discovery = registry.definitions.get(
+      'damage-evidence-research.discover',
+    )!;
+    registry.definitions.set(discovery.id, {
+      ...discovery,
+      execute(services) {
+        const gap = services.save('evidence.gap', {
+          missing: 'Original source unavailable.',
+        });
+        return {
+          status: 'completed',
+          summary: 'Missing original.',
+          uncertainty: ['Missing original.'],
+          support: 'partial',
+          outputs: [{ id: gap.id, version: gap.version, sha256: gap.sha256 }],
+        };
+      },
+    });
+    const prose =
+      variant === 'legacy'
+        ? 'No matching publication.'
+        : 'Klang saved 987654 workdays.';
+    const runtime = new TaskRuntime({
+      stateDirectory: directory,
+      mode: 'live',
+      env: {},
+      registry,
+      model: {
+        selection: { provider: 'scripted', model: 'test-manager' },
+        complete(input) {
+          const decision = fixtureDecision(input.context as ManagerContext);
+          if (variant === 'no plan')
+            decision.action = {
+              type: 'finalize',
+              answer: prose,
+              work_products: [],
+              sources: [],
+              unfinished: [],
+              uncertainty: [],
+            };
+          else if (decision.action.type === 'finalize')
+            decision.action.answer = prose;
+          return Promise.resolve(JSON.stringify(decision));
+        },
+      },
+    });
+    try {
+      const taskRequest = {
+        ...request,
+        scope: {
+          capability: 'damage-evidence-research',
+          research: {
+            ...research,
+            leads: Array<string>(3).fill('a'.repeat(450)),
+          },
+          search: { query: 'Klang haze September 2019' },
+        },
+      };
+      const { task_id } = runtime.admit(
+        variant === 'legacy'
+          ? { ...request, scope: { capability: 'damage-evidence-research' } }
+          : taskRequest,
+        'live-renderer',
+      );
+      const deadline = Date.now() + 20000;
+      let task = runtime.store.read(task_id, localTaskIdentity);
+      while (
+        ['queued', 'running'].includes(task.status) &&
+        Date.now() < deadline
+      ) {
+        await delay(20);
+        task = runtime.store.read(task_id, localTaskIdentity);
+      }
+      expect(
+        task.status,
+        JSON.stringify({
+          error: task.error,
+          assignments: task.assignments.map((a) => [
+            a.definition_id,
+            a.status,
+            a.error,
+          ]),
+          calls: task.usage.model_calls,
+        }),
+      ).toBe('completed');
+      if (variant === 'legacy') expect(task.result?.answer).toBe(prose);
+      else {
+        expect(task.result?.answer).not.toContain('987654');
+        expect(task.result?.answer).toMatch(/gap/i);
+        if (variant === 'research')
+          expect(task.result?.answer).toMatch(/original publication/i);
+      }
+    } finally {
+      await runtime.close();
+      await rm(directory, { recursive: true, force: true });
+    }
+  },
+);
 
 async function execute(
   mode: ExecutionMode,
@@ -196,6 +352,13 @@ it('runs fixture specialists using pinned role outputs without any model or tool
   ]);
   expect(records.every((a) => a.evidence_origin === 'synthetic_fixture')).toBe(
     true,
+  );
+  expect(records[1]?.content).toMatchObject({
+    baseline: '1000',
+    status: 'unreviewed',
+  });
+  expect(JSON.stringify(records[1]?.content)).not.toMatch(
+    /highestPotential|mostRobust|independentlyChecked/,
   );
   expect(records[2]?.content).toMatchObject({
     proposals: expect.arrayContaining([

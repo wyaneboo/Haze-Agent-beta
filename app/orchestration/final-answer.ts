@@ -35,25 +35,26 @@ export function roundedPercent(
   return `${negative && scaled !== 0n ? '-' : ''}${whole}${places ? `.${fraction}` : ''}`;
 }
 
-/** Quantitative workflows are the planned capabilities with a registered renderer. */
+/** Scoped workflows must render a gap even if the Manager skipped planning. */
 export function quantitativeCapabilities(
   task: TaskRecord,
   registry: ExecutionRegistry,
 ): string[] {
-  return [
-    ...new Set(
-      task.assignments
-        .filter(
+  return [...registry.finalRenderers]
+    .filter(
+      ([id, renderer]) =>
+        renderer.matches?.(task) ??
+        task.assignments.some(
           (assignment) =>
+            assignment.capability === id &&
             assignment.run_id === task.current_run_id &&
             assignment.objective_revision === task.objective_revision &&
             assignment.role !== 'Manager' &&
-            !['stale', 'cancelled'].includes(assignment.status) &&
-            registry.finalRenderers.has(assignment.capability),
-        )
-        .map((assignment) => assignment.capability),
-    ),
-  ].sort();
+            !['stale', 'cancelled'].includes(assignment.status),
+        ),
+    )
+    .map(([id]) => id)
+    .sort();
 }
 
 /**
@@ -114,7 +115,7 @@ export function renderFinalAnswer(input: {
           .map((artifact) => [artifact.id, byId.get(artifact.id)!]),
       ).values(),
     ];
-    if (!artifacts.length) {
+    if (!artifacts.length && !renderer.matches) {
       const gap = `No independently reviewed ${label} output was selected; no ${label} figure is reported.`;
       gaps.push(gap);
       sections.push({ heading: `${label}: gap`, lines: [gap] });
