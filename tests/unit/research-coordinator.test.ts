@@ -3,8 +3,10 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { it, expect, afterEach } from 'vitest';
+import { it, expect, afterEach, vi } from 'vitest';
 import { createTaskHandler } from '../../app/tasks/http.js';
+import type { TaskRecord } from '../../app/contracts/tasks.js';
+import type { AttemptRecord } from '../../app/tasks/store.js';
 import { localTaskIdentity } from '../../app/tasks/runtime.js';
 import type { ResearchCoordinator } from '../../app/capabilities/research/coordinator.js';
 import type {
@@ -450,4 +452,349 @@ it('resets at Kuala Lumpur midnight and clamps repeated unchanged results and pr
   expect(accountingDay(now + 1).reset_at).toBe('2026-12-18T16:00:00.000Z');
   expect(interval(defaults, 'news', 10, false)).toBe(3600000);
   expect(interval(defaults, 'literature', 0, true)).toBe(10800000);
+});
+
+const expectation = (task: TaskRecord) => ({
+  expected_generation: task.generation,
+  expected_objective_revision: task.objective_revision,
+  expected_run_id: task.current_run_id,
+  expected_state_revision: task.state_revision,
+});
+it('enforces the latest budget and slot limit on automatic and individual resume', async () => {
+  const { handler } = await setup();
+  const { runtime } = handler;
+  const service = runtime.extension('research')!.service as ResearchCoordinator;
+  const repo = service.repository(localTaskIdentity);
+  const apply = (act: () => unknown) => runtime.store.transaction(act);
+  apply(() => service.control(repo, 1, 'start'));
+  apply(() => service.control(repo, 2, 'pause'));
+  expect(repo.open()).toHaveLength(2);
+  apply(() =>
+    service.configure(repo, 3, {
+      ...defaults,
+      concurrency: 1,
+      daily: { model_calls: 0, tool_calls: 0, searches: 0 },
+    }),
+  );
+  apply(() => service.control(repo, 4, 'resume'));
+  expect(service.status(repo).active).toBe(0);
+  const job = runtime.store.read(repo.open()[0]!.task_id, localTaskIdentity);
+  expect(() =>
+    runtime.control(
+      job.id,
+      {
+        schema_version: 'haze.task.control.v3',
+        action: 'resume',
+        ...expectation(job),
+      },
+      'blocked-by-quota',
+    ),
+  ).toThrow();
+  apply(() => service.configure(repo, 5, { ...defaults, concurrency: 1 }));
+  expect(service.status(repo).active).toBe(1);
+  apply(() =>
+    service.configure(repo, 6, {
+      ...defaults,
+      categories: defaults.categories.map((c) => ({ ...c, enabled: false })),
+    }),
+  );
+  expect(service.status(repo).active).toBe(0);
+});
+
+it('settles a temporary reservation and keeps a cancelled investigation closed', async () => {
+  const { handler } = await setup();
+  const { runtime } = handler;
+  const service = runtime.extension('research')!.service as ResearchCoordinator;
+  const repo = service.repository(localTaskIdentity);
+  runtime.store.transaction(() =>
+    service.configure(repo, 1, {
+      ...defaults,
+      daily: { model_calls: 40, tool_calls: 40, searches: 40 },
+    }),
+  );
+  runtime.store.transaction(() => service.control(repo, 2, 'start'));
+  expect(service.status(repo).active).toBe(1);
+  const job = runtime.store.read(repo.open()[0]!.task_id, localTaskIdentity);
+  runtime.control(
+    job.id,
+    {
+      schema_version: 'haze.task.control.v3',
+      action: 'cancel',
+      ...expectation(job),
+    },
+    'cancel',
+  );
+  service.tick(localTaskIdentity);
+  const ended = runtime.store.read(job.id, localTaskIdentity);
+  expect(repo.byTask(job.id)?.finished_at).toBeTruthy();
+  expect(() =>
+    runtime.update(
+      job.id,
+      {
+        schema_version: 'haze.task.update.v3',
+        kind: 'clarification',
+        ...expectation(ended),
+        passage: 'Please start again',
+      },
+      'reopen',
+    ),
+  ).toThrow(/research/i);
+  expect(service.status(repo).active).toBe(1);
+  expect(repo.open()[0]?.task_id).not.toBe(job.id);
+});
+it('refuses a files-only question submitted directly to online research', async () => {
+  const api = await setup();
+  const reply = await api.post('objectives', {
+    schema_version: 'haze.research.objective.v1',
+    question: 'Estimate haze mortality from the attached file only',
+  });
+  expect(reply.status).toBe(400);
+  expect(api.pending).toHaveLength(0);
+});
+it('withdraws superseded reviews on promotion and never treats a replayed revoke as a new revision', async () => {
+  const api = await setup({ run: true });
+  const { runtime } = api.handler;
+  const service = runtime.extension('research')!.service as ResearchCoordinator;
+  const repo = service.repository(localTaskIdentity);
+  const answer = (await runtime.managerChat(
+    api.chat('@task ' + question),
+    'promotion',
+  )) as Admitted;
+  const id = answer.task.task_id;
+  await expect
+    .poll(() => repo.byTask(id)?.current, { timeout: 30000, interval: 250 })
+    .toBe(true);
+  const item = repo.byTask(id)!;
+  const objective = repo.objective(item.objective_id);
+  const path = 'objectives/' + objective.id;
+  const response = await api.post(path + '/promote', {
+    schema_version: 'haze.research.promote.v1',
+    expected_revision: objective.revision,
+  });
+  expect(response.status).toBe(200);
+  expect(await api.get('investigations/' + item.id)).toMatchObject({
+    current: false,
+    assessment: { caseCount: 100 },
+  });
+  expect(await api.get(path + '/history')).toMatchObject({
+    items: [{ current: false }],
+  });
+  expect(service.library.isCurrent(repo.scope, item.id)).toBe(false);
+  const task = runtime.store.read(id, localTaskIdentity);
+  const request = {
+    schema_version: 'haze.task.control.v3',
+    action: 'revoke',
+    revoked_tools: ['haze-web-search'],
+    ...expectation(task),
+  };
+  const receipt = runtime.control(id, request, 'same-revoke');
+  const after = repo.objective(item.objective_id);
+  expect(runtime.control(id, request, 'same-revoke')).toEqual(receipt);
+  expect(repo.objective(item.objective_id)).toEqual(after);
+}, 60000);
+
+it('requires explicit recovery of an unknown call and reflects a late cancellation receipt', async () => {
+  const api = await setup();
+  const { runtime } = api.handler;
+  const service = runtime.extension('research')!.service as ResearchCoordinator;
+  const repo = service.repository(localTaskIdentity);
+  runtime.store.transaction(() => service.control(repo, 1, 'start'));
+  const first = repo.open()[0]!;
+  const task = runtime.store.read(first.task_id, localTaskIdentity);
+  runtime.control(
+    task.id,
+    {
+      schema_version: 'haze.task.control.v3',
+      action: 'pause',
+      ...expectation(task),
+    },
+    'individual-pause',
+  );
+  const attempt: AttemptRecord = {
+    id: randomUUID(),
+    run_id: first.run_id,
+    task_id: task.id,
+    objective_revision: task.objective_revision,
+    assignment_id: randomUUID(),
+    assignment_revision: 1,
+    generation: task.generation,
+    lease_token: randomUUID(),
+    kind: 'model',
+    status: 'unknown',
+    accepted: false,
+    details: {},
+    charged_at: new Date().toISOString(),
+  };
+  const spy = vi
+    .spyOn(runtime.store, 'attempts')
+    .mockImplementation((id) => (id === task.id ? [attempt] : []));
+  try {
+    service.tick(localTaskIdentity);
+    expect(service.status(repo).remote_pending).toEqual([task.id]);
+    const paused = runtime.store.read(task.id, localTaskIdentity);
+    expect(paused.status).toBe('paused');
+    // The scheduler lends this permit to another category until manual recovery.
+    expect(service.status(repo).active).toBe(2);
+    const borrowed = repo
+      .open()
+      .find((i) => i.task_id !== task.id && i.status === 'queued')!;
+    const borrower = runtime.store.read(borrowed.task_id, localTaskIdentity);
+    runtime.control(
+      borrower.id,
+      {
+        schema_version: 'haze.task.control.v3',
+        action: 'pause',
+        ...expectation(borrower),
+      },
+      'free-slot',
+    );
+    runtime.control(
+      task.id,
+      {
+        schema_version: 'haze.task.control.v3',
+        action: 'resume',
+        ...expectation(paused),
+      },
+      'explicit',
+    );
+    runtime.store.transaction(() => service.control(repo, 2, 'stop'));
+    expect(service.status(repo).remote_pending).toEqual([task.id]);
+    attempt.status = 'completed';
+    service.tick(localTaskIdentity);
+    expect(service.status(repo).remote_pending).toEqual([]);
+    expect(repo.byTask(task.id)).toMatchObject({
+      current: false,
+      remote_pending: false,
+    });
+  } finally {
+    spy.mockRestore();
+  }
+});
+
+it('does not lose a due category if Stop arrives before a terminal task is reconciled', async () => {
+  const api = await setup();
+  const { runtime } = api.handler;
+  const service = runtime.extension('research')!.service as ResearchCoordinator;
+  const repo = service.repository(localTaskIdentity);
+  const act = (n: number, action: 'start' | 'stop') =>
+    runtime.store.transaction(() => service.control(repo, n, action));
+  act(1, 'start');
+  const first = repo.open()[0]!;
+  const task = runtime.store.read(first.task_id, localTaskIdentity);
+  runtime.control(
+    task.id,
+    {
+      schema_version: 'haze.task.control.v3',
+      action: 'cancel',
+      ...expectation(task),
+    },
+    'ending',
+  );
+  act(2, 'stop');
+  expect(repo.objective(first.objective_id).reason).toBe(
+    'Stopped by operator.',
+  );
+  act(3, 'start');
+  const rearmed = repo.objective(first.objective_id);
+  expect(rearmed.task_id !== task.id || !!rearmed.next_due).toBe(true);
+});
+
+it('allows for calls already consumed by parked tasks after a daily limit is reduced', async () => {
+  const api = await setup();
+  const { runtime } = api.handler;
+  const service = runtime.extension('research')!.service as ResearchCoordinator;
+  const repo = service.repository(localTaskIdentity);
+  const apply = (act: () => unknown) => runtime.store.transaction(act);
+  apply(() => service.control(repo, 1, 'start'));
+  apply(() => service.control(repo, 2, 'pause'));
+  const read = runtime.store.read.bind(runtime.store);
+  const stub = vi.spyOn(runtime.store, 'read').mockImplementation((...args) => {
+    const task = read(...args);
+    for (const run of task.runs) run.usage.model_calls = 1;
+    return task;
+  });
+  try {
+    apply(() =>
+      service.configure(repo, 3, {
+        ...defaults,
+        daily: { model_calls: 40, tool_calls: 80, searches: 80 },
+      }),
+    );
+    apply(() => service.control(repo, 4, 'resume'));
+    expect(service.status(repo).active).toBe(0);
+    apply(() =>
+      service.configure(repo, 5, {
+        ...defaults,
+        daily: { model_calls: 41, tool_calls: 80, searches: 80 },
+      }),
+    );
+    expect(service.status(repo).active).toBe(1);
+  } finally {
+    stub.mockRestore();
+  }
+});
+
+it('schedules one reassessment per exact support link without matching a capture ID prefix', async () => {
+  const api = await setup();
+  const { runtime } = api.handler;
+  const service = runtime.extension('research')!.service as ResearchCoordinator;
+  const repo = service.repository(localTaskIdentity);
+  runtime.store.transaction(() => service.control(repo, 1, 'start'));
+  const [first, other] = repo.open();
+  const save = (capture_id: string) => {
+    const { id, version, sha256 } = runtime.store.saveArtifact(
+      first!.task_id,
+      localTaskIdentity,
+      {
+        kind: 'damage.evidence.capture',
+        producer: { kind: 'service', id: 'damage-evidence-maintenance' },
+        content: { capture_id },
+      },
+    );
+    return { id, version, sha256 };
+  };
+  runtime.store.transaction(() => {
+    const old = save('capture-1');
+    const unrelated = save('capture-10');
+    const replacement = save('capture-2');
+    first!.sources = [old, unrelated];
+    repo.saveAttempt(first!);
+    const decoy = randomUUID();
+    for (const [id, ref] of [
+      [other!.id, old],
+      [decoy, unrelated],
+    ] as const) {
+      service.library.finalise(
+        repo.scope,
+        {
+          investigationId: id,
+          objectiveId: other!.objective_id,
+          status: 'gap',
+          synthetic: true,
+          summary: 'Local example',
+          sources: [ref],
+          createdAt: new Date().toISOString(),
+        },
+        [ref],
+      );
+    }
+    for (let i = 0; i < 2; i++)
+      expect(
+        service.sourceChange(
+          localTaskIdentity,
+          first!.task_id,
+          'capture-1',
+          replacement,
+        ),
+      ).toBe(true);
+    expect(service.library.isCurrent(repo.scope, decoy)).toBe(true);
+    expect(service.library.isCurrent(repo.scope, other!.id)).toBe(false);
+    for (const item of [first!, other!]) {
+      expect(repo.objective(item.objective_id)).toMatchObject({
+        revision: 2,
+        reason: 'Evidence changed',
+        inputs: [replacement],
+      });
+    }
+  });
 });

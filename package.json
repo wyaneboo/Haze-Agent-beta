@@ -74,7 +74,7 @@
     "frontend:check": "npm --prefix frontend run build && npm --prefix frontend test",
     "check": "npm run verify:pins && npm run format:check && npm run typecheck && npm run lint && npm run build && npm test && npm run routes:test && npm run test:engines && npm run frontend:check && npm run test:integration",
     "tasks:test": "vitest run --project unit tests/unit/general-store.test.ts tests/unit/general-runtime.test.ts tests/unit/general-http.test.ts tests/unit/pm25-methods.test.ts",
-    "test:crashes": "node scripts/verify-langgraph-crashes.mjs && node scripts/verify-trace-crashes.mjs",
+    "test:crashes": "node scripts/verify-langgraph-crashes.mjs && node scripts/verify-trace-crashes.mjs && node scripts/verify-autonomous-research-crash.mjs",
     "test:rollback": "node scripts/verify-langgraph-rollback.mjs",
     "state:migrate": "node scripts/migrate-general-state.mjs",
     "test:zetaris-scripts": "python -m unittest discover -s app/adapters/zetaris/scripts -t app/adapters/zetaris/scripts -p \"test_*.py\"",

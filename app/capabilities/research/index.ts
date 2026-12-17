@@ -107,7 +107,7 @@ function route(
       });
     }
     if (objective && objective[2] === 'history')
-      return ok(repo.history(parse(uuid, objective[1]), page(query)));
+      return ok(service.history(repo, parse(uuid, objective[1]), page(query)));
     if (query.size) invalid('Unsupported research query.');
     if (path === '/status') return ok(service.status(repo));
     if (detail) return ok(service.detail(repo, parse(uuid, detail[1])));

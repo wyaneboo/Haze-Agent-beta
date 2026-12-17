@@ -6,6 +6,7 @@ import type { ResearchAssessment } from './assessment.js';
 import type { ResearchLibrary, LibraryEntry } from './library.js';
 import { iso } from './policy.js';
 import { scheduleNext } from './scheduler.js';
+import { matchesResearchInput } from './specialists.js';
 import type {
   Investigation,
   Researcher,
@@ -62,7 +63,7 @@ function verified(task: TaskRecord, artifact: Artifact) {
   if (
     !result ||
     result.version !== 1 ||
-    result.input?.mode !== task.mode ||
+    !matchesResearchInput(task, result) ||
     result.synthetic !== (task.mode === 'fixture') ||
     (!result.synthetic && result.status !== 'gap') ||
     result.scientificallyQualified !== false
@@ -167,6 +168,26 @@ function storeSummary(
     );
 }
 
+export function spent(
+  item: Investigation,
+  task: TaskRecord,
+  attempts: ReturnType<typeof attemptsFor>,
+) {
+  const run = task.runs.find((r) => r.id === item.run_id)!;
+  return {
+    model_calls: run.usage.model_calls,
+    tool_calls: run.usage.tool_calls,
+    searches: attempts.filter(
+      (a) =>
+        a.kind === 'tool' &&
+        a.details &&
+        typeof a.details === 'object' &&
+        !Array.isArray(a.details) &&
+        a.details.tool === 'haze-web-search',
+    ).length,
+  };
+}
+
 export function finalise(
   host: TaskRuntimeExtensionHost,
   library: ResearchLibrary,
@@ -179,20 +200,10 @@ export function finalise(
   if (item.finished_at) return;
   const objective = repo.objective(item.objective_id);
   refreshActivities(item, task);
-  const attempts = attemptsFor(host, task);
-  const run = task.runs.find((r) => r.id === item.run_id)!;
-  item.charged = {
-    model_calls: run.usage.model_calls,
-    tool_calls: run.usage.tool_calls,
-    searches: attempts.filter(
-      (a) =>
-        a.kind === 'tool' &&
-        a.details &&
-        typeof a.details === 'object' &&
-        !Array.isArray(a.details) &&
-        a.details.tool === 'haze-web-search',
-    ).length,
-  };
+  const attempts = host.store
+    .attempts(task.id, task.identity)
+    .filter((a) => a.run_id === item.run_id);
+  item.charged = spent(item, task, attempts);
   item.remote_pending = attempts.some(
     (a) => a.status === 'unknown' || a.status === 'started',
   );

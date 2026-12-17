@@ -233,6 +233,14 @@ export class ResearchRepository {
       .get(this.key, id);
     return row ? decode<Investigation>(row) : undefined;
   }
+  currentForObjective(id: string) {
+    return this.db
+      .prepare(
+        "SELECT body FROM research_investigations WHERE scope=? AND objective=? AND json_extract(body,'$.current')=1",
+      )
+      .all(this.key, id)
+      .map(decode<Investigation>);
+  }
   history(id: string, page: Page) {
     this.objective(id);
     const rows = this.db

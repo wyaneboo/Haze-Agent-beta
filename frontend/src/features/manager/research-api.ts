@@ -209,9 +209,11 @@ export function problem(error: unknown) {
     ? error.message
     : 'Research is unavailable. Try again.';
 }
+const configuredBase: unknown = import.meta.env.VITE_API_BASE_URL;
 const base =
-  (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/+$/, '') +
-  '/api/research/';
+  (typeof configuredBase === 'string'
+    ? configuredBase.replace(/\/+$/, '')
+    : '') + '/api/research/';
 async function request<T>(path: string, init: RequestInit): Promise<T> {
   const response = await fetch(base + path, {
     credentials: 'same-origin',
@@ -224,11 +226,20 @@ async function request<T>(path: string, init: RequestInit): Promise<T> {
   });
   if (!response.headers.get('Content-Type')?.includes('application/json'))
     throw new Error('The local research service is unavailable.');
-  const data = await response.json();
-  if (!response.ok)
+  const data: unknown = await response.json();
+  if (!response.ok) {
+    const error =
+      data && typeof data === 'object' && 'error' in data ? data.error : null;
+    const message =
+      error && typeof error === 'object' && 'message' in error
+        ? error.message
+        : null;
     throw new Error(
-      data?.error?.message ?? `Research request failed (${response.status}).`,
+      typeof message === 'string'
+        ? message
+        : `Research request failed (${response.status}).`,
     );
+  }
   return data as T;
 }
 
