@@ -137,13 +137,30 @@ export function categoryFor(question: string): Category | undefined {
     return 'public_health';
   return undefined;
 }
-export function isResearchQuestion(question: string) {
-  if (
-    /\b(?:offline|local[- ]only|no (?:external|online|web|network|search|browsing)|(?:do not|don't|without|avoid|never) (?:use |using |any )?(?:the )?(?:internet|network|brows\w*|search\w*|online|web|external)|(?:only (?:use )?|use only )(?:my |the )?(?:provided|existing|uploaded|attached|stored|local|saved))\b/i.test(
-      question,
+/** Explicit limits on sources take precedence over research intent. */
+export function isSourceRestricted(text: string): boolean {
+  const normalized = text
+    .normalize('NFKC')
+    .toLowerCase()
+    .replace(/[‘’]/g, "'")
+    .replace(/[\s\p{Dash_Punctuation}]+/gu, ' ');
+  return (
+    /\b(?:offline|off line|local only)\b/.test(normalized) ||
+    /\b(?:no|do not|don't|without|avoid|never) (?:(?:use|using|access|accessing|consult|consulting|connect to|connecting to|perform|performing|run|running) )?(?:(?:the|a|any) )?(?:internet|network|brows\w*|search\w*|online|web|external)\b/.test(
+      normalized,
+    ) ||
+    // "Only use my files" and "use only the attached report".
+    /\b(?:only|solely|exclusively) (?:(?:use|using|from|with|on|consult|consider) )?(?:(?:my|our|the|these|this) )?(?:provided|existing|uploaded|attached|stored|local|saved|files?|documents?|attachments?|notes?)\b/.test(
+      normalized,
+    ) ||
+    // "From the attached file only" and "using my data alone".
+    /\b(?:files?|attachments?|documents?|notes?|(?:my|our|provided|existing|uploaded|attached|stored|local|saved) (?:data|datasets?|reports?|evidence|sources?|records?|materials?)) (?:only|alone|exclusively|solely)\b/.test(
+      normalized,
     )
-  )
-    return false;
+  );
+}
+export function isResearchQuestion(question: string) {
+  if (isSourceRestricted(question)) return false;
   if (
     /^\s*(?:summari[sz]e|rewrite|translate|open|show|list|format|export)\b/i.test(
       question,
