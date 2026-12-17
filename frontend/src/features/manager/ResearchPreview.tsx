@@ -71,8 +71,9 @@ function provenance(detail: InvestigationDetail) {
     </div>
   );
 }
-function Leaders({ result }: { result: Assessment }) {
-  if (result.status !== 'provisional') return null;
+function Leaders({ detail }: { detail: InvestigationDetail }) {
+  const result = detail.assessment;
+  if (!detail.current || result?.status !== 'provisional') return null;
   const leaders = [
     ['Highest potential', result.highestPotential],
     ['Most robust', result.mostRobust],
@@ -119,9 +120,7 @@ export function InvestigationProgress({
         </div>
       )}
       <Gaps items={[...detail.gaps, ...(detail.assessment?.gaps ?? [])]} />
-      {detail.assessment && detail.current && (
-        <Leaders result={detail.assessment} />
-      )}
+      <Leaders detail={detail} />
       <PreviewLinks task={detail.task_id} id={detail.id} />
     </div>
   );
@@ -364,7 +363,7 @@ export function ResearchResult({
                 Target ≥ {result.targetPercent}% reduction · {result.caseCount}{' '}
                 cases · ≤ {result.tolerancePercent}% misses
               </p>
-              <Leaders result={result} />
+              <Leaders detail={detail} />
               {result.manifest && (
                 <p>
                   {result.manifest.method} · {result.manifest.assumption}

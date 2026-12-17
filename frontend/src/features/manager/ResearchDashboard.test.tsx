@@ -268,6 +268,18 @@ it('keeps tracked progress, specialist activity and exact preview links together
   expect(html).toContain('Economist');
   expect(html).toContain('Missing exposure observations');
 });
+it('shows leaders only while the provisional investigation is current in both views', () => {
+  for (const current of [true, false]) {
+    const investigation = { ...detail, current };
+    for (const markup of [
+      render(<InvestigationProgress detail={investigation} />),
+      render(<ResearchResult detail={investigation} view="comparison" />),
+    ]) {
+      expect(markup.includes('Highest potential')).toBe(current);
+      expect(markup.includes('Most robust')).toBe(current);
+    }
+  }
+});
 it('labels superseded simulations, separates gaps from passes and retains reviews and evidence', () => {
   const html = render(<ResearchResult detail={detail} view="comparison" />);
   for (const item of [
