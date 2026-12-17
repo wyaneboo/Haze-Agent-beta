@@ -61,9 +61,31 @@ describe('Historical reference exercise', () => {
       verifyResearch({ ...changed, sha256: contractHash(changed) }, 'first'),
     ).toBe(false);
   });
-  it('pins superseded proposals and caps all objections at the admitted deadline', () => {
+  it('starts a shared two-hour dispute clock only on the first hold, independent of the five-minute task', () => {
+    const input = { ...query, deadline: 305000 };
+    const evidence = referenceEvidence();
+    evidence.studies = evidence.studies.filter((s) => s.id === 'B');
+    expect(assessResearch(input, evidence)).toMatchObject({
+      deadline: null,
+      rounds: 0,
+      objections: [],
+      status: 'provisional',
+    });
+    evidence.publication.days = '800';
+    const disputed = assessResearch(input, evidence);
+    expect(disputed).toMatchObject({
+      deadline: 7205000,
+      status: 'held',
+      baseline: null,
+    });
+    expect(disputed.objections[0]).toMatchObject({
+      state: 'open',
+      candidate: 'baseline',
+    });
+  });
+  it('pins superseded proposals with reviews independent of the task deadline', () => {
     const result = assessResearch({ ...query, deadline: 60000 });
-    expect(result.deadline).toBe(60000);
+    expect(result.deadline).toBe(7205000);
     expect(result.previousProposals).toMatchObject([
       { id: 'A', version: 1, uptake: null, independentlyChecked: false },
     ]);
@@ -241,7 +263,16 @@ describe('Historical reference exercise', () => {
       }),
     );
     expect(result.history.length).toBeGreaterThan(1);
-    expect(result.reviews.every((r) => r.slot <= 2 && r.slot >= 1)).toBe(true);
+    expect(result.reviews.length).toBeGreaterThan(0);
+    for (const check of result.reviews) {
+      expect(check.kind).toBe('deterministic');
+      expect(check.reason).toMatch(/deterministic/i);
+      expect(check).not.toHaveProperty('slot');
+      expect(check).not.toHaveProperty('wave');
+    }
+    expect(
+      result.objections.every((o) => o.reason.includes('Deterministic')),
+    ).toBe(true);
     expect(verifyResearch(result, 'first')).toBe(true);
     expect(verifyResearch(result, 'new')).toBe(false);
     expect(Object.isFrozen(result.candidates[0])).toBe(true);

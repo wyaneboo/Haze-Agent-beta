@@ -207,8 +207,7 @@ export function assessResearch(
     output.gaps.push(
       'Unsupported case count, iteration limit or percentage precision.',
     );
-  if (now >= deadline)
-    output.gaps.push('The investigation deadline has elapsed.');
+  if (now >= deadline) output.gaps.push('The task deadline has elapsed.');
   if (output.gaps.length) return seal(output);
 
   const reference = exercise ? structuredClone(exercise) : referenceEvidence();
@@ -225,8 +224,22 @@ export function assessResearch(
   const { baseline, account, gaps, held } = appraise(reference, money);
   output.account = account;
   output.gaps.push(...gaps);
+  let disputes: Disputes = { deadline: null, rounds: 0, objections: [] };
   if (!baseline || !replayBaseline(reference, money, baseline)) {
-    if (held) output.status = 'held';
+    if (held) {
+      output.status = 'held';
+      Object.assign(
+        output,
+        recordObjection(disputes, now, {
+          candidate: 'baseline',
+          version: 1,
+          claim: digest({ input, account, sources: output.sources }),
+          reviewer: 'EvidenceCritic',
+          reason:
+            'Deterministic check found conflicting published and calculated baselines.',
+        }),
+      );
+    }
     if (baseline)
       output.gaps.push('Independent baseline reconstruction failed.');
     return seal(output);
@@ -235,23 +248,9 @@ export function assessResearch(
   const grid = manifest(caseCount);
   output.manifest = grid;
   const batchId = digest({ input, account, grid, sources: output.sources });
-  let disputes: Disputes = {
-    deadline: Math.min(deadline, now + 7200000),
-    rounds: 0,
-    objections: [],
-  };
-  const wave = () => 1 + Math.ceil(output.reviews.length / 2);
   for (const study of reference.studies) {
     const initial = simulate(input, study, baseline, grid);
-    const checked = review(
-      input,
-      reference,
-      study,
-      baseline,
-      initial,
-      batchId,
-      wave(),
-    );
+    const checked = review(input, reference, study, baseline, initial, batchId);
     output.candidates.push(checked.candidate);
     output.reviews.push(...checked.reviews);
     for (const dissent of checked.reviews.filter((r) => r.verdict === 'hold')) {
@@ -304,7 +303,6 @@ export function assessResearch(
         baseline,
         revision,
         batchId,
-        wave(),
       );
       output.previousProposals.push(output.candidates[index]!);
       output.candidates[index] = checked.candidate;
@@ -319,11 +317,14 @@ export function assessResearch(
         version: 2,
         claim: checked.candidate.claim,
         response,
-        reviews: checked.reviews.map(({ reviewer, claim, verdict }) => ({
-          reviewer,
-          claim,
-          verdict,
-        })),
+        reviews: checked.reviews.map(
+          ({ reviewer, claim, verdict, reason }) => ({
+            reviewer,
+            claim,
+            verdict,
+            reason,
+          }),
+        ),
       });
       output.history.push({
         action: response,

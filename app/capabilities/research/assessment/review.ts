@@ -9,6 +9,7 @@ interface Decision {
   reviewer: string;
   claim: string;
   verdict: 'pass' | 'hold';
+  reason?: string;
 }
 interface Response {
   candidate: string;
@@ -51,28 +52,57 @@ export function resolveRound(
   attempt: Response,
 ): Disputes {
   const expired = state.deadline !== null && now >= state.deadline;
-  const run =
-    !expired &&
-    state.rounds < 5 &&
-    state.objections.some(
-      (o) => o.state === 'open' && o.candidate === attempt.candidate,
+  if (expired)
+    return {
+      ...state,
+      objections: state.objections.map((o) =>
+        o.state === 'open' ? { ...o, state: 'expired' } : o,
+      ),
+    };
+  const open = state.objections.filter(
+    (o) => o.state === 'open' && o.candidate === attempt.candidate,
+  );
+  if (state.rounds >= 5 || open.length === 0) return state;
+
+  // A hold on a later version is itself a material objection. Persist it before
+  // evaluating further attempts so a partial retry cannot silently outvote it.
+  const fresh = attempt.reviews.filter((r) => r.claim === attempt.claim);
+  const dissent = fresh.filter((r) => r.verdict === 'hold');
+  let updated = state;
+  for (const finding of dissent) {
+    if (
+      updated.objections.some(
+        (o) =>
+          o.candidate === attempt.candidate &&
+          o.version === attempt.version &&
+          o.claim === attempt.claim &&
+          o.reviewer === finding.reviewer,
+      )
+    )
+      continue;
+    updated = recordObjection(updated, now, {
+      candidate: attempt.candidate,
+      version: attempt.version,
+      claim: attempt.claim,
+      reviewer: finding.reviewer,
+      reason: finding.reason ?? 'Material objection to revised claim.',
+    });
+  }
+  const required = new Set(['EvidenceCritic', ...open.map((o) => o.reviewer)]);
+  const confirmed =
+    attempt.response.trim() !== '' &&
+    dissent.length === 0 &&
+    open.every(
+      (o) => attempt.version > o.version && attempt.claim !== o.claim,
+    ) &&
+    [...required].every((name) =>
+      fresh.some((r) => r.reviewer === name && r.verdict === 'pass'),
     );
   return {
-    ...state,
-    rounds: state.rounds + Number(run),
-    objections: state.objections.map((o) => {
-      if (o.state !== 'open') return o;
-      if (expired) return { ...o, state: 'expired' };
-      if (!run || o.candidate !== attempt.candidate) return o;
-      const fresh = attempt.reviews.filter((r) => r.claim === attempt.claim);
-      const confirmed =
-        attempt.response.trim() &&
-        attempt.version > o.version &&
-        attempt.claim !== o.claim &&
-        !fresh.some((r) => r.verdict === 'hold') &&
-        [o.reviewer, 'EvidenceCritic'].every((name) =>
-          fresh.some((r) => r.reviewer === name && r.verdict === 'pass'),
-        );
+    ...updated,
+    rounds: state.rounds + 1,
+    objections: updated.objections.map((o) => {
+      if (o.state !== 'open' || o.candidate !== attempt.candidate) return o;
       return {
         ...o,
         state: confirmed ? 'resolved' : 'open',

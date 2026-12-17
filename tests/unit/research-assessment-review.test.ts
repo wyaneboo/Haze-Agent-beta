@@ -68,6 +68,55 @@ it('requires a documented change, original specialty and independent confirmatio
     resolveRound({ ...both, rounds: 5 }, second, attempt).objections[0]?.state,
   ).toBe('open');
 });
+it('keeps a revised-claim hold across recovery, omitted dissent and unchanged retries', () => {
+  const challenged = resolveRound(both, second, {
+    ...attempt,
+    reviews: [
+      ...attempt.reviews,
+      { reviewer: 'Red team', verdict: 'hold', claim: 'new' },
+    ],
+  });
+  const retry = resolveRound(structuredClone(challenged), second * 2, attempt);
+  expect(retry.objections[0]?.state).toBe('open');
+  expect(retry.objections).toContainEqual(
+    expect.objectContaining({
+      candidate: 'A',
+      version: 2,
+      claim: 'new',
+      reviewer: 'Red team',
+      state: 'open',
+    }),
+  );
+  expect(retry.deadline).toBe(7200000);
+  const next = (version: number, claim: string, includeDissent: boolean) =>
+    resolveRound(retry, second * 3, {
+      ...attempt,
+      version,
+      claim,
+      reviews: [
+        'Behaviour',
+        'EvidenceCritic',
+        ...(includeDissent ? ['Red team'] : []),
+      ].map((reviewer) => ({ reviewer, claim, verdict: 'pass' })),
+    });
+  for (const blocked of [
+    next(2, 'new', true),
+    next(2, 'changed', true),
+    next(3, 'new', true),
+    next(3, 'changed', false),
+  ]) {
+    expect(
+      blocked.objections.filter((o) => o.candidate === 'A').map((o) => o.state),
+    ).toEqual(['open', 'open']);
+  }
+  const resolved = next(3, 'changed', true);
+  expect(resolved.objections.map((o) => o.state)).toEqual([
+    'resolved',
+    'open',
+    'resolved',
+  ]);
+});
+
 it('forbids self review, changed dependencies and expert qualification by model votes', () => {
   const review = {
     author: 'WorkerShield',

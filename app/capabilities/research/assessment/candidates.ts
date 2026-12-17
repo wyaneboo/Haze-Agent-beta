@@ -222,8 +222,7 @@ export interface Review {
   reviewer: string;
   verdict: 'pass' | 'hold';
   reason: string;
-  slot: number;
-  wave: number;
+  kind: 'deterministic';
 }
 
 export function review(
@@ -233,7 +232,6 @@ export function review(
   baseline: string,
   proposal: ReturnType<typeof simulate>,
   batchId: string,
-  wave: number,
 ) {
   const claim = digest({ batchId, proposal });
   const replayed = replayCandidate(input, reference, baseline, study, proposal);
@@ -282,14 +280,13 @@ export function review(
       'Reconstruct pinned baseline, residuals and decisions',
     ],
   ];
-  const reviews: Review[] = checks.map(([reviewer, pass, reason], index) => ({
+  const reviews: Review[] = checks.map(([reviewer, pass, reason]) => ({
     candidate: proposal.id,
     claim,
     version: proposal.version,
     reviewer,
-    reason,
-    wave: wave + Math.floor(index / 2),
-    slot: 1 + (index % 2),
+    reason: 'Deterministic check · ' + reason,
+    kind: 'deterministic',
     verdict:
       pass &&
       independentReview({
