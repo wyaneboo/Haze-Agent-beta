@@ -275,6 +275,7 @@ describe.each(['dev', 'preview'] as const)('local task plugin (%s)', (mode) => {
 
   it('lets the current task handler answer task requests before the API fallback', async () => {
     for (const path of [
+      '/api/research/status',
       '/api/tasks',
       '/api/tasks?limit=50&status=active',
       '/api/agents',
@@ -298,6 +299,7 @@ describe.each(['dev', 'preview'] as const)('local task plugin (%s)', (mode) => {
       expect(response.fellThrough).toBe(false);
     }
     expect(taskRequests).toEqual([
+      '/api/research/status',
       '/api/tasks',
       '/api/tasks?limit=50&status=active',
       '/api/agents',

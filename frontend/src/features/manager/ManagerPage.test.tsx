@@ -79,6 +79,7 @@ describe('dedicated Manager page', () => {
     const markup = renderRoute('/manager');
     expect(markup).toContain('<h1>Manager</h1>');
     expect(markup).toContain('No task selected');
+    expect(markup).toContain('Autonomous research');
     expect(markup).toContain('Start a task on the dashboard');
     expect(markup).toContain('Open a saved task');
     expect(markup).toContain('Task ID');
@@ -104,6 +105,7 @@ describe('dedicated Manager page', () => {
   it('opens the exact linked task even when the dashboard remembers another task', () => {
     vi.stubGlobal('sessionStorage', { getItem: () => artifactId });
     const markup = renderRoute(`/manager/${taskId}`);
+    expect(markup).toContain('Autonomous research');
     expect(markup).toContain(`href="/task/${taskId}"`);
     expect(markup).toContain('Explain the supplied evidence.');
     expect(useAgentRun).toHaveBeenCalledWith(taskId, 'haze.manager.task.id');

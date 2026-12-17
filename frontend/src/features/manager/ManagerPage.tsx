@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { TaskControls } from './TaskControls.tsx';
-import { NextTaskPermissions } from './NextTaskPermissions.tsx';
+import { ResearchDashboard } from './ResearchDashboard.tsx';
 import { TaskQuestions } from '../chat/TaskQuestions.tsx';
 import { useAgentRun, type AgentRun } from '../dashboard/useAgentRun.ts';
 import { ManagerWorkspace } from '../task-report/ManagerWorkspace.tsx';
@@ -44,6 +44,7 @@ export function ManagerPage() {
   ) : (
     <article className={styles.page}>
       <PageHeader />
+      <ResearchDashboard />
       <section className={styles.empty}>
         <h2>No task selected</h2>
         <p>
@@ -55,7 +56,6 @@ export function ManagerPage() {
         </Link>
       </section>
       <TaskPicker />
-      <AdvancedSettings />
     </article>
   );
 }
@@ -93,16 +93,6 @@ function PageHeader({ taskId }: { taskId?: string }) {
   );
 }
 
-/** Rarely needed options, kept out of the way of the task itself. */
-function AdvancedSettings() {
-  return (
-    <details className={styles.picker}>
-      <summary>Advanced settings</summary>
-      <NextTaskPermissions />
-    </details>
-  );
-}
-
 /** Reuses saved task readback and controls, including live observation. */
 export function ManagerTaskView({
   taskId,
@@ -124,6 +114,7 @@ export function ManagerTaskView({
   return (
     <article className={styles.page} aria-busy={loading}>
       <PageHeader taskId={record ? taskId : undefined} />
+      <ResearchDashboard taskId={taskId} />
       <div className={styles.columns}>
         <aside className={styles.side}>
           <div className={styles.status}>
@@ -183,7 +174,6 @@ export function ManagerTaskView({
             </section>
           )}
           <TaskPicker taskId={taskId} />
-          <AdvancedSettings />
         </aside>
         <div className={styles.mainCol}>
           {record && (

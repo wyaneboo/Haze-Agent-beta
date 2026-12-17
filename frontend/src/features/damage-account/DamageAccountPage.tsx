@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
-import { Link, useParams } from 'react-router';
+import { Link, useParams, useSearchParams } from 'react-router';
+import { ResearchPreview } from '../manager/ResearchPreview.tsx';
 import { useAgentRun, type AgentRun } from '../dashboard/useAgentRun.ts';
 import { TaskQuestions } from '../chat/TaskQuestions.tsx';
 import { Button, buttonClass } from '../../shared/ui/Button.tsx';
@@ -14,6 +15,12 @@ const REQUEST_PREFIX = 'Build a damage account using World Model evidence. ';
 /** This page owns its task selection; the dashboard keeps its existing session. */
 export function DamageAccountPage() {
   const { taskId } = useParams<{ taskId: string }>();
+  const [query] = useSearchParams();
+  const investigation = query.get('investigation');
+  if (taskId && investigation)
+    return (
+      <ResearchPreview task={taskId} id={investigation} view="appraisal" />
+    );
   return <DamageAccountWorkspace key={taskId ?? 'new'} taskId={taskId} />;
 }
 

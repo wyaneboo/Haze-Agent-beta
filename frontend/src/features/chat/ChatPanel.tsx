@@ -19,6 +19,7 @@ import { useManagerConversation } from './useManagerConversation.ts';
 import styles from './ChatPanel.module.css';
 
 const EXAMPLE_PROMPTS = [
+  '@task How could Klang have reduced the workdays lost to haze in September 2019 by at least 10%?',
   'Explain the difference between modeled PM2.5 estimates and sensor observations.',
   'Latest haze information for Singapore',
   '@task Investigate the PM2.5 evidence for Kuala Lumpur during 2026-10-23 to 2026-10-24 and write a report.',

@@ -76,6 +76,9 @@ describe('chat after crew demo retirement', () => {
     const markup = renderChat();
     expect(markup).toContain('@task');
     expect(markup).toContain('@task Investigate the PM2.5 evidence');
+    expect(markup).toContain(
+      '@task How could Klang have reduced the workdays lost',
+    );
   });
   it('shows the running step before delivery and keeps the elapsed work above the final answer', () => {
     const pending = {

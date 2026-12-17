@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
+import { ResearchPreview } from '../manager/ResearchPreview.tsx';
 import type { ReductionPreviewView } from '../../../../app/contracts/damage-reduction-view.ts';
 import { agentService } from '../../services/agents/index.ts';
 import { useAgentRun, type AgentRun } from '../dashboard/useAgentRun.ts';
@@ -14,6 +15,12 @@ import styles from './DamageReductionPage.module.css';
 
 export function DamageReductionPage() {
   const { taskId } = useParams<{ taskId: string }>();
+  const [query] = useSearchParams();
+  const investigation = query.get('investigation');
+  if (taskId && investigation)
+    return (
+      <ResearchPreview task={taskId} id={investigation} view="comparison" />
+    );
   return <ReductionWorkspace key={taskId ?? 'new'} taskId={taskId} />;
 }
 
