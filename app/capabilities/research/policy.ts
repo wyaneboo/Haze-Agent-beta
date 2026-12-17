@@ -146,7 +146,14 @@ export function isSourceRestricted(text: string): boolean {
     .replace(/[\s\p{Dash_Punctuation}]+/gu, ' ');
   return (
     /\b(?:offline|off line|local only)\b/.test(normalized) ||
+    /\b(?:do not|don't|must not|never|without|avoid) (?:send(?:ing)?|upload(?:ing)?|transmit(?:ting)?|shar(?:e|ing))\b/.test(
+      normalized,
+    ) ||
     /\b(?:no|do not|don't|without|avoid|never) (?:(?:use|using|access|accessing|consult|consulting|connect to|connecting to|perform|performing|run|running) )?(?:(?:the|a|any) )?(?:internet|network|brows\w*|search\w*|online|web|external)\b/.test(
+      normalized,
+    ) ||
+    // Possessives distinguish "only my reports" from "only reports from public websites".
+    /\b(?:only|solely|exclusively) (?:(?:use|using|from|with|on|consult|consider) )?(?:my|our) (?:data|datasets?|inputs?|reports?|evidence|sources?|records?|materials?)\b/.test(
       normalized,
     ) ||
     // "Only use my files" and "use only the attached report".
@@ -154,7 +161,7 @@ export function isSourceRestricted(text: string): boolean {
       normalized,
     ) ||
     // "From the attached file only" and "using my data alone".
-    /\b(?:files?|attachments?|documents?|notes?|(?:my|our|provided|existing|uploaded|attached|stored|local|saved) (?:data|datasets?|reports?|evidence|sources?|records?|materials?)) (?:only|alone|exclusively|solely)\b/.test(
+    /\b(?:files?|attachments?|documents?|notes?|(?:my|our|provided|existing|uploaded|attached|stored|local|saved) (?:data|datasets?|inputs?|reports?|evidence|sources?|records?|materials?)) (?:only|alone|exclusively|solely)\b/.test(
       normalized,
     )
   );
