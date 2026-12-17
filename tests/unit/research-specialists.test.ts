@@ -22,10 +22,12 @@ import type {
 } from '../../app/orchestration/ports.js';
 import {
   createResearchAssignments,
+  matchesResearchInput,
   researchTemplates,
 } from '../../app/capabilities/research/specialists.js';
+import { assessResearch } from '../../app/capabilities/research/assessment.js';
 
-const research = {
+const params = {
   question:
     'How could Klang have reduced workdays lost to haze in September 2019 by at least 10%?',
   category: 'productivity',
@@ -37,9 +39,9 @@ const research = {
   evidenceFingerprint: 'original',
   now: 5000,
   deadline: 305000,
-  leads: ['prior plan'],
   mode: 'fixture',
 };
+const research = { ...params, leads: ['prior plan'] };
 const request = taskRequestSchema.parse({
   schema_version: 'haze.task.request.v3',
   objective: research.question,
@@ -49,6 +51,112 @@ const request = taskRequestSchema.parse({
     search: { query: 'Klang haze September 2019' },
   },
 });
+
+it('binds a reviewed calculation to the admitted mode, settings, question and evidence fingerprint', () => {
+  const task = {
+    id: randomUUID(),
+    mode: 'fixture' as const,
+    original_request: request,
+    artifacts: [],
+    objective_revision: 1,
+  };
+  const result = assessResearch(params);
+  expect(matchesResearchInput(task, result)).toBe(true);
+  expect(matchesResearchInput({ ...task, mode: 'live' }, result)).toBe(false);
+  for (const change of [
+    { question: 'A different question' },
+    { category: 'mortality' },
+    { caseCount: 99 },
+    { settingsRevision: 2 },
+    { targetPercent: 20 },
+    { tolerancePercent: 5 },
+    { evidenceFingerprint: 'new' },
+    { maxIterations: 2 },
+    { deadline: 304999 },
+    { now: 5001 },
+    { budgetMYR: 1 },
+  ]) {
+    const other = {
+      ...task,
+      original_request: {
+        ...request,
+        scope: {
+          capability: 'damage-evidence-research',
+          research: { ...research, ...change },
+        },
+      },
+    };
+    expect(matchesResearchInput(other, result), JSON.stringify(change)).toBe(
+      false,
+    );
+  }
+  const question =
+    'Estimate haze workdays in Klang September 2019 for a 20% target under MYR 4000';
+  const capped = {
+    ...task,
+    original_request: {
+      ...request,
+      objective: question,
+      scope: {
+        capability: 'damage-evidence-research',
+        research: { ...research, question },
+      },
+    },
+  };
+  const calculated = assessResearch({ ...params, question });
+  expect(calculated.input).toMatchObject({
+    targetPercent: 20,
+    budgetMYR: 3999.99,
+  });
+  expect(matchesResearchInput(capped, calculated)).toBe(true);
+  expect(
+    matchesResearchInput(capped, {
+      ...calculated,
+      input: { ...calculated.input, budgetMYR: 4000 },
+    }),
+  ).toBe(false);
+});
+
+it('requires all live references to remain exact and current for this objective revision', () => {
+  const ref = { id: randomUUID(), version: 1, sha256: 'a'.repeat(64) };
+  const entry = {
+    artifact: ref,
+    task_id: randomUUID(),
+    objective_revision: 1,
+    current: true,
+    checked_by: 'test',
+    reason: 'original',
+    checked_at: '2026-12-17T04:59:00Z',
+  };
+  const task = {
+    id: entry.task_id,
+    mode: 'live' as const,
+    original_request: request,
+    artifacts: [entry],
+    objective_revision: 1,
+  };
+  const result = assessResearch({ ...params, mode: 'live', evidence: [ref] });
+  expect(matchesResearchInput(task, result)).toBe(true);
+  expect(matchesResearchInput({ ...task, id: randomUUID() }, result)).toBe(
+    false,
+  );
+  expect(matchesResearchInput({ ...task, objective_revision: 2 }, result)).toBe(
+    false,
+  );
+  expect(
+    matchesResearchInput(
+      { ...task, artifacts: [{ ...entry, current: false }] },
+      result,
+    ),
+  ).toBe(false);
+  expect(
+    matchesResearchInput(
+      { ...task, artifacts: [{ ...entry, artifact: { ...ref, version: 2 } }] },
+      result,
+    ),
+  ).toBe(false);
+});
+
 it('completes the registered fixture plan under runtime assignment fences with no external providers', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'research-specialist-'));
   const registry = createExecutionRegistry({ mode: 'fixture', env: {} });

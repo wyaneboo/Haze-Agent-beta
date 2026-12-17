@@ -6,6 +6,7 @@ import type {
   FinalRenderer,
 } from '../../orchestration/ports.js';
 import { verifyResearch, type ResearchAssessment } from './assessment.js';
+import { matchesResearchInput } from './specialists.js';
 
 const scopeSchema = z.object({
   capability: z.literal('damage-evidence-research'),
@@ -141,11 +142,7 @@ export const researchFinalRenderer: FinalRenderer = {
       assessment: ResearchAssessment;
     };
     const request = scope.data.research;
-    if (
-      value.input.mode !== services.mode ||
-      value.input.question !== request.question ||
-      value.input.evidenceFingerprint !== request.evidenceFingerprint
-    )
+    if (task.mode !== services.mode || !matchesResearchInput(task, value))
       return missing;
     if (!value.baseline)
       return gap(

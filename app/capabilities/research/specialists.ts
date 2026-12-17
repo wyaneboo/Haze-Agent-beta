@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
 import { z } from 'zod';
-import type { TaskRequest } from '../../contracts/tasks.js';
+import type { TaskRecord, TaskRequest } from '../../contracts/tasks.js';
 import type { Artifact } from '../../contracts/artifacts.js';
 import type {
   AssignmentDefinition,
@@ -10,6 +10,7 @@ import type {
 } from '../../orchestration/ports.js';
 import {
   assessResearch,
+  researchConstraints,
   verifyResearch,
   type ResearchAssessment,
 } from './assessment.js';
@@ -29,6 +30,59 @@ const parameters = z.object({
   deadline: z.number(),
   leads: z.array(z.string().max(450)).max(3).default([]),
 });
+
+const admittedScope = z.object({
+  capability: z.literal('damage-evidence-research'),
+  research: parameters.omit({ leads: true }),
+});
+
+/** Compare to the server's admitted request, independently of the Manager's assignment inputs. */
+export function matchesResearchInput(
+  task: Pick<
+    TaskRecord,
+    'id' | 'mode' | 'original_request' | 'artifacts' | 'objective_revision'
+  >,
+  result: ResearchAssessment,
+): boolean {
+  const scope = admittedScope.safeParse(task.original_request.scope);
+  if (!scope.success || !result?.input) return false;
+  const settings = scope.data.research;
+  if (settings.question.trim() !== task.original_request.objective.trim())
+    return false;
+  const effective = researchConstraints(
+    settings.question,
+    settings.targetPercent,
+  );
+  settings.targetPercent = effective.targetPercent;
+  if (effective.budgetMYR !== undefined)
+    settings.budgetMYR = Math.min(
+      settings.budgetMYR ?? Infinity,
+      effective.budgetMYR,
+    );
+  const { evidence, ...input } = result.input;
+  if (
+    !isDeepStrictEqual(input, { ...settings, mode: task.mode }) ||
+    result.synthetic !== (task.mode === 'fixture') ||
+    result.settingsRevision !== settings.settingsRevision ||
+    result.caseCount !== settings.caseCount ||
+    result.targetPercent !== settings.targetPercent ||
+    result.tolerancePercent !== settings.tolerancePercent
+  )
+    return false;
+  if (task.mode === 'fixture') return evidence === undefined;
+  return (
+    Array.isArray(evidence) &&
+    evidence.every((ref) =>
+      task.artifacts.some(
+        (entry) =>
+          entry.current &&
+          entry.task_id === task.id &&
+          entry.objective_revision === task.objective_revision &&
+          isDeepStrictEqual(entry.artifact, ref),
+      ),
+    )
+  );
+}
 
 const briefs = {
   scope:
