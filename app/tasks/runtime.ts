@@ -301,6 +301,10 @@ export class TaskRuntime {
     try {
       for (const factory of options.registry.extensionFactories) {
         const extension = factory({
+          investigationLimits: {
+            max_model_calls: options.limits?.max_model_calls ?? 40,
+            max_tool_calls: options.limits?.max_tool_calls ?? 40,
+          },
           store: this.store,
           mode: this.executionMode,
           atomic: (operation) => this.store.transaction(operation),
@@ -510,6 +514,8 @@ export class TaskRuntime {
     });
     this.externalWaitTimer = setInterval(() => this.pumpExternalWaits(), 100);
     this.externalWaitTimer.unref();
+    for (const extension of this.extensions.values())
+      extension.recover?.(localTaskIdentity);
     for (const task of this.store.listRecoverableTasks())
       queueMicrotask(() => this.schedule(task.id));
   }
@@ -737,6 +743,19 @@ export class TaskRuntime {
         progress.start('start_task');
       if (resolution.kind === 'answer_task') progress.start('answer_task');
       try {
+        // Local vector preparation never holds the conversation write lock.
+        let admitTracked: ReturnType<
+          NonNullable<TaskRuntimeExtension['prepareChatTask']>
+        >;
+        if (resolution.kind === 'start_task' && objective) {
+          for (const extension of this.extensions.values()) {
+            admitTracked = extension.prepareChatTask?.(
+              resolution.request,
+              identity,
+            );
+            if (admitTracked) break;
+          }
+        }
         const response = ledger.finish(request, identity, () => {
           const common = {
             schema_version: 'haze.manager.chat.response.v1' as const,
@@ -760,16 +779,16 @@ export class TaskRuntime {
                 identity,
               ),
             );
-            const admitted = this.admit(
-              {
-                ...resolution.request,
-                ...(permission
-                  ? { nightshift_tools: request.nightshift_tools }
-                  : {}),
-              },
-              `chat-admit-${request.conversation_id}-${request.turn_id}`,
-              identity,
-            );
+            const tracked = taskRequestSchema.parse({
+              ...resolution.request,
+              ...(permission
+                ? { nightshift_tools: request.nightshift_tools }
+                : {}),
+            });
+            const admissionKey = `chat-admit-${request.conversation_id}-${request.turn_id}`;
+            const admitted =
+              admitTracked?.(tracked, admissionKey) ??
+              this.admit(tracked, admissionKey, identity);
             return managerChatResponseSchema.parse({
               ...common,
               kind: 'task_admitted',
@@ -896,29 +915,48 @@ export class TaskRuntime {
           max_artifacts: 16,
           max_model_output_tokens: 1200,
         };
-    const admitted = this.store.admit(request, identity, key, {
-      mode: this.options.mode ?? 'live',
-      routeSnapshot: this.admittedModelRoutes(),
-      limits: {
-        ...maximums,
-        deadline: new Date(
-          Date.now() +
-            (this.options.taskTimeoutMs ?? (investigation ? 300000 : 90000)),
-        ).toISOString(),
-        max_model_input_bytes: 24576,
-        reserved_model_calls: 2,
-        ...this.options.limits,
-      },
-      tools: [...this.options.registry.tools.values()]
-        .filter((tool) => tool.mode === (this.options.mode ?? 'live'))
-        .filter((tool) => evidenceResearchToolGranted(request, tool.id))
-        .filter(
-          (tool) =>
-            !NIGHTSHIFT_TOOL_IDS.includes(tool.id as NightshiftToolId) ||
-            request.nightshift_tools?.includes(tool.id as NightshiftToolId),
+    const attemptAdmission = () =>
+      this.store.admit(request, identity, key, {
+        mode: this.options.mode ?? 'live',
+        routeSnapshot: this.admittedModelRoutes(),
+        limits: {
+          ...maximums,
+          deadline: new Date(
+            Date.now() +
+              (this.options.taskTimeoutMs ?? (investigation ? 300000 : 90000)),
+          ).toISOString(),
+          max_model_input_bytes: 24576,
+          reserved_model_calls: 2,
+          ...this.options.limits,
+        },
+        tools: [...this.options.registry.tools.values()]
+          .filter((tool) => tool.mode === (this.options.mode ?? 'live'))
+          .filter((tool) => evidenceResearchToolGranted(request, tool.id))
+          .filter(
+            (tool) =>
+              !NIGHTSHIFT_TOOL_IDS.includes(tool.id as NightshiftToolId) ||
+              request.nightshift_tools?.includes(tool.id as NightshiftToolId),
+          )
+          .map((tool) => tool.id),
+      });
+    let admitted: ReturnType<typeof attemptAdmission>;
+    try {
+      admitted = attemptAdmission();
+    } catch (error) {
+      if (!(error instanceof TaskError) || error.code !== 'active_task_limit')
+        throw error;
+      // If an earlier external request has priority the second admission
+      // still fails. Roll back the pause and its cancellation callbacks too.
+      admitted = this.store.transaction(() => {
+        if (
+          ![...this.extensions.values()].some((extension) =>
+            extension.yieldSlot?.(identity),
+          )
         )
-        .map((tool) => tool.id),
-    });
+          throw error;
+        return attemptAdmission();
+      });
+    }
     if (!admitted.reused) this.dispatchAfterCommit(admitted.task.id);
     return {
       task_id: admitted.task.id,
@@ -1350,23 +1388,54 @@ export class TaskRuntime {
             }),
             'utf8',
           );
-          const context = agent.assembleContext(
-            task,
-            this.options.registry,
-            state,
-            {
+          const budget =
+            task.limits.max_model_input_bytes -
+            MANAGER_DECISION_FEEDBACK_MAX_BYTES;
+          let maxBytes = Math.max(1, budget - overhead - 128);
+          const assemble = () =>
+            agent.assembleContext!(task, this.options.registry, state, {
               events,
               artifacts,
               reviews,
-              maxBytes: Math.max(
+              maxBytes,
+            });
+          let context = assemble();
+          // The exact reference catalog, peer rules and templates depend on
+          // what survived compaction. Reclaim optional context before charging
+          // a provider turn, keeping the same allowance for a correction.
+          if (task.mode !== 'fixture') {
+            const schema = agent.schemas?.decision ?? managerDecisionSchema;
+            for (let pass = 0; pass < 3; pass++) {
+              const view = agent.decisionContext?.(context) ?? context;
+              const contract = createManagerReferenceContract(
+                view,
+                schema,
+                promptSchema(schema) as Record<string, unknown>,
+              );
+              const size = Buffer.byteLength(
+                JSON.stringify({
+                  role: 'Manager',
+                  instruction: modelInstruction(agent.instructions),
+                  context: {
+                    ...view,
+                    ...(contract.referenceCatalog.length
+                      ? { reference_catalog: contract.referenceCatalog }
+                      : {}),
+                    nightshift_selected_inputs: [],
+                  },
+                  output_schema: contract.outputSchema,
+                  max_output_tokens: task.limits.max_model_output_tokens,
+                  json_mode: true,
+                }),
+              );
+              if (size <= budget) break;
+              maxBytes = Math.max(
                 1,
-                task.limits.max_model_input_bytes -
-                  overhead -
-                  128 -
-                  MANAGER_DECISION_FEEDBACK_MAX_BYTES,
-              ),
-            },
-          );
+                Buffer.byteLength(JSON.stringify(context)) - (size - budget),
+              );
+              context = assemble();
+            }
+          }
 
           return {
             context,
@@ -2680,9 +2749,17 @@ export class TaskRuntime {
       );
     if (purpose === 'decision') {
       try {
-        input.cache_context = createModelCacheBindings(context, task, (ref) =>
+        const bindings = createModelCacheBindings(context, task, (ref) =>
           this.readExact(task, ref),
         );
+        // Semantic cache hints are optional. Never let them push the model
+        // input over its cap or displace original evidence or instructions.
+        if (
+          Buffer.byteLength(
+            JSON.stringify({ ...input, cache_context: bindings }),
+          ) <= task.limits.max_model_input_bytes
+        )
+          input.cache_context = bindings;
       } catch {
         // A projection failure disables semantic matching; normal inference and
         // exact cache behavior retain every existing authority check.
@@ -4276,6 +4353,7 @@ export class TaskRuntime {
     this.closed = true;
     this.conversationAbort.abort(new Error('Manager runtime closed.'));
     clearInterval(this.externalWaitTimer);
+    for (const extension of this.extensions.values()) await extension.close?.();
     for (const task of this.store.listRecoverableTasks()) {
       if (!['queued', 'running'].includes(task.status)) continue;
       this.store.control(task.id, task.identity, `shutdown-${randomUUID()}`, {

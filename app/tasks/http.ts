@@ -734,7 +734,11 @@ export function createTaskHandler(
       closing = (async () => {
         dashboard?.view.close();
         try {
-          await dashboard?.hazeops.close();
+          try {
+            await runtime.extension('research')?.close?.();
+          } finally {
+            await dashboard?.hazeops.close();
+          }
         } finally {
           await runtime.close();
         }

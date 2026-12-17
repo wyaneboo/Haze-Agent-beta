@@ -287,6 +287,9 @@ describe('persistent StateGraph compatibility spike', () => {
       const env = {
         HAZE_PROVIDER: 'openai-compatible',
         HAZE_MODEL: 'test-fixture',
+        // This test explicitly disables sample mode. Supply a fake key for
+        // the loopback server so the normal provider credential gate applies.
+        HAZE_PROVIDER_API_KEY: 'loopback-fixture-only',
         HAZE_PROVIDER_BASE_URL: `http://127.0.0.1:${address.port}/v1`,
       };
       await withState(async (directory, threadId) => {

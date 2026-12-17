@@ -792,15 +792,17 @@ function currentExecutionGuidance(context: ManagerContext) {
   return undefined;
 }
 
+export function managerModelContext(context: ManagerContext) {
+  const guidance = currentExecutionGuidance(context);
+  return guidance ? { ...context, execution_guidance: guidance } : context;
+}
+
 /** Models propose decisions. Only the runtime can authorize and execute them. */
 export async function decide(
   services: ManagerServices,
 ): Promise<ManagerDecision> {
   const context = services.context;
-  const guidance = currentExecutionGuidance(context);
-  const modelContext = guidance
-    ? { ...context, execution_guidance: guidance }
-    : context;
+  const modelContext = managerModelContext(context);
   const rejectedIssues = new Set<string>();
   let input: unknown = modelContext;
   for (let corrections = 0; ; corrections++) {

@@ -171,6 +171,7 @@ export interface TaskExtensionHttpRequest {
   identity: TaskIdentity;
 }
 export interface TaskRuntimeExtensionHost {
+  investigationLimits?: { max_model_calls: number; max_tool_calls: number };
   store: TaskStore;
   mode: ExecutionMode;
   atomic<T>(operation: () => T): T;
@@ -213,6 +214,18 @@ export interface TaskRuntimeExtensionHost {
 }
 export interface TaskRuntimeExtension {
   id: string;
+  prepareChatTask?(
+    request: TaskRequest,
+    identity: TaskIdentity,
+  ):
+    | ((
+        tracked: TaskRequest,
+        key: string,
+      ) => ReturnType<TaskRuntimeExtensionHost['admitTask']>)
+    | undefined;
+  yieldSlot?(identity: TaskIdentity): boolean;
+  recover?(identity: TaskIdentity): void;
+  close?(): void | Promise<void>;
   service?: unknown;
   tools?: ToolDefinition[];
   taskViews?: Record<
@@ -394,6 +407,7 @@ export interface AgentDefinition {
   /** The registered Manager provides its executable workflow topology. */
   createManagerGraph?: ManagerGraphFactory;
   decide?(services: ManagerServices): Promise<ManagerDecision>;
+  decisionContext?(context: ManagerContext): ManagerContext;
   assembleContext?(
     task: TaskRecord,
     registry: ExecutionRegistry,
@@ -456,6 +470,8 @@ export interface FinalRendererInput {
   };
 }
 export interface FinalRenderer {
+  /** Opt in by task scope even when no assignment or evidence was selected. */
+  matches?(task: TaskRecord): boolean;
   /** Selection is by registered kind and producing capability, never by model prose. */
   artifact_kinds: string[];
   render(input: FinalRendererInput): {

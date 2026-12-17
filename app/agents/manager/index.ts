@@ -2,7 +2,7 @@ import type { AgentDefinition } from '../../orchestration/ports.js';
 import { z } from 'zod';
 import { managerPlanSchema } from '../../orchestration/contracts.js';
 import { managerDecisionSchema } from '../../contracts/manager.js';
-import { decide } from './decision.js';
+import { decide, managerModelContext } from './decision.js';
 import { managerInstructions } from './instructions.js';
 import { assembleManagerContext } from './context.js';
 import { fixtureDecision } from './fixture.js';
@@ -26,6 +26,7 @@ export const managerAgent: AgentDefinition = {
   instructions: managerInstructions,
   createManagerGraph,
   decide,
+  decisionContext: managerModelContext,
   assembleContext: assembleManagerContext,
   fixtureDecision,
 };

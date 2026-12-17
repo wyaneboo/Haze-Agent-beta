@@ -94,6 +94,18 @@ import { createConditionalPlanningTools } from './capabilities/damage-reduction-
 import { readDamageReductionPreview } from './capabilities/damage-reduction-planning/view.js';
 import { createReductionProgrammeExtension } from './capabilities/damage-reduction-programmes/index.js';
 import {
+  createResearchExtension,
+  ResearchCoordinator,
+} from './capabilities/research/index.js';
+import {
+  createResearchAssignments,
+  researchTemplates,
+} from './capabilities/research/specialists.js';
+import {
+  researchReviews,
+  researchFinalRenderer,
+} from './capabilities/research/final-answer.js';
+import {
   createPilotTools,
   readPilotTaskView,
 } from './capabilities/damage-reduction-planning/pilot-workflow.js';
@@ -142,8 +154,12 @@ export function startApplicationServices(
   dashboard: ReturnType<typeof createDashboardServices>,
 ): void {
   const maintenance = runtime.extension('damage-evidence-maintenance')?.service;
-  if (maintenance instanceof DamageEvidenceMaintenance)
+  const research = runtime.extension('research')?.service;
+  if (maintenance instanceof DamageEvidenceMaintenance) {
+    if (research instanceof ResearchCoordinator) research.attach(maintenance);
     maintenance.attach(dashboard.hazeops);
+  }
+  if (research instanceof ResearchCoordinator) research.start();
   dashboard.hazeops.start();
   dashboard.view.start();
 }
@@ -157,6 +173,9 @@ export function createExecutionRegistry(options: {
     options = { ...options, env: { ...options.env, SAMPLE_MODE: 'true' } };
   const registry = new ExecutionRegistry();
   registry.registerExtension(createReductionProgrammeExtension);
+  registry.registerExtension(
+    createResearchExtension(options.env ?? process.env),
+  );
   registry.registerExtension(
     createDamageEvidenceMaintenanceExtension(options.env),
   );
@@ -184,7 +203,28 @@ export function createExecutionRegistry(options: {
     registry.registerAgent(agent);
   const reduction = createDamageReductionCapability();
   const research = createDamageEvidenceResearchCapability();
-  registry.registerCapability(research);
+  registry.registerCapability({
+    ...research,
+    ...researchReviews(research),
+    card: {
+      ...research.card,
+      work_products: [
+        ...research.card.work_products,
+        'research.scope',
+        'research.calculation',
+        'research.proposals',
+        'research.assessment',
+      ],
+    },
+    assignments: (request) =>
+      request.scope &&
+      typeof request.scope === 'object' &&
+      !Array.isArray(request.scope) &&
+      'research' in request.scope &&
+      research.matches(request)
+        ? researchTemplates(request, options.mode)
+        : research.assignments(request),
+  });
   registry.registerCapability(reduction);
   const calculatedDamage = createDamageAppraisalCapability();
   registry.registerCapability({
@@ -230,6 +270,7 @@ export function createExecutionRegistry(options: {
   registry.registerCapability(createEvidenceSynthesisCapability());
   // Quantitative answers are rendered from reviewed artifacts, not Manager prose.
   registry.registerFinalRenderer(pm25.card.id, pm25FinalRenderer);
+  registry.registerFinalRenderer(research.card.id, researchFinalRenderer);
   registry.registerFinalRenderer(
     calculatedDamage.card.id,
     damageAccountFinalRenderer,
@@ -238,6 +279,7 @@ export function createExecutionRegistry(options: {
   for (const assignment of [
     ...createDamageReductionAssignments(),
     ...createDamageEvidenceResearchAssignments(),
+    ...createResearchAssignments(options.mode),
     ...createDamageEvidenceReviewAssignments(),
     ...createDamageAppraisalAssignments(),
     ...createPm25Assignments(),

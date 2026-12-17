@@ -1,5 +1,6 @@
 import { join } from 'node:path';
 import { z } from 'zod';
+import type { ArtifactRef } from '../../contracts/artifacts.js';
 import type {
   ToolContext,
   TaskRuntimeExtensionHost,
@@ -116,6 +117,18 @@ const coverage = (changed: boolean) => ({
 
 /** Durable collection dependencies. New evidence corrects the task through its normal revision API. */
 export class DamageEvidenceMaintenance {
+  private research?: {
+    allowRefresh(identity: TaskIdentity, taskId: string): boolean;
+    sourceChange(
+      identity: TaskIdentity,
+      taskId: string,
+      captureId: string,
+      replacement: ArtifactRef,
+    ): boolean;
+  };
+  bindResearch(research: NonNullable<DamageEvidenceMaintenance['research']>) {
+    this.research = research;
+  }
   readonly archive: DamageEvidenceArchive;
   private scheduler: HazeOpsService | undefined;
   private readonly activeRefreshes = new Set<{
@@ -165,6 +178,11 @@ export class DamageEvidenceMaintenance {
         subscription.task_id,
         subscription.identity,
       );
+      if (
+        this.research &&
+        !this.research.allowRefresh(subscription.identity, task.id)
+      )
+        return { task, reason: 'This research subscription is not active.' };
       if (['paused', 'cancelled', 'failed', 'timed_out'].includes(task.status))
         return {
           task,
@@ -510,32 +528,46 @@ export class DamageEvidenceMaintenance {
             },
           );
           const current = this.host.readTask(task.id, subscription.identity);
-          this.host.updateTask(
-            task.id,
-            {
-              schema_version: 'haze.task.update.v3',
-              kind: 'correction',
-              expected_objective_revision: current.objective_revision,
-              expected_run_id: current.current_run_id,
-              expected_generation: current.generation,
-              expected_state_revision: current.state_revision,
-              ...(scope === undefined
-                ? {}
-                : {
-                    scope,
-                  }),
-              passage: `Revised numerical evidence ${capture.source_id}, capture ${capture.capture_id}, replaces capture ${subscription.capture_id}. Recalculate the baseline and reassess both interventions with fresh scientific and arithmetic reviews. ${occurrence ? `Damage remains assigned to occurrence period ${occurrence.start} through ${occurrence.end}.` : `The acquisition observation window is ${subscription.request.selection.period.start} through ${subscription.request.selection.period.end}; no account occurrence period is inferred.`} This acquisition does not establish scientific applicability.`,
-              context_refs: [
-                {
-                  id: artifact.id,
-                  version: artifact.version,
-                  sha256: artifact.sha256,
-                },
-              ],
-            },
-            `evidence-revision-${job.id}`,
-            subscription.identity,
-          );
+          // Preserve the original investigation. Only the research scheduler can
+          // authorise another run for an ongoing, budgeted subscription.
+          if (
+            !this.research?.sourceChange(
+              subscription.identity,
+              current.id,
+              subscription.capture_id,
+              {
+                id: artifact.id,
+                version: artifact.version,
+                sha256: artifact.sha256,
+              },
+            )
+          )
+            this.host.updateTask(
+              task.id,
+              {
+                schema_version: 'haze.task.update.v3',
+                kind: 'correction',
+                expected_objective_revision: current.objective_revision,
+                expected_run_id: current.current_run_id,
+                expected_generation: current.generation,
+                expected_state_revision: current.state_revision,
+                ...(scope === undefined
+                  ? {}
+                  : {
+                      scope,
+                    }),
+                passage: `Revised numerical evidence ${capture.source_id}, capture ${capture.capture_id}, replaces capture ${subscription.capture_id}. Recalculate the baseline and reassess both interventions with fresh scientific and arithmetic reviews. ${occurrence ? `Damage remains assigned to occurrence period ${occurrence.start} through ${occurrence.end}.` : `The acquisition observation window is ${subscription.request.selection.period.start} through ${subscription.request.selection.period.end}; no account occurrence period is inferred.`} This acquisition does not establish scientific applicability.`,
+                context_refs: [
+                  {
+                    id: artifact.id,
+                    version: artifact.version,
+                    sha256: artifact.sha256,
+                  },
+                ],
+              },
+              `evidence-revision-${job.id}`,
+              subscription.identity,
+            );
           job.state = 'completed';
           job.error = null;
           this.saveJob(job);
