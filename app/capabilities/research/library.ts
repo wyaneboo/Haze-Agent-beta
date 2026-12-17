@@ -4,6 +4,7 @@ import { isDeepStrictEqual } from 'node:util';
 import type { DatabaseSync } from 'node:sqlite';
 import type { ExecutionMode } from '../../orchestration/ports.js';
 import type { ArtifactRef } from '../../contracts/artifacts.js';
+import type { WorldModelStore } from '../../tasks/world-store.js';
 import { migrationV1 } from './library/schema.ts';
 import { embed, model } from './library/embedding.ts';
 
@@ -46,6 +47,7 @@ export type LibraryEntry = {
   constraints?: string[];
   sources?: ArtifactRef[];
   details?: ArtifactRef[];
+  staleReason?: string | null;
 };
 export type LibraryHit = LibraryEntry & {
   reasons: string[];
@@ -125,8 +127,14 @@ function bounded(n: number, max: number, min = 1) {
 type Stored = { entry: number; body: string };
 export class ResearchLibrary {
   private readonly db: DatabaseSync;
-  constructor(db: DatabaseSync) {
+  private readonly world:
+    Pick<WorldModelStore, 'recordsForArtifacts'> | undefined;
+  constructor(
+    db: DatabaseSync,
+    world?: Pick<WorldModelStore, 'recordsForArtifacts'>,
+  ) {
     this.db = db;
+    this.world = world;
     this.atomic(() => db.exec(migrationV1));
   }
 
@@ -143,7 +151,11 @@ export class ResearchLibrary {
     }
   }
 
-  finalise(scope: LibraryScope, input: LibraryEntry): void {
+  finalise(
+    scope: LibraryScope,
+    input: LibraryEntry,
+    dependencies: readonly ArtifactRef[] = [],
+  ): void {
     const tenant = tenantOf(scope);
     const {
       id = input.investigationId,
@@ -161,15 +173,36 @@ export class ResearchLibrary {
       Buffer.byteLength(body) > 16384
     )
       throw new Error('Invalid library entry');
+    const supports = [
+      ...(input.sources ?? []),
+      ...(input.details ?? []),
+      ...dependencies,
+    ];
     this.atomic(() => {
       const previous = this.db
         .prepare(
-          'SELECT body FROM research_library_v1 WHERE tenant=? AND id=? AND latest=1',
+          'SELECT body,entry FROM research_library_v1 WHERE tenant=? AND id=? AND latest=1',
         )
         .get(tenant, id);
       if (previous) {
         const prior = JSON.parse(String(previous.body)) as LibraryEntry;
-        if (isDeepStrictEqual(prior, JSON.parse(body))) return;
+        if (isDeepStrictEqual(prior, JSON.parse(body))) {
+          const pinned = this.db
+            .prepare(
+              'SELECT source,version,sha256 FROM library_dependencies_v1 WHERE tenant=? AND entry=?',
+            )
+            .all(tenant, Number(previous.entry));
+          const current = new Set(
+            pinned.map((r) => JSON.stringify([r.source, r.version, r.sha256])),
+          );
+          if (
+            isDeepStrictEqual(
+              current,
+              new Set(supports.map((r) => JSON.stringify(identity(r)))),
+            )
+          )
+            return;
+        }
         if (
           version <= prior.version! ||
           prior.objectiveId !== input.objectiveId ||
@@ -187,7 +220,7 @@ export class ResearchLibrary {
       // A null model is the durable indexing job. No embedding occurs here.
       const entry = this.db
         .prepare(
-          'INSERT INTO research_library_v1(tenant,id,version,objective,investigation,body) VALUES(?,?,?,?,?,?)',
+          'INSERT INTO research_library_v1(tenant,id,version,objective,investigation,body,stale) VALUES(?,?,?,?,?,?,?)',
         )
         .run(
           tenant,
@@ -196,13 +229,14 @@ export class ResearchLibrary {
           input.objectiveId,
           input.investigationId,
           body,
+          input.staleReason ?? null,
         ).lastInsertRowid;
       this.db
         .prepare(
           'INSERT INTO library_text_v1(rowid,tenant,content) VALUES(?,?,?)',
         )
         .run(entry, hash(tenant), searchable(input));
-      for (const ref of [...(input.sources ?? []), ...(input.details ?? [])]) {
+      for (const ref of supports) {
         const key = identity(ref);
         this.db
           .prepare(
@@ -284,6 +318,48 @@ export class ResearchLibrary {
     return item;
   }
 
+  withdraw(scope: LibraryScope, investigationId: string, reason: string) {
+    this.db
+      .prepare(
+        'UPDATE research_library_v1 SET stale=? WHERE tenant=? AND investigation=? AND latest=1 AND stale IS NULL',
+      )
+      .run(reason, tenantOf(scope), investigationId);
+  }
+
+  // Follow material support, never sideways to unrelated inputs of a claim.
+  private impacted(scope: LibraryScope, source: ArtifactRef) {
+    const refs = [source];
+    if (!this.world) return refs;
+    let limit = 256;
+    let result = this.world.recordsForArtifacts(scope, refs, limit);
+    while (result.truncated) {
+      limit *= 2;
+      result = this.world.recordsForArtifacts(scope, refs, limit);
+    }
+    for (const { kind, payload } of result.records) {
+      if (
+        kind !== 'artifact_reference' ||
+        !payload ||
+        typeof payload !== 'object' ||
+        Array.isArray(payload)
+      )
+        continue;
+      const ref = payload.artifact;
+      if (!ref || typeof ref !== 'object' || Array.isArray(ref)) continue;
+      const { id, version, sha256 } = ref;
+      if (
+        typeof id === 'string' &&
+        typeof version === 'number' &&
+        typeof sha256 === 'string' &&
+        (id !== source.id ||
+          version !== source.version ||
+          sha256 !== source.sha256)
+      )
+        refs.push({ id, version, sha256 });
+    }
+    return refs;
+  }
+
   /** Call inside the transaction queuing the returned follow-ups. */
   sourceChanged(
     scope: LibraryScope,
@@ -298,19 +374,20 @@ export class ResearchLibrary {
     }
     return this.atomic(() => {
       const reason = `${previous.id} v${previous.version} ${replacement ? 'revised' : 'withdrawn'}`;
-      this.db
-        .prepare(
-          'INSERT OR IGNORE INTO library_invalidations_v1 VALUES(?,?,?,?,?)',
-        )
-        .run(tenant, ...key, reason);
-      const affected = this.db
-        .prepare(
-          `UPDATE research_library_v1 SET stale=?
+      const invalidate = this.db.prepare(
+        'INSERT OR IGNORE INTO library_invalidations_v1 VALUES(?,?,?,?,?)',
+      );
+      const stale = this.db.prepare(
+        `UPDATE research_library_v1 SET stale=?
        WHERE tenant=? AND latest=1 AND stale IS NULL AND entry IN
        (SELECT entry FROM library_dependencies_v1 WHERE tenant=? AND source=? AND version=? AND sha256=?)
        RETURNING objective,investigation,body`,
-        )
-        .all(reason, tenant, tenant, ...key);
+      );
+      const affected = this.impacted(scope, previous).flatMap((ref) => {
+        const support = identity(ref);
+        invalidate.run(tenant, ...support, reason);
+        return stale.all(reason, tenant, tenant, ...support);
+      });
       const triggers: FollowUp[] = [];
       for (const row of affected) {
         const objectiveId = String(row.objective);

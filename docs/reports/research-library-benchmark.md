@@ -8,13 +8,13 @@ It measures local retrieval only. No model or external evidence provider receive
 
 | Query             | Correct first | Correct in first five | Median ms | p95 ms | Mean JSON bytes | Max JSON bytes |
 | ----------------- | ------------: | --------------------: | --------: | -----: | --------------: | -------------: |
-| Investigation ID  |         50/50 |                 50/50 |     14.96 |  26.65 |           2,012 |         15,181 |
-| Action text       |         50/50 |                 50/50 |     19.32 |  22.75 |          15,617 |         16,064 |
-| Action paraphrase |         40/50 |                 40/50 |     16.95 |  34.22 |          12,367 |         15,854 |
+| Investigation ID  |         50/50 |                 50/50 |     16.34 |  22.76 |           2,012 |         15,181 |
+| Action text       |         50/50 |                 50/50 |     32.45 |  47.94 |          15,617 |         16,064 |
+| Action paraphrase |         40/50 |                 40/50 |     41.22 |  58.59 |          12,367 |         15,854 |
 
-Writing 10,000 summaries with one exact source each in a single transaction took 11.91 s.
-Asynchronous indexing took 8.68 s. The database occupied 15.50 MiB.
-Process resident memory started at 67.23 MiB and peaked at 100.23 MiB.
+Writing 10,000 summaries with one exact source each in a single transaction took 17.38 s.
+Asynchronous indexing took 9.51 s. The database occupied 17.13 MiB.
+Process resident memory started at 71.67 MiB and peaked at 100.19 MiB.
 Times are single-run observations on a shared development machine.
 
 ## Method and limits

@@ -24,6 +24,7 @@ CREATE TABLE IF NOT EXISTS library_dependencies_v1 (
  tenant TEXT NOT NULL, source TEXT NOT NULL, version INTEGER NOT NULL, sha256 TEXT NOT NULL, entry INTEGER NOT NULL,
  PRIMARY KEY(tenant,source,version,sha256,entry)
 ) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS library_dependency_entry ON library_dependencies_v1(tenant,entry);
 CREATE TABLE IF NOT EXISTS library_invalidations_v1 (
  tenant TEXT NOT NULL, source TEXT NOT NULL, version INTEGER NOT NULL, sha256 TEXT NOT NULL, reason TEXT NOT NULL,
  PRIMARY KEY(tenant,source,version,sha256)

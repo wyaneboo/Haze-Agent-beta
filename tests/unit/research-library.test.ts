@@ -1,4 +1,8 @@
 import { DatabaseSync } from 'node:sqlite';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { TaskStore } from '../../app/tasks/store.js';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import {
   ResearchLibrary,
@@ -42,6 +46,68 @@ beforeEach(() => {
   library = new ResearchLibrary(db);
 });
 afterEach(() => db.close());
+
+it('withdraws an investigation across its actions and plans without changing the other workspaces', () => {
+  library.finalise(scope, action);
+  library.finalise(scope, { ...action, id: 'plan', kind: 'plan' });
+  library.finalise(others[0]!, action);
+  library.withdraw(scope, action.investigationId, 'Objective edited');
+  expect(library.isCurrent(scope, action.investigationId)).toBe(false);
+  expect(library.search(scope, 'Klang').items).toEqual([]);
+  expect(library.isCurrent(others[0]!, action.investigationId)).toBe(true);
+});
+
+it('withdraws derived artifacts reachable only via reverse World Model support links', async () => {
+  const state = await mkdtemp(join(tmpdir(), 'library-world-'));
+  const store = new TaskStore(state);
+  try {
+    const linked = new ResearchLibrary(store.db, store.world);
+    const record = (id: string, artifact: typeof ref) =>
+      store.world.putRecord({
+        scope,
+        operation_key: id,
+        kind: 'artifact_reference',
+        external_id: id,
+        payload: { artifact },
+        producer: { kind: 'service', id: 'library-test' },
+      }).value.ref;
+    const source = record('original', ref);
+    const derived = record('comparison', revised);
+    store.world.relate({
+      scope,
+      operation_key: 'relation',
+      kind: 'supported_by',
+      from: derived,
+      to: source,
+    });
+    linked.finalise(scope, { ...action, sources: [revised] });
+    expect(linked.sourceChanged(scope, ref, null)).toMatchObject([
+      { objectiveId: 'workforce' },
+    ]);
+    expect(linked.isCurrent(scope, 'klang-1')).toBe(false);
+    expect(linked.sourceChanged(scope, ref, null)).toEqual([]);
+  } finally {
+    store.close();
+    await rm(state, { recursive: true, force: true });
+  }
+});
+
+it('indexes every pinned dependency even when compact summaries omit it', () => {
+  library.finalise(scope, action, [revised]);
+  library.finalise(scope, action, [revised]);
+  expect(() => library.finalise(scope, action, [])).toThrow();
+  expect(library.search(scope, 'Klang').items[0]?.sources).toEqual([ref]);
+  expect(library.sourceChanged(scope, revised, null)).toHaveLength(1);
+  expect(library.isCurrent(scope, 'klang-1')).toBe(false);
+});
+it('keeps superseded completions out of leads without erasing their explanation', () => {
+  library.finalise(scope, { ...action, staleReason: 'Research was stopped.' });
+  expect(library.search(scope, 'Klang').items).toHaveLength(0);
+  expect(
+    library.search(scope, 'Klang', { includeStale: true }).items[0]
+      ?.staleReason,
+  ).toBe('Research was stopped.');
+});
 
 it('rolls back the summary, source links and pending index with a failed finalisation', async () => {
   db.exec('BEGIN');
