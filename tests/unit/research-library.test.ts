@@ -47,6 +47,54 @@ beforeEach(() => {
 });
 afterEach(() => db.close());
 
+it('admits a paraphrased lead in a transaction using only a precomputed vector and current evidence', async () => {
+  const query = 'working from home';
+  const prepared = library.prepareQuery(scope, query);
+  library.finalise(scope, action);
+  await library.rebuild(scope);
+  db.exec('BEGIN');
+  expect(() => library.prepareQuery(scope, query)).toThrow(/transaction/i);
+  expect(library.search(scope, query)).toMatchObject({
+    degraded: true,
+    items: [],
+  });
+  expect(
+    library.search(scope, query, { prepared, synthetic: false }).items,
+  ).toEqual([]);
+  expect(library.search(scope, query, { prepared })).toMatchObject({
+    degraded: false,
+    items: [{ investigationId: 'klang-1', reasons: ['embedding'] }],
+  });
+  library.sourceChanged(scope, ref, null);
+  expect(library.search(scope, query, { prepared }).items).toEqual([]);
+  db.exec('ROLLBACK');
+  expect(library.search(scope, query, { prepared }).items).toHaveLength(1);
+});
+
+it('does not apply a prepared vector to a different question, principal, workspace or mode', async () => {
+  const query = 'working from home';
+  const prepared = library.prepareQuery(scope, query);
+  for (const owner of [scope, ...others]) {
+    library.finalise(owner, action);
+    await library.rebuild(owner);
+  }
+  db.exec('BEGIN');
+  for (const owner of others) {
+    expect(library.search(owner, query, { prepared })).toMatchObject({
+      degraded: true,
+      items: [],
+    });
+  }
+  expect(library.search(scope, 'respirators', { prepared })).toMatchObject({
+    degraded: true,
+    items: [],
+  });
+  expect(
+    library.search(scope, 'klang-1', { prepared }).items[0]?.reasons,
+  ).toContain('exact');
+  db.exec('COMMIT');
+});
+
 it('withdraws an investigation across its actions and plans without changing the other workspaces', () => {
   library.finalise(scope, action);
   library.finalise(scope, { ...action, id: 'plan', kind: 'plan' });

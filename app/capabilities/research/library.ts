@@ -53,7 +53,15 @@ export type LibraryHit = LibraryEntry & {
   reasons: string[];
   staleReason: string | null;
 };
+const encoded = Symbol('library query');
+export type PreparedLibraryQuery = Readonly<{
+  tenant: string;
+  query: string;
+  model: string;
+  [encoded]: string;
+}>;
 type Options = {
+  prepared?: PreparedLibraryQuery | undefined;
   offset?: number;
   limit?: number;
   byteBudget?: number;
@@ -91,6 +99,9 @@ function tenantOf(scope: LibraryScope) {
 }
 function hash(input: string) {
   return createHash('sha256').update(input).digest('hex');
+}
+function queryText(query: string) {
+  return query.trim().slice(0, 512);
 }
 function identity(ref: ArtifactRef): [string, number, string] {
   if (
@@ -479,17 +490,37 @@ export class ResearchLibrary {
     return count;
   }
 
+  /** Prepare only the query vector. Current evidence and scope filters are read at admission. */
+  prepareQuery(scope: LibraryScope, query: string): PreparedLibraryQuery {
+    if (this.db.isTransaction)
+      throw new Error('Prepare library query outside a transaction');
+    return Object.freeze({
+      tenant: tenantOf(scope),
+      query,
+      model,
+      [encoded]: JSON.stringify(embed(queryText(query))),
+    });
+  }
+
   search(scope: LibraryScope, query: string, options: Options = {}) {
     const tenant = tenantOf(scope);
     const limit = bounded(options.limit ?? 30, 30);
     const offset = bounded(options.offset ?? 0, Number.MAX_SAFE_INTEGER, 0);
     const budget = bounded(options.byteBudget ?? 32768, 65536, 128);
-    const input = query.trim().slice(0, 512);
+    const input = queryText(query);
     const terms = input.match(/[\p{L}\p{N}]+/gu)?.slice(0, 24) ?? [];
     const match = `tenant:"${hash(tenant)}" AND content:(${terms.map((word) => '"' + word + '"').join(' OR ') || '""'})`;
-    const vector = this.db.isTransaction ? [] : embed(input);
+    const prepared = options.prepared;
+    const vector =
+      prepared?.tenant === tenant &&
+      prepared.query === query &&
+      prepared.model === model
+        ? prepared[encoded]
+        : this.db.isTransaction
+          ? undefined
+          : JSON.stringify(embed(input));
     const degraded =
-      this.db.isTransaction ||
+      vector === undefined ||
       !!this.db
         .prepare(
           'SELECT 1 FROM research_library_v1 WHERE tenant=? AND latest=1 AND model IS NOT ? LIMIT 1',
@@ -542,7 +573,7 @@ export class ResearchLibrary {
       .all({
         $tenant: tenant,
         $match: match,
-        $vector: JSON.stringify(vector),
+        $vector: vector ?? '[]',
         $input: input,
         $model: model,
         $stale: Number(!!options.includeStale),
