@@ -2,6 +2,7 @@ import type {
   ManagerChatQuestion,
   ManagerChatRequest,
   ManagerChatResponse,
+  ManagerChatStep,
 } from '../../../../app/contracts/manager-chat.ts';
 import type { TaskRecord } from '../../../../app/contracts/tasks.ts';
 import type { AgentAnswer, Citation } from '../../shared/types/agents.ts';
@@ -37,6 +38,8 @@ export interface ChatMessage {
   focusItemId?: string | null;
   idempotencyKey?: string;
   request?: ManagerChatRequest;
+  steps?: ManagerChatStep[];
+  elapsedMs?: number;
 }
 
 export const MAX_STORED_MESSAGES = 100;
@@ -258,6 +261,24 @@ export function reconcileTaskMessages(
   return JSON.stringify(next) === JSON.stringify(messages) ? messages : next;
 }
 
+/** Only the active placeholder can receive progress. Activity never enters model history. */
+export function applyChatStep(
+  messages: ChatMessage[],
+  pendingId: string,
+  step: ManagerChatStep,
+): ChatMessage[] {
+  const index = messages.findIndex(
+    (message) => message.id === pendingId && message.state === 'pending',
+  );
+  if (index === -1) return messages;
+  const message = messages[index]!;
+  const steps = [...(message.steps ?? [])];
+  const current = steps.findIndex(({ id }) => id === step.id);
+  if (current === -1) steps.push(step);
+  else steps[current] = step;
+  return messages.with(index, { ...message, steps });
+}
+
 /** Keep the exact original turn on retry; history and permission changes cannot change it. */
 export function applyTurnResponse(
   messages: ChatMessage[],
@@ -276,6 +297,7 @@ export function applyTurnResponse(
       ? {
           ...message,
           state: 'done',
+          elapsedMs: Math.max(0, Date.now() - Date.parse(message.at)),
           paragraphs: response.paragraphs,
           citations: response.citations,
           taskCard: duplicateTask ? undefined : response.task,

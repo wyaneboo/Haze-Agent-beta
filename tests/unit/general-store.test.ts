@@ -339,8 +339,20 @@ describe('general contract and authoritative SQLite store', () => {
         task.id,
         job.id,
         kind,
-        kind === 'tool' ? { tool: 'test.lookup' } : {},
+        kind === 'tool'
+          ? { tool: 'test.lookup', input: 'private arguments' }
+          : {},
       );
+      // The activity row should name the tool even while dispatch is pending.
+      expect(
+        store
+          .events(task.id, identity)
+          .events.find((event) => event.type === 'attempt_charged')?.data,
+      ).toEqual({
+        attempt_id: attempt.id,
+        kind,
+        ...(kind === 'tool' ? { tool: 'test.lookup' } : {}),
+      });
       vi.setSystemTime(new Date('2026-10-28T01:00:01.250Z'));
       const result =
         kind === 'tool'
@@ -351,9 +363,6 @@ describe('general contract and authoritative SQLite store', () => {
       store.completeAttempt(task.id, attempt.id, result);
 
       const events = store.events(task.id, identity).events;
-      expect(
-        events.find((event) => event.type === 'attempt_charged')?.data,
-      ).toMatchObject({ attempt_id: attempt.id, kind });
       const completed = events.filter((event) =>
         ['attempt_completed', 'late_receipt_recorded'].includes(event.type),
       );

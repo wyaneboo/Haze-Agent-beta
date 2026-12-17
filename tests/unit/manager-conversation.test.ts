@@ -406,15 +406,14 @@ describe('Manager conversational routing', () => {
     expect(countTasks(store)).toBe(0);
   });
 
-  it('returns a task request for an investigation without executing or admitting it', async () => {
+  it('explains the explicit task command for an unmarked investigation request', async () => {
     const { service, store } = await setup();
     const result = await resolve(
       service,
       'Investigate haze in Singapore and write a report',
     );
-    expect(result.kind).toBe('start_task');
-    if (result.kind === 'start_task')
-      expect(result.request.objective).toContain('Investigate');
+    expect(result.kind).toBe('reply');
+    expect(result.paragraphs.join(' ')).toContain('@task');
     expect(countTasks(store)).toBe(0);
   });
 
@@ -454,24 +453,39 @@ describe('Manager conversational routing', () => {
     expect(injected.complete).toHaveBeenCalledTimes(2);
   });
 
-  it('corrects a chat reply to a dated smoke-source question towards a task', async () => {
-    const injected = model((_input, call) =>
-      call === 0
-        ? reply('I do not have historical data for those dates.')
-        : {
-            type: 'start_task',
-            title: 'Smoke sources over Kuching',
-            objective:
-              'Where did the smoke over Kuching on 24–25 October 2026 come from?',
-          },
+  it('accepts a chat reply to a dated smoke-source question without redirecting it to a task', async () => {
+    const injected = model(() =>
+      reply('I do not have historical data for those dates.'),
     );
     const { service } = await setup({ model: injected });
     const result = await resolve(
       service,
       'Where did the smoke over Kuching on 24–25 October 2026 come from?',
     );
-    expect(result.kind).toBe('start_task');
-    expect(injected.complete).toHaveBeenCalledTimes(2);
+    expect(result).toMatchObject({
+      kind: 'reply',
+      paragraphs: ['I do not have historical data for those dates.'],
+    });
+    expect(injected.complete).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects a model-generated task decision during an ordinary conversation', async () => {
+    const injected = model((_input, call) =>
+      call === 0
+        ? {
+            type: 'start_task',
+            title: 'Singapore haze report',
+            objective: 'Investigate haze in Singapore.',
+          }
+        : reply('Use @task to start a tracked investigation.'),
+    );
+    const { service } = await setup({ model: injected });
+    expect(
+      await resolve(service, 'Investigate haze in Singapore.'),
+    ).toMatchObject({
+      kind: 'reply',
+      paragraphs: ['Use @task to start a tracked investigation.'],
+    });
   });
 
   it('treats blank optional retrieval fields as not given', async () => {

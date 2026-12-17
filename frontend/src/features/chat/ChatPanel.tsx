@@ -9,7 +9,7 @@ import { Link } from 'react-router';
 import type { ManagerChatQuestion } from '../../../../app/contracts/manager-chat.ts';
 import type { AgentRun } from '../dashboard/useAgentRun.ts';
 import { Button } from '../../shared/ui/Button.tsx';
-import { Spinner } from '../../shared/ui/States.tsx';
+import { ChatActivity, TaskActivity } from './ChatActivity.tsx';
 import { TaskResult } from './TaskResult.tsx';
 import {
   reconcileTaskMessages,
@@ -21,7 +21,7 @@ import styles from './ChatPanel.module.css';
 const EXAMPLE_PROMPTS = [
   'Explain the difference between modeled PM2.5 estimates and sensor observations.',
   'Latest haze information for Singapore',
-  'Investigate the PM2.5 evidence for Kuala Lumpur during 2026-10-23 to 2026-10-24 and write a report.',
+  '@task Investigate the PM2.5 evidence for Kuala Lumpur during 2026-10-23 to 2026-10-24 and write a report.',
 ];
 
 const SOURCE_LABEL = {
@@ -122,8 +122,8 @@ export function ChatPanel({
       {messages.length === 0 ? (
         <div className={styles.empty}>
           <p>
-            Ask a question or describe what you need to investigate. The Manager
-            will start a tracked task when the work needs one.
+            Ask a question, or type <code>@task</code> followed by your
+            objective to start a tracked task.
           </p>
           <ul className={styles.prompts}>
             {EXAMPLE_PROMPTS.map((prompt) => (
@@ -160,6 +160,7 @@ export function ChatPanel({
               <span className={styles.who}>
                 {message.role === 'user' ? 'You' : 'Manager'}
               </span>
+              {message.role === 'agents' && <ChatActivity message={message} />}
               <MessageBody
                 message={message}
                 onRetry={() => void conversation.retry(message)}
@@ -174,6 +175,10 @@ export function ChatPanel({
                     : undefined
                 }
               />
+              {run.task?.record &&
+                message.taskCard?.task_id === run.task.id && (
+                  <TaskActivity record={run.task.record} events={run.events} />
+                )}
             </li>
           ))}
         </ol>
@@ -199,7 +204,7 @@ export function ChatPanel({
           ref={inputRef}
           rows={2}
           value={draft}
-          placeholder="Ask the Manager… (Enter to send, Shift+Enter for a new line)"
+          placeholder="Ask the Manager or use @task with an objective (Shift+Enter for a new line)"
           onChange={(event) => setDraft(event.target.value)}
           onKeyDown={onKeyDown}
           maxLength={16000}
@@ -243,12 +248,7 @@ function MessageBody({
 }) {
   if (message.role === 'user')
     return <p className={styles.bubble}>{message.text}</p>;
-  if (message.state === 'pending')
-    return (
-      <p className={`${styles.bubble} ${styles.pending}`}>
-        <Spinner /> Thinking…
-      </p>
-    );
+  if (message.state === 'pending') return null;
   if (message.state === 'error' || message.state === 'cancelled')
     return (
       <div className={`${styles.bubble} ${styles.error}`} role="alert">

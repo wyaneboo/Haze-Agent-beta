@@ -1,6 +1,10 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { sampleModeEnabled } from '../adapters/sample-mode.js';
 import { parseContractJson } from '../contracts/json.js';
+import {
+  managerChatStepSchema,
+  type ManagerChatFrame,
+} from '../contracts/manager-chat.js';
 import { TaskError, type TaskIdentity } from '../contracts/tasks.js';
 import {
   worldApiBrowseQuerySchema,
@@ -292,14 +296,35 @@ export function createTaskHandler(
             'Chat accepts no query parameters.',
           );
         const key = idempotencyKey(request);
-        send(
-          200,
-          await runtime.managerChat(
-            await readBody(request, 65536),
-            key,
-            identity,
-          ),
+        const body = await readBody(request, 65536);
+        if (request.headers.accept !== 'application/x-ndjson') {
+          send(200, await runtime.managerChat(body, key, identity));
+          return;
+        }
+        // Delay headers until the first frame so validation and conflicts retain
+        // their HTTP status. A disconnected reader cannot cancel a saved turn.
+        const write = (frame: ManagerChatFrame) => {
+          if (response.destroyed || response.writableEnded) return;
+          if (!response.headersSent)
+            response.writeHead(200, {
+              'Content-Type': 'application/x-ndjson; charset=utf-8',
+              'Cache-Control': 'no-store, no-transform',
+              'X-Content-Type-Options': 'nosniff',
+              'X-Accel-Buffering': 'no',
+            });
+          response.write(JSON.stringify(frame) + '\n');
+        };
+        const result = await runtime.managerChat(
+          body,
+          key,
+          identity,
+          (step) => {
+            const parsed = managerChatStepSchema.safeParse(step);
+            if (parsed.success) write({ type: 'progress', step: parsed.data });
+          },
         );
+        write({ type: 'result', response: result });
+        response.end();
         return;
       }
       if (runtime.handlesExtensionHttp(url.pathname)) {
@@ -682,6 +707,11 @@ export function createTaskHandler(
     };
     void handle().catch((error: unknown) => {
       if (response.destroyed || response.writableEnded) return;
+      // A chat stream without a final result is an interrupted, retryable delivery.
+      if (response.headersSent) {
+        response.end();
+        return;
+      }
       if (error instanceof TaskError)
         send(error.status, {
           error: { code: error.code, message: error.message },

@@ -44,11 +44,9 @@ export function createConversationFixtureModel(): AgentModel {
           'Haze forms when fine particles and gases accumulate in the air. Fires, traffic, industry and dust contribute; dry weather and weak winds can let pollution build up.',
         );
       } else if (/\b(report|investigat\w*|monitor\w*)\b/i.test(message)) {
-        decision = {
-          type: 'start_task',
-          title: message.slice(0, 120),
-          objective: message,
-        };
+        decision = reply(
+          'To start a tracked task, type @task followed by your objective.',
+        );
       } else if (
         context.questions.length &&
         /^(yes|no|okay|ok|sure|proceed|continue)[.! ]*$/i.test(message)
@@ -81,7 +79,7 @@ export function createConversationFixtureModel(): AgentModel {
           };
         else
           decision = reply(
-            'I can help explain haze, look up a location, or start a tracked report or investigation.',
+            'Ask me to explain haze or look up a location. Use @task to start a tracked investigation.',
           );
       }
       return Promise.resolve(JSON.stringify(decision));

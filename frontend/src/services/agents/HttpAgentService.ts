@@ -6,7 +6,10 @@ import {
 } from '../../../../app/contracts/trace-export.ts';
 import {
   MANAGER_CHAT_MAX_TIMEOUT_MS,
+  managerChatFrameSchema,
   type ManagerChatRequest,
+  type ManagerChatResponse,
+  type ManagerChatStep,
 } from '../../../../app/contracts/manager-chat.ts';
 import type {
   TaskControl,
@@ -60,6 +63,53 @@ function abortable<T>(pending: Promise<T>, signal: AbortSignal): Promise<T> {
       },
     );
   });
+}
+
+async function readChatStream(
+  response: Response,
+  signal: AbortSignal,
+  onStep: (step: ManagerChatStep) => void,
+): Promise<ManagerChatResponse> {
+  const reader = response.body?.getReader();
+  const decoder = new TextDecoder('utf-8', { fatal: true });
+  let bytes = 0;
+  let pending = '';
+  let result: ManagerChatResponse | undefined;
+  try {
+    if (!reader) throw new Error('Missing conversation stream.');
+    for (;;) {
+      const chunk = await abortable(reader.read(), signal);
+      bytes += chunk.value?.byteLength ?? 0;
+      if (bytes > MAX_RESPONSE_BYTES)
+        throw new Error(
+          'Conversation stream exceeds the browser response bound.',
+        );
+      const lines = (
+        pending + decoder.decode(chunk.value, { stream: !chunk.done })
+      ).split('\n');
+      pending = chunk.done ? '' : lines.pop()!;
+      for (const line of lines) {
+        if (!line.trim()) continue;
+        if (result) throw new Error('Unexpected data after the final result.');
+        const frame = managerChatFrameSchema.parse(JSON.parse(line));
+        if (frame.type === 'progress') onStep(frame.step);
+        else result = frame.response;
+      }
+      if (chunk.done) break;
+    }
+    if (!result) throw new Error('Missing final conversation result.');
+    return result;
+  } catch (cause) {
+    void reader?.cancel().catch(() => {});
+    if (signal.aborted || isAbortError(cause)) throw abortError();
+    throw new AgentRunError(
+      'The Manager response was interrupted or invalid. Retry to recover this same turn.',
+      true,
+      { category: 'response_validation', cause },
+    );
+  } finally {
+    reader?.releaseLock();
+  }
 }
 
 export class HttpAgentService implements AgentService {
@@ -120,6 +170,7 @@ export class HttpAgentService implements AgentService {
     path: string,
     init: RequestInit = {},
     suppliedSignal?: AbortSignal,
+    onStep?: (step: ManagerChatStep) => void,
   ): Promise<unknown> {
     const signal = suppliedSignal ?? AbortSignal.timeout(15_000);
     const apiName = path.startsWith('/api/manager/chat')
@@ -144,7 +195,13 @@ export class HttpAgentService implements AgentService {
         { category: 'transport', cause },
       );
     }
-    if (!response.headers.get('content-type')?.includes('application/json')) {
+    const contentType = response.headers
+      .get('content-type')
+      ?.split(';')[0]
+      ?.trim();
+    if (response.ok && onStep && contentType === 'application/x-ndjson')
+      return readChatStream(response, signal, onStep);
+    if (contentType !== 'application/json') {
       void response.body?.cancel().catch(() => {});
       throw new AgentRunError(
         `The ${apiName} API is unavailable on this host. Start the configured Haze backend and retry.`,
@@ -193,20 +250,32 @@ export class HttpAgentService implements AgentService {
     }
     return value;
   }
-  private post(path: string, body: unknown, key: string, signal?: AbortSignal) {
+  private post(
+    path: string,
+    body: unknown,
+    key: string,
+    signal?: AbortSignal,
+    onStep?: (step: ManagerChatStep) => void,
+  ) {
     return this.read(
       path,
       {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key },
+        headers: {
+          'Content-Type': 'application/json',
+          'Idempotency-Key': key,
+          ...(onStep ? { Accept: 'application/x-ndjson' } : {}),
+        },
         body: JSON.stringify(body),
       },
       signal,
+      onStep,
     );
   }
   async managerChat(
     request: ManagerChatRequest,
     signal = AbortSignal.timeout(MANAGER_CHAT_MAX_TIMEOUT_MS + 10_000),
+    onStep?: (step: ManagerChatStep) => void,
   ) {
     const { managerChatRequestSchema, managerChatResponseSchema } =
       await import('../../../../app/contracts/manager-chat.ts');
@@ -218,7 +287,7 @@ export class HttpAgentService implements AgentService {
       );
     const body = parsedRequest.data;
     const response = managerChatResponseSchema.safeParse(
-      await this.post('/api/manager/chat', body, body.turn_id, signal),
+      await this.post('/api/manager/chat', body, body.turn_id, signal, onStep),
     );
     if (!response.success)
       throw new AgentRunError(

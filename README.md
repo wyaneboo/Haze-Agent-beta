@@ -89,7 +89,11 @@ One application process can own a state directory. Stop the dev server first or 
 
 ## 6. Usage
 
-In the web app, submit an objective and import text, Markdown, CSV or JSON when it needs your source material. Use `/damage-account` for scoped accounts from compatible retained accounting evidence; missing inputs are reported explicitly.
+In Manager chat, start a tracked task by sending `@task` followed by your objective, such as `@task Investigate PM2.5 for Klang during 2026-10-24 to 2026-10-25`. Ask questions normally for chat replies or lookups. You can import text, Markdown, CSV or JSON as source material for a task. Use `/damage-account` for scoped accounts from compatible retained accounting evidence. The account reports missing inputs explicitly.
+
+While the Manager works, chat shows the elapsed time and each step. Expand a lookup to see its source and result count when available. Use **Worked for** to collapse the history above the reply. The task currently being watched shows specialist calls under **Task tools**.
+
+Clients can request progress from `POST /api/manager/chat` with `Accept: application/x-ndjson`. Each `progress` line contains a `step` whose ID stays the same from start to finish. The final `result` line contains the usual `response`. If the stream ends early, retry the identical turn with its original idempotency key. Clients that omit this header receive the standard JSON response.
 
 **API request** to the dev server (POSIX shell):
 

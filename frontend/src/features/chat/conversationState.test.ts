@@ -7,6 +7,7 @@ import {
   at,
 } from '../../services/agents/testFixtures.ts';
 import {
+  applyChatStep,
   applyTurnResponse,
   conversationHistory,
   currentTaskQuestions,
@@ -35,6 +36,42 @@ function waitingTask() {
 }
 
 describe('Manager transcript reconciliation', () => {
+  it('updates the same step in place and keeps repeated lookups separate from model history', () => {
+    const pending: ChatMessage = {
+      id: 'turn',
+      role: 'agents',
+      at,
+      state: 'pending',
+    };
+    const first = {
+      id: 1,
+      operation: 'world_lookup',
+      status: 'running',
+    } as const;
+    const running = applyChatStep([pending], pending.id, first);
+    const finished = applyChatStep(running, pending.id, {
+      ...first,
+      status: 'completed',
+      count: 2,
+    });
+    const again = applyChatStep(finished, pending.id, { ...first, id: 2 });
+    expect(again[0]?.steps).toEqual([
+      { ...first, status: 'completed', count: 2 },
+      { ...first, id: 2 },
+    ]);
+    expect(applyChatStep(again, 'old', first)).toBe(again);
+    const done = applyTurnResponse(again, pending.id, {
+      schema_version: 'haze.manager.chat.response.v1',
+      kind: 'reply',
+      paragraphs: ['No other data.'],
+      citations: [],
+    });
+    expect(applyChatStep(done, pending.id, first)).toBe(done);
+    expect(conversationHistory(done)).toEqual([
+      { role: 'manager', text: 'No other data.' },
+    ]);
+    expect(applyChatStep([], pending.id, first)).toEqual([]);
+  });
   it('keeps Clear chat empty after a detached restored task delivers again, including reload', () => {
     const oldTask = fixtureTask();
     const oldTranscript = reconcileTaskMessages([], oldTask);

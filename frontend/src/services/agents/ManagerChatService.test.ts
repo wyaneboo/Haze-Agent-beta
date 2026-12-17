@@ -28,6 +28,85 @@ const json = (value: unknown, status = 200) =>
   });
 
 describe('Manager conversational transport', () => {
+  it('delivers split progress lines while the final response is still pending', async () => {
+    const step = { id: 1, operation: 'world_lookup', status: 'running' };
+    const encoder = new TextEncoder();
+    let controller!: ReadableStreamDefaultController<Uint8Array>;
+    const stream = new ReadableStream<Uint8Array>({
+      start(value) {
+        controller = value;
+      },
+    });
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(
+      new Response(stream, {
+        headers: { 'content-type': 'application/x-ndjson; charset=utf-8' },
+      }),
+    );
+    const updates: unknown[] = [];
+    const pending = new HttpAgentService('', fetcher).managerChat(
+      request,
+      undefined,
+      (update) => updates.push(update),
+    );
+    controller.enqueue(encoder.encode('{"type":"pro'));
+    controller.enqueue(
+      encoder.encode('gress","step":' + JSON.stringify(step) + '}\n'),
+    );
+    await Promise.race([
+      vi.waitFor(() => expect(updates).toEqual([step])),
+      pending.then(() => {
+        throw new Error('The turn ended before its final frame.');
+      }),
+    ]);
+    expect(fetcher.mock.calls[0][1]?.headers).toMatchObject({
+      Accept: 'application/x-ndjson',
+      'Idempotency-Key': request.turn_id,
+    });
+    const done = { ...step, status: 'completed', count: 2 };
+    controller.enqueue(
+      encoder.encode(
+        JSON.stringify({ type: 'progress', step: done }) +
+          '\n' +
+          JSON.stringify({ type: 'result', response: reply }) +
+          '\n',
+      ),
+    );
+    controller.close();
+    await expect(pending).resolves.toEqual(reply);
+    expect(updates).toEqual([step, done]);
+  });
+  it.each([
+    '{"type":"progress","step":{"id":1,"operation":"message","status":"running"}}\n',
+    '{"type":"progress","step":{"id":1,"operation":"message","status":"running","prompt":"private"}}\n',
+    '{"type":"result","response":',
+  ])(
+    'keeps a missing or malformed final reply retryable for the same turn (%#)',
+    async (body) => {
+      const fetcher = vi.fn<typeof fetch>().mockResolvedValue(
+        new Response(body, {
+          headers: { 'content-type': 'application/x-ndjson' },
+        }),
+      );
+      const updates: unknown[] = [];
+      await expect(
+        new HttpAgentService('', fetcher).managerChat(
+          request,
+          undefined,
+          (step) => updates.push(step),
+        ),
+      ).rejects.toMatchObject({ retryable: true });
+      expect(JSON.stringify(updates)).not.toContain('private');
+      expect(fetcher).toHaveBeenCalledTimes(1);
+    },
+  );
+  it('still accepts a JSON-only server when requesting live activity', async () => {
+    const service = new HttpAgentService('', async () => json(reply));
+    const updates: unknown[] = [];
+    await expect(
+      service.managerChat(request, undefined, (step) => updates.push(step)),
+    ).resolves.toEqual(reply);
+    expect(updates).toEqual([]);
+  });
   it('accepts replies after the former 130-second timeout and bounds a stalled request', async () => {
     vi.useFakeTimers();
     const timeout = vi

@@ -68,6 +68,13 @@
   gap: var(--space-2);
 }
 
+/* Stacked dashboards don't inherit the height of the office alongside chat. */
+@media (max-width: 1023px) {
+  .messages {
+    min-height: clamp(16rem, 55svh, 32rem);
+  }
+}
+
 .user,
 .agents {
   display: flex;
@@ -115,12 +122,6 @@
   background: var(--color-accent);
   color: var(--color-accent-contrast);
   border: none;
-}
-
-.pending {
-  flex-direction: row;
-  align-items: center;
-  gap: var(--space-2);
 }
 
 .muted {

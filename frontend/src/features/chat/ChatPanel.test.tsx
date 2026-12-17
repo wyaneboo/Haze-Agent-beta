@@ -5,8 +5,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AgentRun } from '../dashboard/useAgentRun.ts';
 import {
   at,
+  fixtureAssignment,
   fixtureManager,
   fixtureTask,
+  receipt,
   runId,
   taskId,
 } from '../../services/agents/testFixtures.ts';
@@ -69,6 +71,155 @@ describe('chat after crew demo retirement', () => {
     );
     expect(markup).not.toContain('Klang crew sample');
     expect(markup).not.toContain('Legacy scheduling demo');
+  });
+  it('shows the @task command and supplies it in the investigation example', () => {
+    const markup = renderChat();
+    expect(markup).toContain('@task');
+    expect(markup).toContain('@task Investigate the PM2.5 evidence');
+  });
+  it('shows the running step before delivery and keeps the elapsed work above the final answer', () => {
+    const pending = {
+      id: 'turn',
+      role: 'agents',
+      at: new Date().toISOString(),
+      state: 'pending',
+      steps: [
+        { id: 1, operation: 'message', status: 'completed' },
+        {
+          id: 2,
+          operation: 'haze_latest',
+          status: 'running',
+          location: 'Singapore',
+          provider: 'open-meteo',
+        },
+      ],
+    };
+    saved = [pending];
+    const working = renderChat();
+    expect(working).toContain('Working for');
+    expect(working).toContain('Checking haze in Singapore');
+    expect(working).toContain('Open-Meteo');
+    expect(working).not.toContain('Thinking…');
+    saved = [
+      {
+        ...pending,
+        state: 'done',
+        elapsedMs: 51000,
+        paragraphs: ['Here is your answer.'],
+        steps: [
+          pending.steps[0],
+          { ...pending.steps[1], status: 'completed', count: 3 },
+        ],
+      },
+    ];
+    const done = renderChat();
+    expect(done).toContain('Worked for 51s');
+    expect(done).toContain('Checked haze in Singapore');
+    expect(done).toContain('3 records');
+    expect(done).toContain('Here is your answer.');
+    expect(done.indexOf('Worked for')).toBeLessThan(
+      done.indexOf('Here is your answer.'),
+    );
+    expect(done).toContain('<summary');
+  });
+  it('counts returned FIRMS summaries separately from the number of hotspots inside them', () => {
+    saved = [
+      {
+        id: 'turn',
+        role: 'agents',
+        at,
+        state: 'done',
+        elapsedMs: 1200,
+        steps: [
+          {
+            id: 1,
+            operation: 'haze_latest',
+            status: 'completed',
+            provider: 'firms',
+            location: 'Singapore',
+            count: 1,
+          },
+          {
+            id: 2,
+            operation: 'haze_latest',
+            status: 'completed',
+            provider: 'openaq',
+            location: 'Singapore',
+            count: 2,
+          },
+        ],
+      },
+    ];
+    const markup = renderChat();
+    expect(markup).toContain('NASA FIRMS');
+    expect(markup).toContain('1 record');
+    expect(markup).not.toContain('1 hotspot');
+    expect(markup).toContain('2 readings');
+  });
+  it('leaves no running indicator on interrupted work and labels unavailable sources', () => {
+    saved = [
+      {
+        id: 'turn',
+        role: 'agents',
+        at,
+        state: 'error',
+        elapsedMs: 1600,
+        error: 'Interrupted.',
+        steps: [
+          {
+            id: 1,
+            operation: 'haze_latest',
+            status: 'unavailable',
+            location: 'Singapore',
+            provider: 'openaq',
+          },
+          { id: 2, operation: 'results', status: 'running' },
+        ],
+      },
+    ];
+    const markup = renderChat();
+    expect(markup).toContain('Unavailable');
+    expect(markup).toContain('Interrupted');
+    expect(markup).not.toContain('Working for');
+  });
+  it('shows actual tool receipts once under the active task without exposing raw inputs or other tasks', () => {
+    const run = idleRun();
+    const record = fixtureTask();
+    record.status = 'running';
+    record.assignments = [fixtureAssignment()];
+    run.task = {
+      id: taskId,
+      schemaVersion: 'haze.task.v3',
+      record,
+      taskUrl: '/api/tasks/' + taskId,
+      status: 'running',
+    };
+    run.events = [
+      'attempt_charged',
+      'attempt_completed',
+      'attempt_completed',
+    ].map((type, index) => ({
+      type: 'task_event' as const,
+      at,
+      message: 'Receipt',
+      runId,
+      receipt: {
+        ...receipt(index + 1, type, 'HazeOps'),
+        task_id: index === 2 ? runId : taskId,
+        data: {
+          kind: 'tool',
+          attempt_id: 'a',
+          tool: index === 2 ? 'other.tool' : 'pm25.retrieve',
+          input: 'private input',
+          status: index ? 'completed' : 'started',
+        },
+      },
+    }));
+    const markup = renderChat(run);
+    expect(markup.match(/pm25\.retrieve/g)).toHaveLength(1);
+    expect(markup).not.toMatch(/other\.tool|private input/);
+    record.generation++;
+    expect(renderChat(run)).not.toContain('pm25.retrieve');
   });
   it('keeps next-task permissions and lifecycle controls out of chat', () => {
     const markup = renderChat();

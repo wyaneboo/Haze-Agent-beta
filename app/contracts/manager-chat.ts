@@ -5,6 +5,29 @@ import { mutationExpectationSchema } from './controls.js';
 /** Browser waits must accommodate every supported server-side chat deadline. */
 export const MANAGER_CHAT_MAX_TIMEOUT_MS = 1_800_000;
 
+/** Only public activity metadata crosses the stream. Never include prompts or tool payloads. */
+export const managerChatStepSchema = z.strictObject({
+  id: z.number().int().positive().max(256),
+  operation: z.enum([
+    'message',
+    'results',
+    'retry',
+    'selected_item',
+    'task_questions',
+    'world_lookup',
+    'world_context',
+    'haze_cache',
+    'haze_latest',
+    'start_task',
+    'answer_task',
+  ]),
+  status: z.enum(['running', 'completed', 'unavailable', 'failed']),
+  location: z.string().min(1).max(200).optional(),
+  provider: z.enum(['open-meteo', 'openaq', 'firms', 'fixture']).optional(),
+  count: z.number().int().nonnegative().optional(),
+});
+export type ManagerChatStep = z.infer<typeof managerChatStepSchema>;
+
 export const managerChatQuestionSchema = z.strictObject({
   task_id: z.uuid(),
   question_id: z.uuid(),
@@ -111,3 +134,12 @@ export type ManagerChatResponse = z.infer<typeof managerChatResponseSchema>;
 export type ManagerChatQuestion = z.infer<typeof managerChatQuestionSchema>;
 export type ManagerChatCitation = z.infer<typeof managerChatCitationSchema>;
 export type ManagerChatError = z.infer<typeof managerChatErrorSchema>;
+
+export const managerChatFrameSchema = z.discriminatedUnion('type', [
+  z.strictObject({ type: z.literal('progress'), step: managerChatStepSchema }),
+  z.strictObject({
+    type: z.literal('result'),
+    response: managerChatResponseSchema,
+  }),
+]);
+export type ManagerChatFrame = z.infer<typeof managerChatFrameSchema>;

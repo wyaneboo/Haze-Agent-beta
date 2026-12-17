@@ -24,6 +24,7 @@ import type {
 import type {
   ManagerChatRequest,
   ManagerChatResponse,
+  ManagerChatStep,
 } from '../../../../app/contracts/manager-chat.ts';
 
 export type TaskSummary = Pick<
@@ -46,6 +47,7 @@ export interface AgentService {
   managerChat?(
     request: ManagerChatRequest,
     signal?: AbortSignal,
+    onStep?: (step: ManagerChatStep) => void,
   ): Promise<ManagerChatResponse>;
   ask(
     request: AskRequest,

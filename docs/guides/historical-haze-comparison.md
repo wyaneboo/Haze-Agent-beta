@@ -34,12 +34,13 @@ at most 31 days. Its deterministic analysis reports hourly coverage, missing
 intervals and the overall concentration range. It does not currently produce a
 daily ranking or identify the timestamp of the maximum sample.
 
-Use this objective in Manager chat or with `tasks run "<objective>"` at the
-`haze>` prompt after `npm run dev`:
+In Manager chat, send `@task` followed by this objective. At the `haze>`
+prompt after `npm run dev`, pass the objective to `tasks run "<objective>"`.
 
-> Investigate the available PM2.5 evidence for Kuala Lumpur for September 27
-> through October 26, 2026, using Asia/Kuala_Lumpur calendar dates. The exact
-> interval is 2026-09-26T16:00:00Z inclusive to 2026-10-26T16:00:00Z exclusive.
+> Investigate the available PM2.5 evidence for Kuala Lumpur during
+> 2026-09-26T16:00:00Z to 2026-10-26T16:00:00Z. Use Asia/Kuala_Lumpur
+> calendar dates (September 27 through October 26, 2026) and exclude the
+> ending timestamp.
 > Report which dates and hourly samples are available, missing coverage, and
 > whether the evidence is observed or modeled. Exclude future forecasts. Do not
 > declare a worst day unless the complete comparison can be supported.

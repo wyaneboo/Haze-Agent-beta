@@ -1,15 +1,17 @@
 import { randomUUID } from 'node:crypto';
 import { evidenceResearchToolGranted } from '../contracts/evidence-tools.js';
-import type {
-  ManagerConversationFactory,
-  ManagerConversationService,
-  ManagerConversationResolution,
+import {
+  ManagerChatProgress,
+  type ManagerConversationFactory,
+  type ManagerConversationService,
+  type ManagerConversationResolution,
 } from '../orchestration/conversation.js';
 import { readManagerConversationLimits } from '../orchestration/conversation-limits.js';
 import {
   managerChatRequestSchema,
   managerChatResponseSchema,
   type ManagerChatResponse,
+  type ManagerChatStep,
 } from '../contracts/manager-chat.js';
 import { ConversationTurnStore } from './conversation-store.js';
 import {
@@ -638,6 +640,7 @@ export class TaskRuntime {
     value: unknown,
     key: string,
     identity: TaskIdentity = localTaskIdentity,
+    onStep?: (step: ManagerChatStep) => void,
   ): Promise<ManagerChatResponse> {
     if (this.closed)
       throw new TaskError(503, 'runtime_closed', 'The Manager is stopping.');
@@ -664,32 +667,65 @@ export class TaskRuntime {
     ]);
     const pending = this.conversationPending.get(pendingKey);
     if (pending) return pending;
+    const progress = new ManagerChatProgress(onStep);
+    // A new task needs a command in the current message. An explicit task
+    // answer keeps the message as the user's passage for that existing task.
+    const taskCommand = request.answer_to
+      ? null
+      : /^@task(?:\s+([\s\S]+))?$/u.exec(request.message);
+    const objective = taskCommand?.[1];
+    const taskInstructions = {
+      kind: 'clarification' as const,
+      paragraphs: ['Type @task followed by the objective to start a task.'],
+      citations: [],
+    };
     const execute = async (): Promise<ManagerChatResponse> => {
-      if (!this.options.conversationFactory)
-        throw new TaskError(
-          503,
-          'chat_unavailable',
-          'A Manager conversation controller has not been registered.',
+      let resolution: ManagerConversationResolution;
+      if (objective) {
+        const title = objective.slice(0, 240);
+        resolution = {
+          kind: 'start_task',
+          request: taskRequestSchema.parse({
+            schema_version: 'haze.task.request.v3',
+            objective,
+          }),
+          title,
+          paragraphs: [
+            `I’ve started “${title}”. You can keep chatting while the task runs.`,
+          ],
+          citations: [],
+        };
+      } else if (taskCommand) {
+        resolution = taskInstructions;
+      } else if (existing.resolution !== null) {
+        resolution = JSON.parse(
+          existing.resolution,
+        ) as ManagerConversationResolution;
+      } else {
+        if (!this.options.conversationFactory)
+          throw new TaskError(
+            503,
+            'chat_unavailable',
+            'A Manager conversation controller has not been registered.',
+          );
+        this.conversation ??= this.options.conversationFactory({
+          store: this.store,
+          mode: this.executionMode,
+          env: this.options.env ?? process.env,
+          ...(this.model ? { model: this.model } : {}),
+          modelRoutes: this.modelRouteRegistry,
+          diagnostic: (category, error) => ledger.diagnostic(category, error),
+        });
+        resolution = await this.conversation.resolve(
+          request,
+          identity,
+          AbortSignal.any([
+            this.conversationAbort.signal,
+            AbortSignal.timeout(this.conversationTimeoutMs),
+          ]),
+          progress,
         );
-      this.conversation ??= this.options.conversationFactory({
-        store: this.store,
-        mode: this.executionMode,
-        env: this.options.env ?? process.env,
-        ...(this.model ? { model: this.model } : {}),
-        modelRoutes: this.modelRouteRegistry,
-        diagnostic: (category, error) => ledger.diagnostic(category, error),
-      });
-      const resolution: ManagerConversationResolution =
-        existing.resolution !== null
-          ? (JSON.parse(existing.resolution) as ManagerConversationResolution)
-          : await this.conversation.resolve(
-              request,
-              identity,
-              AbortSignal.any([
-                this.conversationAbort.signal,
-                AbortSignal.timeout(this.conversationTimeoutMs),
-              ]),
-            );
+      }
       if (this.closed)
         throw new TaskError(
           503,
@@ -697,17 +733,24 @@ export class TaskRuntime {
           'The Manager is stopping. Retry this saved turn after restart.',
         );
       ledger.resolve(request, identity, resolution);
+      if (resolution.kind === 'start_task' && objective)
+        progress.start('start_task');
+      if (resolution.kind === 'answer_task') progress.start('answer_task');
       try {
-        return ledger.finish(request, identity, () => {
+        const response = ledger.finish(request, identity, () => {
           const common = {
             schema_version: 'haze.manager.chat.response.v1' as const,
             paragraphs: resolution.paragraphs,
             citations: resolution.citations,
           };
           if (resolution.kind === 'start_task') {
+            // An older pending turn can still contain a model-inferred decision.
+            if (!objective)
+              return managerChatResponseSchema.parse({
+                schema_version: common.schema_version,
+                ...taskInstructions,
+              });
             // Only the user's workspace setting grants optional execution tools.
-            const taskRequest = { ...resolution.request };
-            delete taskRequest.nightshift_tools;
             const permission = Boolean(
               request.nightshift_tools?.length &&
               request.nightshift_permission_id &&
@@ -719,7 +762,7 @@ export class TaskRuntime {
             );
             const admitted = this.admit(
               {
-                ...taskRequest,
+                ...resolution.request,
                 ...(permission
                   ? { nightshift_tools: request.nightshift_tools }
                   : {}),
@@ -772,7 +815,10 @@ export class TaskRuntime {
               : {}),
           });
         });
+        progress.finish();
+        return response;
       } catch (error) {
+        progress.finish('failed');
         const category =
           error instanceof TaskError
             ? error.status === 409

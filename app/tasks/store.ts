@@ -3896,6 +3896,13 @@ export class TaskStore {
         run.id,
         kind === 'model' ? 'model_calls' : 'tool_calls',
       );
+      const tool =
+        kind === 'tool' &&
+        typeof details === 'object' &&
+        details !== null &&
+        !Array.isArray(details)
+          ? details['tool']
+          : undefined;
       if (kind === 'model') {
         if (assignment.usage.model_calls >= assignment.max_model_calls)
           fail(
@@ -3971,12 +3978,6 @@ export class TaskStore {
         run.usage.model_calls++;
         assignment.usage.model_calls++;
       } else {
-        const tool =
-          typeof details === 'object' &&
-          details !== null &&
-          !Array.isArray(details)
-            ? details['tool']
-            : undefined;
         if (
           typeof tool !== 'string' ||
           !task.permissions.tools.includes(tool) ||
@@ -4017,7 +4018,11 @@ export class TaskStore {
         'attempt_charged',
         assignment.role,
         `${kind} attempt charged before dispatch.`,
-        { attempt_id: attempt.id, kind: attempt.kind },
+        {
+          attempt_id: attempt.id,
+          kind: attempt.kind,
+          ...(typeof tool === 'string' ? { tool } : {}),
+        },
         assignmentId,
       );
       return attempt;

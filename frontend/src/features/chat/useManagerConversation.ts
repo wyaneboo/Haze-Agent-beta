@@ -17,6 +17,7 @@ import {
 import { acceptTaskReadback } from '../dashboard/taskReadback.ts';
 import type { AgentTaskHandle } from '../../shared/types/agents.ts';
 import {
+  applyChatStep,
   applyTurnResponse,
   conversationHistory,
   currentTaskQuestions,
@@ -209,6 +210,16 @@ export function useManagerConversation(
           controller.signal,
           AbortSignal.timeout(MANAGER_CHAT_MAX_TIMEOUT_MS + 10_000),
         ]),
+        (step) => {
+          if (
+            controller.signal.aborted ||
+            requestRef.current !== controller ||
+            request.conversation_id !== conversationRef.current
+          )
+            return;
+          const next = applyChatStep(messagesRef.current, pendingId, step);
+          if (next !== messagesRef.current) save(next);
+        },
       );
       if (
         controller.signal.aborted ||
@@ -235,6 +246,7 @@ export function useManagerConversation(
             ? {
                 ...message,
                 state: 'error',
+                elapsedMs: Math.max(0, Date.now() - Date.parse(message.at)),
                 error: isAbortError(error)
                   ? 'The conversation request timed out. Retry to recover the same turn.'
                   : error instanceof Error
@@ -319,6 +331,9 @@ export function useManagerConversation(
               id: request.turn_id,
               request,
               state: 'pending',
+              at: new Date().toISOString(),
+              elapsedMs: undefined,
+              steps: undefined,
               error: undefined,
               errorCategory: undefined,
             }
