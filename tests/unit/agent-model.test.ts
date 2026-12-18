@@ -30,6 +30,10 @@ function run(fetcher: typeof fetch, env: NodeJS.ProcessEnv = selected) {
   );
 }
 
+function requestUrl(input: Parameters<typeof fetch>[0]) {
+  return new URL(input instanceof Request ? input.url : input);
+}
+
 async function lightningRequest(schema: unknown) {
   const fetcher = vi
     .fn<typeof fetch>()
@@ -71,10 +75,40 @@ afterEach(() => {
 });
 
 describe('office agent model adapter', () => {
+  it('sends Luna JSON actions to OpenAI within the output budget without temperature', async () => {
+    const fetcher = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(completion('{"ok":true}'));
+    const model = resolveAgentModel(
+      {
+        ...selected,
+        HAZE_PROVIDER_BASE_URL: 'https://api.openai.com/v1',
+        HAZE_MODEL: 'gpt-6-luna',
+      },
+      fetcher,
+    );
+    await model.complete(
+      { ...input, json_mode: true, max_output_tokens: 4000 },
+      new AbortController().signal,
+    );
+    const [url, request] = fetcher.mock.calls[0]!;
+    expect(requestUrl(url).href).toBe(
+      'https://api.openai.com/v1/chat/completions',
+    );
+    const body: unknown = JSON.parse(request?.body as string);
+    expect(body).toMatchObject({
+      model: 'gpt-6-luna',
+      max_completion_tokens: 4000,
+      reasoning_effort: 'none',
+      response_format: { type: 'json_object' },
+    });
+    expect(body).not.toHaveProperty('temperature');
+  });
+
   it('runs credential-free sample inference locally and retains unaltered response text and receipts', async () => {
     const fetcher = vi.fn<typeof fetch>().mockImplementation((url) =>
       Promise.resolve(
-        new URL(String(url)).pathname === '/api/show'
+        requestUrl(url).pathname === '/api/show'
           ? Response.json({ parameters: 'num_ctx 16384' })
           : Response.json({
               id: 'local-response',
@@ -111,7 +145,7 @@ describe('office agent model adapter', () => {
       }),
     );
     const inference = fetcher.mock.calls.find(
-      ([url]) => new URL(String(url)).pathname === '/v1/chat/completions',
+      ([url]) => requestUrl(url).pathname === '/v1/chat/completions',
     );
     expect(JSON.parse(inference?.[1]?.body as string)).toMatchObject({
       max_tokens: 191,

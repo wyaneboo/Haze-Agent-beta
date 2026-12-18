@@ -34,6 +34,7 @@ type ManagerSelection = NonNullable<Status['manager_models']>['scheduled'];
 const managerNames = {
   ollama: 'Ollama on this computer',
   nvidia: 'NVIDIA',
+  openai: 'OpenAI',
   'openai-compatible': 'OpenAI-compatible provider',
   nightshift: 'Nightshift',
   offline: 'No model configured',

@@ -101,6 +101,7 @@ const managerModelSchema = z.strictObject({
   provider: z.enum([
     'ollama',
     'nvidia',
+    'openai',
     'openai-compatible',
     'nightshift',
     'offline',

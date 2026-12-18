@@ -755,18 +755,18 @@ export function createAdmission(
           budget(host, repo, settings, now).searches.available,
         )
     : undefined;
-  // Reuse compares the complete scope. A previously hosted request or another
-  // local model edition must not capture a new one-off investigation.
-  const localResearchRoute = owned
+  const interactiveRoute = owned
     ? undefined
-    : host.interactiveResearchRouteId?.();
+    : host.interactiveResearchRoute?.();
   const request: TaskRequest = {
     schema_version: 'haze.task.request.v3',
     objective: question,
     scope: {
       capability: 'damage-evidence-research',
       ...(owned ? { unattendedResearch: true } : {}),
-      ...(localResearchRoute ? { localResearchRoute } : {}),
+      ...(interactiveRoute?.local
+        ? { localResearchRoute: interactiveRoute.id }
+        : {}),
       research,
       ...(relatedStudies.length ? { relatedStudies } : {}),
       ...(slots !== undefined && slots < 2 && !reuse
@@ -824,7 +824,15 @@ export function createAdmission(
       : {}),
   };
   if (original) {
-    const active = reuseOpenTask(host, repo, state, objective, request, now);
+    const active = reuseOpenTask(
+      host,
+      repo,
+      state,
+      objective,
+      request,
+      now,
+      interactiveRoute?.id,
+    );
     if (active) return active;
   }
   const admission = host.admitTask(

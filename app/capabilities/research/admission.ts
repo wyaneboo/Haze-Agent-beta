@@ -36,6 +36,7 @@ export function reuseOpenTask(
   objective: Objective,
   request: TaskRequest,
   now: number,
+  routeId?: string,
 ) {
   const candidate = comparable(request);
   if (!candidate) return;
@@ -71,6 +72,9 @@ export function reuseOpenTask(
       task.mode !== mode ||
       !['queued', 'running'].includes(task.status) ||
       task.current_run_id !== item.run_id ||
+      (routeId &&
+        host.store.modelRoutes.snapshot(item.run_id)?.routes.Manager
+          .route_id !== routeId) ||
       task.objective_revision !== item.task_revision ||
       Date.parse(task.limits.deadline) <= now ||
       !owner.grants.every((tool) => task.permissions.tools.includes(tool)) ||

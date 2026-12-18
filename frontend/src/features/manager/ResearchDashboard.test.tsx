@@ -134,6 +134,30 @@ it('shows scheduled and one-off research on older servers without inferring ordi
   );
   expect(html).toMatch(/aria-describedby="[^"]+ [^"]+"/);
 });
+it('distinguishes OpenAI research from compatible providers serving the same model', () => {
+  const luna = {
+    provider: 'openai',
+    model: 'gpt-6-luna',
+    connection: 'network',
+  };
+  const live = researchStatusSchema.parse({
+    ...status,
+    mode: 'live',
+    manager_models: {
+      scheduled: luna,
+      one_off: luna,
+      ordinary: { ...luna, provider: 'openai-compatible' },
+    },
+  });
+  const html = render(
+    <ResearchStatus status={live} onControl={() => {}} disabled={false} />,
+  );
+  expect(html.match(/OpenAI over the network · gpt-6-luna/g)).toHaveLength(2);
+  expect(html).toContain(
+    'OpenAI-compatible provider over the network · gpt-6-luna',
+  );
+  expect(html).not.toContain('Ollama');
+});
 it.each([
   ['stopped', 'Start Research'],
   ['paused', 'Resume'],

@@ -14,24 +14,22 @@
 
 ## Open the local research workspace
 
-Open [Manager on port 5176](http://127.0.0.1:5176/manager). The [desktop panel](../../output/research/local-interactive-manager-1280.png) and [phone panel](../../output/research/local-interactive-manager-390.png) show the models and remaining budgets. **Scheduled Manager** and **One-off haze research via @task** both use Qwen 2.5 1.5B on this computer. The scheduler is stopped until you choose **Start Research**. A single tracked research request also works while it is stopped.
+Open [Manager on port 5176](http://127.0.0.1:5176/manager). **Scheduled Manager** and **One-off haze research via @task** use OpenAI GPT-6 Luna for new investigations. The [desktop panel](../../output/research/local-interactive-manager-1280.png) and [phone panel](../../output/research/local-interactive-manager-390.png) document the earlier Ollama setup. The scheduler is stopped until you choose **Start Research**. A single tracked research request also works while it is stopped.
 
 Try `@task How could Malaysia have reduced health losses from haze in 2015 by at least 10%?`. Use a location, historical period and single outcome. The research coordinator can ask for missing scope. For a task question, use its answer control so the reply goes straight to that task.
 
-**Network access.** Public article searches and downloads can use the network. Ordinary chat and tasks outside the tracked research workflow retain the configured NVIDIA service. Ordinary chat can send conversation history including previous research questions to its provider. The local research model does not make the entire workspace offline.
+**Network access.** Research prompts and model context go to OpenAI and can incur API charges. Public article searches and downloads can use the network. Ordinary chat and tasks outside the tracked research workflow retain the configured NVIDIA service. Ordinary chat can send conversation history including previous research questions to its provider.
 
 The [library](../../output/research/local-preview-library.png) contains seven completed local investigations and 12 conditional simulations. Search for `peatland restoration`, filter to **Simulations**, choose **Open investigation**, then **Damage reduction**. The [direct 2015 preview](http://127.0.0.1:5176/damage-reduction/tasks/7e719c71-bd36-474e-b48e-9e666a25d31c?investigation=1b1b5d9e-4658-412b-9ba9-51844b66a0d3) gives an approximate 24.6% modeled reduction. No proposal qualified.
 
-The workspace uses `.state/research-interactive`. All 37 copied files matched the stopped run before the workspace opened. The zero-search restriction from testing was reset to the application default of 200 searches per day. Five discovery topics remain queued. Port 5175 retains an independent snapshot with scheduled inference local and one-off research on NVIDIA. Port 5174 retains its original settings. The three histories are separate. Run ongoing work in one workspace to avoid duplicate investigations.
+The workspace uses `.state/research-interactive`. All 37 copied files matched the stopped run before the workspace opened. The zero-search restriction from testing was reset to the application default of 200 searches per day. Five discovery topics remain queued. Port 5175 retains an independent snapshot and also uses Luna for new research. Port 5174 retains its original history. Run ongoing work in one workspace to avoid duplicate investigations.
 
-If port 5176 has closed, use a fresh PowerShell session from the repository root with Node 24.22.1, the installed model and the saved local publications. Only one process may own this database. Run the built preview to avoid the development server's file watchers. Leave the other workspaces closed if memory is tight.
+If port 5176 has closed, use a fresh PowerShell session from the repository root with Node 24.22.1, the [research profile](#choose-the-model-for-each-type-of-research) in the root `.env` and the saved local publications. Only one process may own this database. Run the built preview to avoid the development server's file watchers. Leave the other workspaces closed if memory is tight.
 
 ```powershell
 $env:HAZE_TASK_STATE_DIR = Join-Path (Get-Location) '.state/research-interactive'
 $env:HAZEOPS_SCHEDULER = 'off'
 $env:HAZE_RESEARCH_LITERATURE = 'europepmc'
-$env:HAZE_RESEARCH_OLLAMA_MODEL = 'qwen2.5:1.5b'
-$env:HAZE_RESEARCH_TASK_OLLAMA_MODEL = 'qwen2.5:1.5b'
 $env:HAZE_CREA_2019_DIRECTORY = (Resolve-Path 'tmp/pdfs').Path
 $env:HAZE_BMJ_2019_DIRECTORY = (Resolve-Path 'tmp/matched_exposure').Path
 npm --prefix frontend run build
@@ -119,7 +117,18 @@ The dashboard shows **Scheduled Manager**, **One-off @task chat** and **Online s
 
 ### Choose the model for each type of research
 
-The server supports two independent overrides. Unset either one to inherit the normal model for that type of new investigation. Set one or both before starting the server. This workspace uses the installed [Qwen 2.5 1.5B model](https://ollama.com/library/qwen2.5:1.5b).
+The root `.env` selects a cloud profile for all five roles in both types of research. Keep the key in the server's `OPENAI_API_KEY` setting. If other profiles exist, add `luna` to the existing `profiles` object.
+
+```dotenv
+HAZE_MODEL_ROUTES_JSON='{"version":1,"profiles":{"luna":{"provider":"openai-compatible","model":"gpt-6-luna","base_url":"https://api.openai.com/v1","credential_env":"OPENAI_API_KEY"}}}'
+HAZE_RESEARCH_CLOUD_PROFILE=luna
+```
+
+Restart the server after changes. The cloud profile takes precedence over both Ollama overrides. If the key or OpenAI service is unavailable, research cannot fall back to Ollama. Saved local runs retain their original routes and cannot dispatch while the cloud profile is active. Start a new investigation to use Luna.
+
+#### Earlier local verification setup
+
+The following settings document the earlier Ollama checks. They only apply when the cloud profile is unset. Each unset override inherits the normal model for that type of new investigation.
 
 ```powershell
 $env:HAZE_RESEARCH_OLLAMA_MODEL = 'qwen2.5:1.5b'

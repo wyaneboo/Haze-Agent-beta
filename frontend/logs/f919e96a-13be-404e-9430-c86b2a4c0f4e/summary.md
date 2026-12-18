@@ -1,0 +1,35 @@
+# Execution trace
+
+Task: e6c6c38c-fea7-4a86-aee9-74e464ea7a80
+Run: f919e96a-13be-404e-9430-c86b2a4c0f4e
+Captured records: 142; snapshot cursor: 1156.
+Evidence mode: live.
+
+## Highlights
+
+- 2026-12-18T03:36:56.957Z [trace:905] Manager: General objective admitted with bounded resources. (admitted)
+- 2026-12-18T03:36:57.204Z [trace:909] Manager: Admitted 1 assignments. (created)
+- 2026-12-18T03:36:57.475Z [trace:922] Manager: Exact inputs pinned and revised brief acknowledged. (started)
+- 2026-12-18T03:37:00.132Z [trace:933] Manager: Admitted 5 assignments. (created); causes: f919e96a-13be-404e-9430-c86b2a4c0f4e:1:0:905:0
+- 2026-12-18T03:37:00.137Z [trace:935] Manager: The registered damage-evidence-research plan matches the historical Malaysian social-welfare question and includes original-source acquisition, baseline accounting, intervention comparison, and independent review. (applied); causes: f919e96a-13be-404e-9430-c86b2a4c0f4e:1:0:905:0
+- 2026-12-18T03:37:00.191Z [trace:938] HazeOps: Exact inputs pinned and revised brief acknowledged. (started)
+- 2026-12-18T03:37:01.499Z [trace:972] HazeOps: Execution state persisted independently of evidence support. (completed)
+- 2026-12-18T03:37:01.537Z [trace:973] HazeOps: Exact inputs pinned and revised brief acknowledged. (started)
+- 2026-12-18T03:37:04.083Z [trace:1013] Manager: Admitted work is progressing through its dependencies; wait for material evidence and review updates rather than duplicating the plan. (applied); causes: f919e96a-13be-404e-9430-c86b2a4c0f4e:1:1:972:1
+- 2026-12-18T03:37:05.967Z [trace:1040] HazeOps: Execution state persisted independently of evidence support. (completed)
+- 2026-12-18T03:37:06.001Z [trace:1041] DamageAccountant: Exact inputs pinned and revised brief acknowledged. (started)
+- 2026-12-18T03:37:06.191Z [trace:1050] DamageAccountant: Execution state persisted independently of evidence support. (completed)
+- 2026-12-18T03:37:06.243Z [trace:1051] WorkerShield: Exact inputs pinned and revised brief acknowledged. (started)
+- 2026-12-18T03:37:06.509Z [trace:1064] WorkerShield: Execution state persisted independently of evidence support. (completed)
+- 2026-12-18T03:37:06.553Z [trace:1065] EvidenceCritic: Exact inputs pinned and revised brief acknowledged. (started)
+- 2026-12-18T03:37:06.952Z [trace:1075] EvidenceCritic: Execution state persisted independently of evidence support. (completed)
+- 2026-12-18T03:37:06.990Z [trace:1076] EvidenceCritic: Independent review: needs_review. (reviewed); evidence: needs_review; artifacts: a7d87983-f948-4f1a-b664-17d2dcb1a6e3@1 sha256:b364f30df6faca0d64f3cebd76da11234d8b43f19657b2d362faa4951050b5c0, b4f82e04-f23e-49a4-bfed-0309704879fb@1 sha256:8cb5ebcf30279d1ff361b10d7c207639f04d5bfd040c2ae9ac400f933a9e6cb0, 20b9d5e5-512a-481e-8203-4a1ffe6f94e9@1 sha256:d67616548cb280cf49016baf5d278bc5c59458f89b2ef2cda30edf48793f2c24, ca327fd3-360b-4c3f-873a-d6b035e03668@1 sha256:9122402b8526441a2670dc037debee4d3ff4e2a361da12b7f031c0fc234442cc, 6c453e5e-57bb-401b-a1a9-670c0ec7bafb@1 sha256:42eccc29c641ef0c7b74c1823f9680f6193a9c1a4a857cd6eb18a8f3ddb16d54, 3981a931-1074-4608-aa80-cb15e2ced721@1 sha256:8d7d343730f6c680da27d71d30166f800ea962248ef8063eb4f1768e465fd129, 0827fde2-04f5-45ec-b175-b79372d6fe7b@1 sha256:9b0ce952505e4355072b058583c333ecd6fabf5337200bb9d11e1754480cc4d3, 9817c9f3-f3ce-4c25-a3e0-1be3f85c40c6@1 sha256:5d8d800f0a46fff6a8b2736d279947d95c9202ad21c4f6a736b09f75c199fc8d, e03dbe4a-baad-423c-88f9-345178a024a9@1 sha256:8077fbab182fa5101842731170c1bc6e9fdd415daa95597b9e607ed7b17a002a, d2cd62b7-bb60-426d-b380-d65a2cb2eed2@1 sha256:8eae06733efd75b5c0f9e78af5715582b99ad535136094604c436a93d6bfb9ed; causes: trace:1071
+- 2026-12-18T03:37:06.993Z [trace:1077] EvidenceCritic: Independent review: needs_review. (reviewed); evidence: needs_review; artifacts: e03dbe4a-baad-423c-88f9-345178a024a9@1 sha256:8077fbab182fa5101842731170c1bc6e9fdd415daa95597b9e607ed7b17a002a, b4f82e04-f23e-49a4-bfed-0309704879fb@1 sha256:8cb5ebcf30279d1ff361b10d7c207639f04d5bfd040c2ae9ac400f933a9e6cb0, 20b9d5e5-512a-481e-8203-4a1ffe6f94e9@1 sha256:d67616548cb280cf49016baf5d278bc5c59458f89b2ef2cda30edf48793f2c24, ca327fd3-360b-4c3f-873a-d6b035e03668@1 sha256:9122402b8526441a2670dc037debee4d3ff4e2a361da12b7f031c0fc234442cc, 6c453e5e-57bb-401b-a1a9-670c0ec7bafb@1 sha256:42eccc29c641ef0c7b74c1823f9680f6193a9c1a4a857cd6eb18a8f3ddb16d54, 3981a931-1074-4608-aa80-cb15e2ced721@1 sha256:8d7d343730f6c680da27d71d30166f800ea962248ef8063eb4f1768e465fd129, 0827fde2-04f5-45ec-b175-b79372d6fe7b@1 sha256:9b0ce952505e4355072b058583c333ecd6fabf5337200bb9d11e1754480cc4d3, a7d87983-f948-4f1a-b664-17d2dcb1a6e3@1 sha256:b364f30df6faca0d64f3cebd76da11234d8b43f19657b2d362faa4951050b5c0, 9817c9f3-f3ce-4c25-a3e0-1be3f85c40c6@1 sha256:5d8d800f0a46fff6a8b2736d279947d95c9202ad21c4f6a736b09f75c199fc8d, d2cd62b7-bb60-426d-b380-d65a2cb2eed2@1 sha256:8eae06733efd75b5c0f9e78af5715582b99ad535136094604c436a93d6bfb9ed; causes: trace:1071
+- 2026-12-18T03:37:10.074Z [trace:1135] Manager: The completed research products have only partial support, and the calculation and intervention proposal each have an independent review hold. Inspect the retained evidence before deciding whether any conclusions are supportable. (applied); artifacts: 20b9d5e5-512a-481e-8203-4a1ffe6f94e9@1 sha256:d67616548cb280cf49016baf5d278bc5c59458f89b2ef2cda30edf48793f2c24, 6c453e5e-57bb-401b-a1a9-670c0ec7bafb@1 sha256:42eccc29c641ef0c7b74c1823f9680f6193a9c1a4a857cd6eb18a8f3ddb16d54, 3981a931-1074-4608-aa80-cb15e2ced721@1 sha256:8d7d343730f6c680da27d71d30166f800ea962248ef8063eb4f1768e465fd129, a7d87983-f948-4f1a-b664-17d2dcb1a6e3@1 sha256:b364f30df6faca0d64f3cebd76da11234d8b43f19657b2d362faa4951050b5c0, e03dbe4a-baad-423c-88f9-345178a024a9@1 sha256:8077fbab182fa5101842731170c1bc6e9fdd415daa95597b9e607ed7b17a002a, ca327fd3-360b-4c3f-873a-d6b035e03668@1 sha256:9122402b8526441a2670dc037debee4d3ff4e2a361da12b7f031c0fc234442cc, 0827fde2-04f5-45ec-b175-b79372d6fe7b@1 sha256:9b0ce952505e4355072b058583c333ecd6fabf5337200bb9d11e1754480cc4d3, 9817c9f3-f3ce-4c25-a3e0-1be3f85c40c6@1 sha256:5d8d800f0a46fff6a8b2736d279947d95c9202ad21c4f6a736b09f75c199fc8d; causes: f919e96a-13be-404e-9430-c86b2a4c0f4e:1:1:1077:2
+- 2026-12-18T03:37:12.826Z [trace:1150] Manager: Current retained products are only partially supported, and the calculation and intervention proposal both have needs_review holds. Their contents and original evidence are not available in the supplied context, so their claims cannot be verified or responsibly summarized. Do not finalize unsupported conclusions; request inspection of the retained evidence and reviews. (applied); causes: f919e96a-13be-404e-9430-c86b2a4c0f4e:1:1:1077:3
+
+## Provenance and limitations
+
+- Only saved facts are shown. Missing causal links, confidence, and provider metadata are not inferred.
+- Execution acceptance, evidence verdicts, and task outcomes describe separate facts.
+- Exported content is sanitized; original artifact references identify the saved evidence, not redacted bytes.

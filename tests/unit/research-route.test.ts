@@ -118,6 +118,105 @@ const submit = (message = chatQuestion) => ({
   conversation_id: randomUUID(),
   message,
 });
+
+const luna = {
+  ...config,
+  HAZE_RESEARCH_TASK_OLLAMA_MODEL: alias,
+  HAZE_RESEARCH_CLOUD_PROFILE: 'luna',
+  HAZE_MODEL_ROUTES_JSON: JSON.stringify({
+    version: 1,
+    profiles: {
+      luna: {
+        provider: 'openai-compatible',
+        base_url: 'https://api.openai.com/v1/',
+        model: 'gpt-6-luna',
+        credential_env: 'OPENAI_API_KEY',
+      },
+    },
+  }),
+};
+
+it('pins every new research role to OpenAI despite old Ollama settings and leaves chat on NVIDIA', async () => {
+  const { runtime, status, snapshot, read, start } = await setup({
+    env: { ...luna, OPENAI_API_KEY: 'test-openai-key' },
+  });
+  const selection = {
+    provider: 'openai',
+    model: 'gpt-6-luna',
+    connection: 'network',
+  };
+  expect(status()).toMatchObject({
+    manager_models: {
+      scheduled: selection,
+      one_off: selection,
+      ordinary: { provider: 'nvidia', connection: 'network' },
+    },
+  });
+  const reply = await runtime.managerChat(submit(), randomUUID());
+  const interactive = read(reply.task!.task_id);
+  expect(interactive.original_request.scope).not.toHaveProperty(
+    'localResearchRoute',
+  );
+  for (const task of [interactive, start()]) {
+    for (const route of Object.values(snapshot(task).routes)) {
+      expect(route).toMatchObject({
+        profile: 'luna',
+        base_url: 'https://api.openai.com/v1',
+        requested_model: 'gpt-6-luna',
+        credential_ref: 'env:OPENAI_API_KEY',
+      });
+    }
+  }
+});
+
+it('never uses Ollama when a research profile or its credentials are unavailable', async () => {
+  expect(
+    () =>
+      new ModelRouteRegistry({
+        ...luna,
+        HAZE_RESEARCH_CLOUD_PROFILE: 'unknown',
+      }),
+  ).toThrow(/profile/i);
+  const previous = new ModelRouteRegistry({
+    ...config,
+    HAZE_RESEARCH_TASK_OLLAMA_MODEL: alias,
+  });
+  const calls: string[] = [];
+  const env: NodeJS.ProcessEnv = { ...luna };
+  const registry = new ModelRouteRegistry(env, (url) => {
+    calls.push(url instanceof Request ? url.url : url.toString());
+    return Promise.resolve(new Response(null, { status: 401 }));
+  });
+  const signal = new AbortController().signal;
+  for (const name of [
+    'scheduledResearchSnapshot',
+    'interactiveResearchSnapshot',
+  ] as const) {
+    await expect(
+      registry.prepare(previous[name]()!.routes.Manager, signal),
+    ).rejects.toThrow(/no longer enabled/);
+    await expect(
+      registry.prepare(registry[name]()!.routes.Manager, signal),
+    ).rejects.toThrow(/credential/);
+  }
+  expect(calls).toEqual([]);
+  env.OPENAI_API_KEY = 'test-rejected-key';
+  const route = registry.interactiveResearchSnapshot()!.routes.Manager;
+  const model = await registry.prepare(route, signal);
+  await expect(
+    model.complete(
+      {
+        role: 'Manager',
+        instruction: 'Return a JSON action.',
+        context: {},
+        json_mode: true,
+      },
+      signal,
+    ),
+  ).rejects.toThrow(/401/);
+  expect(calls).toEqual(['https://api.openai.com/v1/chat/completions']);
+});
+
 it('pins a tracked research request locally while the scheduler and ordinary tasks retain their own provider', async () => {
   const env = {
     HAZE_PROVIDER: 'nvidia',
@@ -247,14 +346,11 @@ it('keeps exact chat retries pinned across restart and isolates fresh requests f
   const stateDirectory = await mkdtemp(
     join(tmpdir(), 'haze-research-identity-'),
   );
-  const open = (alias?: string) =>
+  const open = (env: NodeJS.ProcessEnv = {}) =>
     createTaskHandler({
       stateDirectory,
       mode: 'live',
-      env: {
-        HAZE_PROVIDER: 'nvidia',
-        ...(alias ? { HAZE_RESEARCH_TASK_OLLAMA_MODEL: alias } : {}),
-      },
+      env: { HAZE_PROVIDER: 'nvidia', ...env },
       dispatchTask: () => undefined,
     });
   let current = open();
@@ -265,9 +361,13 @@ it('keeps exact chat retries pinned across restart and isolates fresh requests f
   const request = submit();
   const original = await current.runtime.managerChat(request, randomUUID());
   const ids = new Set([original.task!.task_id]);
-  for (const model of [alias, 'qwen2.5:1.5b']) {
+  for (const model of ['gpt-6-luna', alias, 'qwen2.5:1.5b']) {
     await current.close();
-    current = open(model);
+    current = open(
+      model === 'gpt-6-luna'
+        ? luna
+        : { HAZE_RESEARCH_TASK_OLLAMA_MODEL: model },
+    );
     expect(await current.runtime.managerChat(request, randomUUID())).toEqual(
       original,
     );

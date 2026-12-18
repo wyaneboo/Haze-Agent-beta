@@ -70,6 +70,10 @@ export interface AgentModel {
 
 const NVIDIA_API_BASE_URL = 'https://integrate.api.nvidia.com/v1';
 const NVIDIA_DEFAULT_MODEL = 'nvidia/nemotron-3.5-lightning-30b-a3b';
+export const OPENAI_API_BASE_URL = 'https://api.openai.com/v1';
+export function isOpenAILuna(baseUrl: string | null, model: string | null) {
+  return baseUrl === OPENAI_API_BASE_URL && model === 'gpt-6-luna';
+}
 const OVERLOAD_STATUSES = new Set([429, 502, 503, 504]);
 const OVERLOAD_BACKOFF_MS = 4000;
 /**
@@ -297,10 +301,13 @@ export function resolveAgentModel(
         : 'HAZE_PROVIDER_API_KEY is required to run office agents.',
     );
   }
-  const url = completionUrl(
+  const baseUrl =
     env.HAZE_PROVIDER_BASE_URL?.trim() ||
-      (provider === 'nvidia' ? NVIDIA_API_BASE_URL : undefined),
-  );
+    (provider === 'nvidia' ? NVIDIA_API_BASE_URL : undefined);
+  const url = completionUrl(baseUrl);
+  const luna =
+    provider === 'openai-compatible' &&
+    isOpenAILuna(baseUrl?.replace(/\/+$/u, '') ?? null, model);
 
   const completeWithReceipt = async (
     input: AgentModelInput,
@@ -365,6 +372,9 @@ export function resolveAgentModel(
             ? { max_tokens: outputTokens }
             : { max_completion_tokens: outputTokens }),
         stream: false,
+        // Keep Luna's answer within the admitted token budget. Its Chat
+        // Completions endpoint rejects the temperature used by other routes.
+        ...(luna ? { reasoning_effort: 'none' } : {}),
         ...(input.json_mode
           ? {
               response_format: nativeSchema
@@ -377,7 +387,7 @@ export function resolveAgentModel(
                     },
                   }
                 : { type: 'json_object' },
-              temperature: 0,
+              ...(luna ? {} : { temperature: 0 }),
             }
           : {}),
       });

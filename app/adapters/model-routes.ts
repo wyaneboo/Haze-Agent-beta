@@ -14,7 +14,7 @@ import type {
   ModelReadiness,
   ModelRouteSnapshot,
 } from '../contracts/model-routes.js';
-import { resolveAgentModel } from './agent-model.js';
+import { isOpenAILuna, resolveAgentModel } from './agent-model.js';
 import type { AgentModel } from './agent-model.js';
 import {
   isResearchOllamaRoute,
@@ -38,6 +38,7 @@ import {
   sampleModelEnvironment,
   sampleModelUsesBuiltinFallback,
   isBuiltinSampleModelRoute,
+  isLoopbackModelBase,
   prepareSampleModel,
 } from './sample-model.js';
 export {
@@ -63,7 +64,11 @@ function hash(value: unknown): string {
     .digest('hex');
 }
 function contract(
-  provider: EffectiveModelRoute['provider'],
+  {
+    provider,
+    base_url,
+    requested_model,
+  }: Pick<EffectiveModelRoute, 'provider' | 'base_url' | 'requested_model'>,
   localSampleDefault = false,
 ): EffectiveModelRoute['capability_contract'] {
   if (provider === 'nightshift') return NIGHTSHIFT_CONTRACT;
@@ -84,7 +89,10 @@ function contract(
       reasoning:
         provider === 'nvidia'
           ? 'nemotron-thinking-disabled'
-          : 'provider-default',
+          : provider === 'openai-compatible' &&
+              isOpenAILuna(base_url, requested_model)
+            ? 'none'
+            : 'provider-default',
       usage: 'response-only-null-when-absent',
       replay: 'never-on-unknown',
     }),
@@ -138,7 +146,7 @@ function freezeRoute(
   const data = {
     version: 1 as const,
     ...values,
-    capability_contract: contract(values.provider, localSampleDefault),
+    capability_contract: contract(values, localSampleDefault),
   };
   return Object.freeze({ ...data, route_id: `route-${hash(data)}` });
 }
@@ -266,6 +274,45 @@ export class ModelRouteRegistry implements ModelRouteService {
       routes: Object.freeze(routes),
     });
     modelRouteSnapshotSchema.parse(this.#snapshot);
+    // Research uses the same pinned route for the Manager and all specialists.
+    const researchSnapshot = (
+      route: EffectiveModelRoute,
+    ): ModelRouteSnapshot => {
+      if (
+        route.policy === 'local-only' ||
+        Object.values(routes).some((entry) => entry.policy === 'local-only')
+      )
+        throw new Error(
+          'Direct research inference cannot enforce a local-only policy.',
+        );
+      const snapshot = Object.freeze({
+        version: 1,
+        routes: Object.freeze(
+          Object.fromEntries(
+            agentRoleSchema.options.map((role) => [role, route]),
+          ) as ModelRouteSnapshot['routes'],
+        ),
+      });
+      modelRouteSnapshotSchema.parse(snapshot);
+      return snapshot;
+    };
+    // A cloud selection supersedes both legacy Ollama launch overrides.
+    // Never register a local fallback, even if the cloud key is unavailable.
+    const cloudProfile = env.HAZE_RESEARCH_CLOUD_PROFILE?.trim();
+    if (cloudProfile) {
+      const route = resolved.get(cloudProfile);
+      if (
+        !route ||
+        !route.base_url?.startsWith('https://') ||
+        isLoopbackModelBase(route.base_url)
+      )
+        throw new Error(
+          'Research cloud profile must reference a configured remote HTTPS model.',
+        );
+      this.#scheduledResearch = researchSnapshot(route);
+      this.#interactiveResearch = this.#scheduledResearch;
+      return;
+    }
     const research = (
       model: string | undefined,
       kind: 'scheduled' | 'interactive',
@@ -275,24 +322,10 @@ export class ModelRouteRegistry implements ModelRouteService {
         throw new Error(
           'Research Ollama inference conflicts with cache-only execution.',
         );
-      if (Object.values(routes).some((route) => route.policy === 'local-only'))
-        throw new Error(
-          'Direct research inference cannot enforce a local-only policy.',
-        );
       const cpu = env.HAZE_RESEARCH_OLLAMA_CPU_ONLY?.trim();
       if (cpu && cpu !== 'true' && cpu !== 'false')
         throw new Error('Set HAZE_RESEARCH_OLLAMA_CPU_ONLY to true or false.');
-      const route = researchOllamaRoute(model, kind, cpu === 'true');
-      // No specialist can inherit a hosted route in a local investigation.
-      const local = Object.fromEntries(
-        agentRoleSchema.options.map((role) => [role, route]),
-      ) as ModelRouteSnapshot['routes'];
-      const snapshot = Object.freeze({
-        version: 1,
-        routes: Object.freeze(local),
-      });
-      modelRouteSnapshotSchema.parse(snapshot);
-      return snapshot;
+      return researchSnapshot(researchOllamaRoute(model, kind, cpu === 'true'));
     };
     this.#scheduledResearch = research(
       env.HAZE_RESEARCH_OLLAMA_MODEL?.trim(),
@@ -320,7 +353,7 @@ export class ModelRouteRegistry implements ModelRouteService {
   } {
     const route = effectiveModelRouteSchema.parse(value);
     const expectedContract = contract(
-      route.provider,
+      route,
       isBuiltinSampleModelRoute(this.env, route) &&
         route.capability_contract.id === 'ollama-sample-chat-v1',
     );

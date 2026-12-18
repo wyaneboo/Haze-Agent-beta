@@ -61,6 +61,7 @@ import {
 import { z } from 'zod';
 import {
   AgentModelResponseError,
+  OPENAI_API_BASE_URL,
   type AgentModel,
   type AgentModelCompletion,
   type AgentModelInput,
@@ -333,10 +334,10 @@ export class TaskRuntime {
           scheduledManagerRouteId: () =>
             this.admittedModelRoutes('scheduled').routes.Manager.route_id,
           ordinaryManagerModel: () => this.managerModel('ordinary'),
-          interactiveResearchRouteId: () => {
+          interactiveResearchRoute: () => {
             const route =
               this.admittedModelRoutes('interactive').routes.Manager;
-            return isResearchOllamaRoute(route) ? route.route_id : undefined;
+            return { id: route.route_id, local: isResearchOllamaRoute(route) };
           },
           investigationLimits: {
             max_model_calls: options.limits?.max_model_calls ?? 40,
@@ -688,6 +689,7 @@ export class TaskRuntime {
       if (snapshot) return snapshot;
       const env = this.options.env ?? process.env;
       if (
+        env.HAZE_RESEARCH_CLOUD_PROFILE?.trim() ||
         (scheduled
           ? env.HAZE_RESEARCH_OLLAMA_MODEL
           : env.HAZE_RESEARCH_TASK_OLLAMA_MODEL
@@ -696,7 +698,7 @@ export class TaskRuntime {
         throw new TaskError(
           503,
           'model_route_unavailable',
-          'Local research inference is configured but its route is unavailable.',
+          'Research inference is configured but its route is unavailable.',
         );
     }
     return this.modelRouteRegistry.snapshot();
@@ -704,6 +706,19 @@ export class TaskRuntime {
   private continuationRoutes(task: TaskRecord) {
     const prior = this.store.modelRoutes.snapshot(task.current_run_id);
     if (prior && isResearchOllamaRoute(prior.routes.Manager)) return prior;
+    // A linked research run should keep its cloud profile instead of
+    // inheriting the ordinary chat route.
+    const research = unattendedResearch(task.original_request.scope)
+      ? this.modelRouteRegistry.scheduledResearchSnapshot?.()
+      : this.modelRouteRegistry.interactiveResearchSnapshot?.();
+    if (
+      prior &&
+      research &&
+      Object.values(prior.routes).every(
+        (route) => route.route_id === research.routes.Manager.route_id,
+      )
+    )
+      return prior;
     return this.admittedModelRoutes();
   }
   private managerModel(
@@ -725,7 +740,12 @@ export class TaskRuntime {
           ]?.trim()
         : undefined;
       return {
-        provider: isResearchOllamaRoute(route) ? 'ollama' : route.provider,
+        provider: isResearchOllamaRoute(route)
+          ? 'ollama'
+          : route.provider === 'openai-compatible' &&
+              route.base_url === OPENAI_API_BASE_URL
+            ? 'openai'
+            : route.provider,
         model:
           name &&
           /^[A-Za-z0-9][A-Za-z0-9._:/+-]{0,255}$/.test(name) &&

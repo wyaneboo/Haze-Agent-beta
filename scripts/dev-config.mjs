@@ -140,6 +140,10 @@ const settings = {
   HAZE_MODEL_ROUTES_JSON: {
     validate: (value) => jsonConfiguration(value, 'models'),
   },
+  HAZE_RESEARCH_CLOUD_PROFILE: {
+    validate: (value) =>
+      !value || profileName.test(value) ? null : 'must be a model profile name',
+  },
   HAZE_AGENT_ROUTES_JSON: {
     validate: (value) => jsonConfiguration(value, 'agents'),
   },
@@ -506,6 +510,11 @@ export function createDevConfig({ root, env = process.env }) {
         for (const [role, profile] of Object.entries(mappings))
           if (!Object.hasOwn(profiles, profile))
             problems.push(`${role} references a missing model profile`);
+        const research = effective.HAZE_RESEARCH_CLOUD_PROFILE;
+        if (research && !Object.hasOwn(profiles, research))
+          problems.push(
+            'HAZE_RESEARCH_CLOUD_PROFILE references a missing model profile',
+          );
       }
       if (
         effective.HAZE_PROVIDER === 'openai-compatible' &&

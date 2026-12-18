@@ -176,7 +176,7 @@ export interface TaskRuntimeExtensionHost {
   scheduledManagerRouteId?(): string;
   ordinaryManagerModel?(): ManagerModel;
   /** Pins the trusted request before considering reuse of an active investigation. */
-  interactiveResearchRouteId?(): string | undefined;
+  interactiveResearchRoute?(): { id: string; local: boolean };
   investigationLimits?: {
     max_model_calls: number;
     max_tool_calls: number;
