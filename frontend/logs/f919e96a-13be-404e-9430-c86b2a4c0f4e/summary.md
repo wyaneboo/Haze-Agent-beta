@@ -2,7 +2,7 @@
 
 Task: e6c6c38c-fea7-4a86-aee9-74e464ea7a80
 Run: f919e96a-13be-404e-9430-c86b2a4c0f4e
-Captured records: 142; snapshot cursor: 1156.
+Captured records: 143; snapshot cursor: 1931.
 Evidence mode: live.
 
 ## Highlights
