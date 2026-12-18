@@ -7,7 +7,14 @@ import type {
 import { MANAGER_DECISION_FEEDBACK_MAX_BYTES } from '../../contracts/manager.js';
 import { TaskError } from '../../contracts/tasks.js';
 import type { ManagerServices } from '../../orchestration/ports.js';
-import { createManagerReferenceContract } from './reference-contract.js';
+import {
+  createManagerReferenceContract,
+  unattendedResearch,
+  localResearchTask,
+  alreadyInspected,
+  UNATTENDED_QUESTION,
+  reviewHold,
+} from './reference-contract.js';
 import {
   managerCoordinationIssue,
   managerPeerPolicy,
@@ -53,6 +60,21 @@ function schemaFeedback(
   context: ManagerContext,
   value?: unknown,
 ): InvalidOutput | null {
+  if (
+    error instanceof ZodError &&
+    error.issues.some(
+      (issue) =>
+        issue.code === 'custom' &&
+        issue.message === 'missing_reviewed_calculation' &&
+        issue.path[0] === 'action' &&
+        issue.path[1] === 'work_products',
+    )
+  )
+    return {
+      code: 'missing_reviewed_calculation',
+      message:
+        'Return the full decision with a current supported research.calculation in action.work_products. Use the exact reference. Retain evidence gaps and any limits on the proposal. Preserve the checkpoint.',
+    };
   if (
     error instanceof ZodError &&
     error.issues.some(
@@ -159,6 +181,8 @@ function decisionFeedback(invalid: InvalidOutput, correction = 1) {
                 'independent_review_required',
                 'missing_prerequisite',
                 'delegated_user_analysis',
+                'unattended_question',
+                'repeated_inspection',
                 'invalid_retain_assignment_ids',
                 'unsupported_completion_claim',
                 'unsupported_final_review_selection',
@@ -351,7 +375,20 @@ function knownInvalidOutput(
   context: ManagerContext,
 ): InvalidOutput | null {
   const action = decision.action;
+  if (
+    action.type === 'inspect' &&
+    (unattendedResearch(context.request.scope) ||
+      localResearchTask(context.request.scope)) &&
+    action.artifacts.every((ref) => alreadyInspected(context, ref))
+  )
+    return {
+      code: 'repeated_inspection',
+      message:
+        'These exact editions have already been inspected. Inspect a new source, wait for pending work or finalize with the remaining gaps.',
+    };
   if (action.type === 'question') {
+    if (unattendedResearch(context.request.scope))
+      return { code: 'unattended_question', message: UNATTENDED_QUESTION };
     const prompt = action.prompt.trim();
     const delegatedWork =
       /^(?:please\s+)?(?:explain|summari[sz]e|calculate|compute|analy[sz]e|investigate|assess|evaluate|compare|interpret|report|describe|build|compile|prepare)\b.{0,160}\b(?:evidence|gaps?|results?|data(?:sets?)?|findings?|accounts?|reductions?|coverage|losses|costs?|benefits?|risks?|limits?|plans?)\b/iu.test(
@@ -462,6 +499,31 @@ function knownInvalidOutput(
       };
   }
   if (action.type === 'finalize') {
+    const held = [...action.work_products, ...action.sources].filter((ref) =>
+      reviewHold(context, ref),
+    );
+    if (held.length) {
+      const handles = createManagerReferenceContract(context)
+        .referenceCatalog.filter(
+          (entry) =>
+            entry.review_hold &&
+            held.some(
+              (ref) =>
+                ref.id === entry.ref.id &&
+                ref.version === entry.ref.version &&
+                ref.sha256 === entry.ref.sha256,
+            ),
+        )
+        .map((entry) => entry.handle)
+        .slice(0, 12);
+      return {
+        code: 'independent_review_required',
+        message:
+          'Return the complete decision. Remove the held references' +
+          (handles.length ? ' (' + handles.join(', ') + ')' : '') +
+          ' from BOTH action.work_products and action.sources and remove their citations. References with review_hold remain available for inspection only. Select supported products and the actual input sources you cite. Report the unresolved review as unfinished. Preserve the checkpoint.',
+      };
+    }
     const critics = new Set(
       context.assignments
         .filter((item) => item.role === 'EvidenceCritic')

@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AgentRun } from '../dashboard/useAgentRun.ts';
 import {
   at,
+  artifactRef,
   fixtureAssignment,
   fixtureManager,
   fixtureTask,
@@ -12,14 +13,16 @@ import {
   runId,
   taskId,
 } from '../../services/agents/testFixtures.ts';
-import { ChatPanel } from './ChatPanel.tsx';
+import { ChatPanel, type ChatPrefill } from './ChatPanel.tsx';
+import { reviewDraft, reviewIssue } from './peatland-review.ts';
+import { taskEvidence } from './SourceImport.tsx';
 
-function renderChat(run = idleRun()) {
+function renderChat(run = idleRun(), prefill: ChatPrefill | null = null) {
   return renderToStaticMarkup(
     createElement(
       MemoryRouter,
       null,
-      createElement(ChatPanel, { run, prefill: null }),
+      createElement(ChatPanel, { run, prefill }),
     ),
   );
 }
@@ -76,9 +79,152 @@ describe('chat after crew demo retirement', () => {
     const markup = renderChat();
     expect(markup).toContain('@task');
     expect(markup).toContain('@task Investigate the PM2.5 evidence');
+    expect(markup).toContain('Attach public evidence');
     expect(markup).toContain(
       '@task How could Klang have reduced the workdays lost',
     );
+  });
+  it('opens a tracked Malaysia review draft without attaching, sending or changing the reduction target', () => {
+    const run = idleRun();
+    const draft = reviewDraft(2017, 24.7);
+    expect(draft).toEqual({
+      question:
+        '@task How could Malaysia have reduced health losses from haze in 2015 by at least 24.7%?',
+      focusItemId: null,
+      reviewEdition: 2017,
+    });
+    const html = renderChat(run, draft);
+    expect(html).toContain(draft.question);
+    expect(html).toContain('Health Facts 2017');
+    expect(html).toMatch(/<details[^>]*open=""[^>]*>.*completed decision/i);
+    expect(html).toMatch(/type="file"[^>]*accept="\.json"/);
+    expect(html).toContain('reviewer');
+    expect(html).not.toContain('Include each original');
+    expect(html).toMatch(/<button[^>]*disabled[^>]*>Send<\/button>/);
+    expect(html).toContain('Cancel review draft');
+    expect(run.importSource).not.toHaveBeenCalled();
+    expect(run.ask).not.toHaveBeenCalled();
+  });
+  it('rejects a packet or mixed references in a review draft and keeps ordinary requests available', () => {
+    expect(
+      reviewIssue(2017, 1, { case: 'MY-2015-haze-peat-restoration' }),
+    ).toMatch(/completed decision/i);
+    expect(reviewIssue(2017, 2)).toMatch(/one decision/i);
+    expect(reviewIssue(2017, 1)).toBeUndefined();
+    expect(reviewIssue(undefined, 2)).toBeUndefined();
+    const html = renderChat(idleRun(), {
+      question: '@task Research haze mortality in Malaysia',
+      focusItemId: null,
+    });
+    expect(html).not.toContain('Cancel review draft');
+    expect(html).toContain('Include each original');
+    expect(html).not.toMatch(/<button[^>]*disabled[^>]*>Send<\/button>/);
+  });
+  it('guides a manually typed Malaysia request without requiring a decision for a first preview', () => {
+    const html = renderChat(idleRun(), {
+      question:
+        '@task How could Malaysia have reduced health losses from haze in 2015?',
+      focusItemId: null,
+    });
+    expect(html).toMatch(/only the completed decision JSON/i);
+    expect(html).not.toContain('Include each original');
+    expect(html).not.toMatch(/<button[^>]*disabled[^>]*>Send<\/button>/);
+  });
+  it('checks the form structure and edition without treating a negative decision as an invalid upload', () => {
+    const finding = {
+      verdict: 'rejected',
+      basis: 'Test only',
+      unresolved_questions: [],
+    };
+    const decision = {
+      schema_version: 'haze.research.peatland-review.v1',
+      case: 'MY-2015-haze-peat-restoration',
+      method: 'my-2015.v1',
+      intended_use:
+        'malaysia-national-and-per-resident-2015-usd-historical-only',
+      edition: 2017,
+      sha256: Object.fromEntries(
+        [
+          'manifest',
+          'study',
+          'supplement',
+          'review',
+          'thesis',
+          'population',
+          'population_record',
+        ].map((k) => [k, '0'.repeat(64)]),
+      ),
+      expert: {
+        name: 'Test only',
+        qualification: 'Test only',
+        independent: true,
+        disclosure: 'Test only',
+      },
+      national: finding,
+      per_resident: finding,
+      limitations: ['Synthetic test data'],
+      decided_at: '2026-10-01T00:00:00Z',
+      expires_at: '2027-10-01T00:00:00Z',
+    };
+    expect(reviewIssue(2017, 1, decision)).toBeUndefined();
+    expect(reviewIssue(2016, 1, decision)).toContain('Health Facts 2016');
+    expect(reviewIssue(2017, 1, { ...decision, expert: {} })).toMatch(
+      /completed decision JSON/,
+    );
+  });
+  it('includes only exact imported and saved references for a fresh tracked command', () => {
+    const imported = {
+      ...artifactRef,
+      filename: 'private.csv',
+      content: 'secret',
+    };
+    const saved = { ...artifactRef, id: taskId };
+    const result = taskEvidence(
+      ' @task Research haze mortality',
+      false,
+      [imported],
+      JSON.stringify([saved]),
+    );
+    expect(result).toEqual({ refs: [artifactRef, saved] });
+    expect(JSON.stringify(result)).not.toContain('private.csv');
+    expect(JSON.stringify(result)).not.toContain('secret');
+    for (const text of [
+      'Explain @task',
+      'How much damage?',
+      '@task',
+      '@tasks accidental',
+    ]) {
+      expect(taskEvidence(text, false, [imported], 'malformed')).toEqual({});
+    }
+    expect(
+      taskEvidence('@task answer to existing question', true, [imported], ''),
+    ).toEqual({});
+    expect(
+      taskEvidence('@task Research haze mortality', false, [], ''),
+    ).toEqual({});
+  });
+  it('blocks malformed or conflicting references, and rejects more than 32 task sources', () => {
+    for (const invalid of [
+      'bad',
+      JSON.stringify({ ...artifactRef, content: 'private' }),
+      JSON.stringify([{ ...artifactRef, sha256: 'bad' }]),
+      JSON.stringify([{ ...artifactRef, version: 2 }]),
+      JSON.stringify(
+        Array.from({ length: 32 }, () => ({
+          ...artifactRef,
+          id: crypto.randomUUID(),
+        })),
+      ),
+    ]) {
+      const result = taskEvidence(
+        '@task Investigate haze mortality',
+        false,
+        [artifactRef],
+        invalid,
+      );
+      expect(result.error).toBeTruthy();
+      expect(result.refs).toBeUndefined();
+    }
   });
   it('shows the running step before delivery and keeps the elapsed work above the final answer', () => {
     const pending = {

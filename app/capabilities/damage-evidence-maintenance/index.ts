@@ -24,6 +24,7 @@ import type {
 } from '../damage-evidence/contracts.js';
 import { evidencePeriodSchema } from '../damage-evidence/contracts.js';
 import { damageEvidenceSource } from '../damage-evidence/registry.js';
+import { ambientDirectories } from '../damage-evidence/ambient-originals.js';
 import {
   acquireDamageEvidence,
   type AcquireDamageEvidenceOptions,
@@ -146,6 +147,9 @@ export class DamageEvidenceMaintenance {
     host.store.db
       .exec(`CREATE TABLE IF NOT EXISTS damage_evidence_subscriptions(id TEXT PRIMARY KEY, mode TEXT NOT NULL, body TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS damage_evidence_revision_jobs(id TEXT PRIMARY KEY, mode TEXT NOT NULL, body TEXT NOT NULL);
+      CREATE INDEX IF NOT EXISTS damage_revision_outstanding ON damage_evidence_revision_jobs(
+        mode,json_extract(body,'$.subscription.id'),json_extract(body,'$.capture_id'))
+        WHERE json_extract(body,'$.state') IN ('waiting','pending');
       CREATE TABLE IF NOT EXISTS damage_evidence_news(id TEXT PRIMARY KEY, mode TEXT NOT NULL, body TEXT NOT NULL);`);
   }
   private subscriptions(): Subscription[] {
@@ -260,7 +264,7 @@ export class DamageEvidenceMaintenance {
       )
         active.controller.abort(
           new Error(
-            'All subscribing tasks are cancelled, paused, corrected or have revoked acquisition permission.',
+            'None of the subscribing tasks currently authorize this evidence refresh.',
           ),
         );
   }
@@ -405,7 +409,14 @@ export class DamageEvidenceMaintenance {
       const result = await acquireDamageEvidence(
         this.archiveFor(identity),
         request,
-        { ...options, signal: activeSignal },
+        {
+          ...(this.env.HAZE_MY_2015_DIRECTORY !== undefined
+            ? { malaysia2015Directory: this.env.HAZE_MY_2015_DIRECTORY }
+            : {}),
+          ...(this.host.mode === 'live' ? ambientDirectories(this.env) : {}),
+          ...options,
+          signal: activeSignal,
+        },
       );
       activeSignal.throwIfAborted();
       // Acquisition validation is necessary for a revision, but cannot qualify the resulting science.
@@ -424,16 +435,22 @@ export class DamageEvidenceMaintenance {
             damageEvidenceNumericalFingerprint(result.capture)
           )
             continue;
-          const id = contractHash({
-            subscription: subscription.id,
-            capture: result.capture.capture_id,
-          });
+          // A previously completed target can become a new correction after
+          // an intervening release. Deduplicate only work still outstanding.
           const prior = this.host.store.db
-            .prepare('SELECT id FROM damage_evidence_revision_jobs WHERE id=?')
-            .get(id);
+            .prepare(
+              `SELECT id FROM damage_evidence_revision_jobs
+              WHERE mode=? AND json_extract(body,'$.subscription.id')=?
+              AND json_extract(body,'$.capture_id')=?
+              AND json_extract(body,'$.state') IN ('waiting','pending')`,
+            )
+            .get(this.host.mode, subscription.id, result.capture.capture_id);
           if (!prior)
             this.saveJob({
-              id,
+              id: contractHash({
+                subscription: subscription.id,
+                attempt: result.attempt.id,
+              }),
               subscription,
               capture_id: result.capture.capture_id,
               state: 'pending',
@@ -453,7 +470,10 @@ export class DamageEvidenceMaintenance {
   }
   drain(): number {
     const rows = this.host.store.db
-      .prepare('SELECT body FROM damage_evidence_revision_jobs WHERE mode=?')
+      .prepare(
+        `SELECT body FROM damage_evidence_revision_jobs WHERE mode=?
+        AND json_extract(body,'$.state') IN ('waiting','pending') ORDER BY rowid`,
+      )
       .all(this.host.mode) as { body: string }[];
     let completed = 0;
     for (const row of rows) {
@@ -517,15 +537,11 @@ export class DamageEvidenceMaintenance {
         const occurrence = accountOccurrencePeriod(task);
         const scope = currentScope(task);
         this.host.atomic(() => {
-          const artifact = this.host.store.saveArtifact(
+          const artifact = this.host.store.retainEvidenceRevision(
             task.id,
             subscription.identity,
-            {
-              kind: 'damage.evidence.capture',
-              content: boundedJsonSchema.parse(capture),
-              producer: { kind: 'service', id: 'damage-evidence-maintenance' },
-              evidence_origin: capture.evidence_origin,
-            },
+            boundedJsonSchema.parse(capture),
+            capture.evidence_origin,
           );
           const current = this.host.readTask(task.id, subscription.identity);
           // Preserve the original investigation. Only the research scheduler can
@@ -722,8 +738,11 @@ export class DamageEvidenceMaintenance {
 }
 
 export function createDamageEvidenceMaintenanceExtension(
-  env: NodeJS.ProcessEnv = {},
+  environment?: NodeJS.ProcessEnv,
 ) {
+  const env = environment ?? {};
+  const koplitz2016Directory = (environment ?? process.env)
+    .HAZE_KOPLITZ_2016_DIRECTORY;
   return (host: TaskRuntimeExtensionHost): TaskRuntimeExtension => {
     const service = new DamageEvidenceMaintenance(host, env);
     return {
@@ -731,6 +750,15 @@ export function createDamageEvidenceMaintenanceExtension(
       service,
       tools: createDamageEvidenceTools({
         archiveRoot: service.archive.root,
+        ...(host.mode === 'live'
+          ? ambientDirectories(environment ?? process.env)
+          : {}),
+        ...(host.mode === 'live' && koplitz2016Directory !== undefined
+          ? { koplitz2016Directory }
+          : {}),
+        ...(env.HAZE_MY_2015_DIRECTORY !== undefined
+          ? { malaysia2015Directory: env.HAZE_MY_2015_DIRECTORY }
+          : {}),
         mode: host.mode,
         resolveArtifact: (ref, context) =>
           host.store.artifact(ref.id, context.identity, ref),

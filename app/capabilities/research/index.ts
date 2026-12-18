@@ -1,41 +1,22 @@
 import { z } from 'zod';
 import { TaskError } from '../../contracts/tasks.js';
+import {
+  researchControlSchema as control,
+  researchSettingsRequestSchema as settings,
+  researchPromoteSchema as promote,
+  researchReplaceSchema as replace,
+  researchObjectiveRequestSchema as create,
+} from '../../contracts/research.js';
 import type {
   TaskRuntimeExtension,
   TaskRuntimeExtensionHost,
   TaskExtensionHttpRequest,
 } from '../../orchestration/ports.js';
 import { ResearchCoordinator } from './coordinator.js';
-import {
-  invalid,
-  missing,
-  settingsSchema,
-  categorySchema,
-  categoryFor,
-} from './policy.js';
+import { invalid, missing, categoryFor } from './policy.js';
 
 export { ResearchCoordinator };
 const prefix = '/api/research';
-const expected_revision = z.int().positive();
-const control = z.strictObject({
-  schema_version: z.literal('haze.research.control.v1'),
-  expected_revision,
-  action: z.enum(['start', 'stop', 'pause', 'resume']),
-});
-const settings = z.strictObject({
-  schema_version: z.literal('haze.research.settings.v1'),
-  expected_revision,
-  settings: settingsSchema,
-});
-const promote = z.strictObject({
-  schema_version: z.literal('haze.research.promote.v1'),
-  expected_revision,
-});
-const create = z.strictObject({
-  schema_version: z.literal('haze.research.objective.v1'),
-  question: z.string().trim().min(3).max(16000),
-  category: categorySchema.optional(),
-});
 const uuid = z.uuid();
 
 function parse<T>(schema: z.ZodType<T>, input: unknown): T {
@@ -92,11 +73,17 @@ function route(
       );
     }
     if (path === '/library') {
-      const paging = page(query, ['q']);
+      const paging = page(query, ['q', 'kind']);
+      const kind = query.has('kind')
+        ? parse(
+            z.enum(['investigation', 'action', 'plan', 'simulation']),
+            query.get('kind'),
+          )
+        : undefined;
       const result = service.library.search(
         repo.scope,
         parse(z.string().max(512), query.get('q') ?? ''),
-        { ...paging, includeStale: true },
+        { ...paging, kind, includeStale: true },
       );
       return ok({
         ...result,
@@ -127,6 +114,8 @@ function route(
           service.control(store, input.expected_revision, input.action),
         );
       }
+      if (path === '/replace')
+        return ok(service.replace(store, parse(replace, body)));
       if (path === '/settings') {
         const input = parse(settings, body);
         return ok(
@@ -138,10 +127,12 @@ function route(
         const category =
           input.category ??
           categoryFor(input.question) ??
-          invalid('Specify the damage outcome.');
+          invalid('Specify one outcome for each research comparison.');
         return {
           status: 201,
-          body: service.investigate(store, input.question, category, prepared),
+          body: service.investigate(store, input.question, category, prepared, {
+            context_refs: input.context_refs ?? [],
+          }),
         };
       }
       if (objective && objective[2] === 'promote') {

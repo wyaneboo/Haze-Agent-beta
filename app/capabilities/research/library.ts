@@ -20,6 +20,7 @@ export type LibraryEntry = {
   summary: string;
   synthetic: boolean;
   createdAt: string;
+  validUntilMs?: number;
   id?: string;
   version?: number;
   kind?: 'action' | 'investigation' | 'plan' | 'simulation';
@@ -61,7 +62,14 @@ export type PreparedLibraryQuery = Readonly<{
   [encoded]: string;
 }>;
 type Options = {
+  kind?: LibraryEntry['kind'];
   prepared?: PreparedLibraryQuery | undefined;
+  admission?: {
+    id: string;
+    category: string;
+    inputs: readonly ArtifactRef[];
+    grants: readonly string[];
+  };
   offset?: number;
   limit?: number;
   byteBudget?: number;
@@ -138,13 +146,16 @@ function bounded(n: number, max: number, min = 1) {
 type Stored = { entry: number; body: string };
 export class ResearchLibrary {
   private readonly db: DatabaseSync;
+  private readonly clock: () => number;
   private readonly world:
     Pick<WorldModelStore, 'recordsForArtifacts'> | undefined;
   constructor(
     db: DatabaseSync,
     world?: Pick<WorldModelStore, 'recordsForArtifacts'>,
+    clock: () => number = Date.now,
   ) {
     this.db = db;
+    this.clock = clock;
     this.world = world;
     this.atomic(() => db.exec(migrationV1));
   }
@@ -173,12 +184,24 @@ export class ResearchLibrary {
       version = 1,
       kind = 'investigation',
     } = input;
-    const body = JSON.stringify({ ...input, id, version, kind });
+    const record = { ...input, id, version, kind };
+    let body = JSON.stringify(record);
+    if (Buffer.byteLength(body) > 16384 && input.constraints?.length) {
+      // The original task remains authoritative. Preserve revision conflicts
+      // even when the summary cannot carry a copy of all instructions.
+      record.constraints = [
+        'See original task for constraints. SHA-256 ' +
+          hash(JSON.stringify(input.constraints)),
+      ];
+      body = JSON.stringify(record);
+    }
     if (
       !id ||
       !input.objectiveId ||
       !input.investigationId ||
       typeof input.synthetic !== 'boolean' ||
+      (input.validUntilMs !== undefined &&
+        !Number.isSafeInteger(input.validUntilMs)) ||
       !Number.isSafeInteger(version) ||
       version < 1 ||
       Buffer.byteLength(body) > 16384
@@ -284,9 +307,10 @@ export class ResearchLibrary {
   isCurrent(scope: LibraryScope, investigationId: string) {
     const result = this.db
       .prepare(
-        'SELECT min(stale IS NULL) AS valid FROM research_library_v1 WHERE tenant=? AND investigation=? AND latest=1',
+        `SELECT min(stale IS NULL AND coalesce(json_extract(body,'$.validUntilMs')>?,1)) AS valid
+          FROM research_library_v1 WHERE tenant=? AND investigation=? AND latest=1`,
       )
-      .get(tenantOf(scope), investigationId);
+      .get(this.clock(), tenantOf(scope), investigationId);
     return result?.valid === 1;
   }
 
@@ -301,6 +325,9 @@ export class ResearchLibrary {
     if (
       !item?.sources?.length ||
       item.kind !== 'action' ||
+      item.verification?.some(
+        (state) => state === 'conditional' || state === 'exploratory',
+      ) ||
       item.synthetic !== context.synthetic ||
       !context.geography ||
       !context.endpoint ||
@@ -527,6 +554,18 @@ export class ResearchLibrary {
         )
         .get(tenant, model);
 
+    // Rank only compatible objectives before taking the small admission page.
+    // Match ordered pin tuples, independent of JSON object key order. The
+    // caller still reopens and checks the original evidence before reuse.
+    const admission = options.admission;
+    const owners = admission
+      ? `JOIN research_objectives o ON o.scope=l.tenant AND o.id=l.objective
+          AND o.id<>$self AND json_extract(o.body,'$.category')=$category
+          AND json_extract(o.body,'$.grants')=$grants
+          AND (SELECT json_group_array(json_array(
+            json_extract(p.value,'$.id'),json_extract(p.value,'$.version'),json_extract(p.value,'$.sha256')
+          ) ORDER BY p.key) FROM json_each(o.body,'$.inputs') p)=$inputs`
+      : '';
     // Sparse dot product gives cosine similarity. Rank both channels and
     // combine with reciprocal rank fusion, keeping exact identifiers first.
     const rows = this.db
@@ -547,32 +586,45 @@ export class ResearchLibrary {
       UNION SELECT entry FROM research_library_v1 WHERE tenant=$tenant AND $input=''
       UNION SELECT entry FROM library_dependencies_v1 WHERE tenant=$tenant AND source=$input
     ), eligible AS (
-      SELECT l.entry,l.investigation,l.stale,t.distance,
+      SELECT l.entry,l.investigation,coalesce(l.stale, CASE WHEN json_extract(l.body,'$.validUntilMs')<=$now THEN 'Scientific review expired' END) AS stale,t.distance,
         CASE WHEN l.model=$model THEN s.similarity END AS similarity,
-        (l.id=$input OR l.investigation=$input OR l.objective=$input OR
+        (${admission ? "json_extract(o.body,'$.question')=$question OR" : ''}
+        l.id=$input OR l.investigation=$input OR l.objective=$input OR
         l.entry IN (SELECT entry FROM library_dependencies_v1 WHERE tenant=$tenant AND source=$input)) AS direct
       FROM candidates c JOIN research_library_v1 l ON l.entry=c.entry
+      ${owners}
       LEFT JOIN lexical t ON l.entry=t.entry LEFT JOIN semantic s ON l.entry=s.entry
-      WHERE l.tenant=$tenant AND l.latest=1 AND ($stale OR l.stale IS NULL)
+      WHERE l.tenant=$tenant AND l.latest=1 AND ($stale OR (l.stale IS NULL AND coalesce(json_extract(l.body,'$.validUntilMs')>$now,1)))
         AND ($synthetic IS NULL OR json_extract(l.body,'$.synthetic')=$synthetic)
         AND ($geography IS NULL OR json_extract(l.body,'$.geography')=$geography)
         AND ($population IS NULL OR json_extract(l.body,'$.population')=$population)
         AND ($endpoint IS NULL OR json_extract(l.body,'$.endpoint')=$endpoint)
+        AND ($kind IS NULL OR json_extract(l.body,'$.kind')=$kind)
         AND ($input='' OR direct OR t.entry IS NOT NULL OR (l.model=$model AND s.entry IS NOT NULL))
     ), scored AS (
      SELECT *, direct + CASE WHEN distance IS NULL THEN 0 ELSE 1.0/(60+rank() OVER (ORDER BY distance NULLS LAST)) END
         + CASE WHEN similarity IS NULL THEN 0 ELSE 1.0/(60+rank() OVER (ORDER BY similarity DESC)) END AS score
       FROM eligible
     ), chosen AS (
-     SELECT *,row_number() OVER (PARTITION BY investigation ORDER BY score DESC, entry DESC) AS position FROM scored
+     SELECT *,row_number() OVER (PARTITION BY CASE WHEN $kind IS NULL THEN investigation ELSE entry END ORDER BY score DESC, entry DESC) AS position FROM scored
     )
     SELECT l.body,c.stale,c.distance,c.similarity,c.direct FROM chosen c JOIN research_library_v1 l ON l.entry=c.entry
     WHERE l.tenant=$tenant AND c.position=1 ORDER BY c.score DESC,c.entry DESC LIMIT $count OFFSET $offset
    `,
       )
       .all({
+        ...(admission
+          ? {
+              $self: admission.id,
+              $question: query,
+              $category: admission.category,
+              $grants: JSON.stringify(admission.grants),
+              $inputs: JSON.stringify(admission.inputs.map(identity)),
+            }
+          : {}),
         $tenant: tenant,
         $match: match,
+        $now: this.clock(),
         $vector: vector ?? '[]',
         $input: input,
         $model: model,
@@ -582,6 +634,7 @@ export class ResearchLibrary {
         $geography: options.geography ?? null,
         $population: options.population ?? null,
         $endpoint: options.endpoint ?? null,
+        $kind: options.kind ?? null,
         $offset: offset,
         $count: limit + 1,
       });

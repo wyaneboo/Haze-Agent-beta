@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { managerPlanSchema } from '../../orchestration/contracts.js';
 import { managerDecisionSchema } from '../../contracts/manager.js';
 import { decide, managerModelContext } from './decision.js';
-import { managerInstructions } from './instructions.js';
+import { managerInstructions, researchBrief } from './instructions.js';
 import { assembleManagerContext } from './context.js';
 import { fixtureDecision } from './fixture.js';
 import { createManagerGraph } from './graph.js';
@@ -24,6 +24,7 @@ export const managerAgent: AgentDefinition = {
     decision: managerDecisionSchema.omit({ recovery_of: true }),
   },
   instructions: managerInstructions,
+  compactInstructions: researchBrief,
   createManagerGraph,
   decide,
   decisionContext: managerModelContext,

@@ -21,6 +21,98 @@ export const MANAGER_REFERENCE_CONTRACT_VERSION = 'haze.manager-references.v1';
 const record = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
+export function unattendedResearch(scope: unknown) {
+  return (
+    record(scope) &&
+    scope.capability === 'damage-evidence-research' &&
+    scope.unattendedResearch === true
+  );
+}
+
+export function localResearchTask(scope: unknown) {
+  return (
+    record(scope) &&
+    scope.capability === 'damage-evidence-research' &&
+    record(scope.research) &&
+    typeof scope.localResearchRoute === 'string' &&
+    /^route-[0-9a-f]{64}$/u.test(scope.localResearchRoute)
+  );
+}
+
+export function alreadyInspected(
+  context: unknown,
+  ref: z.infer<typeof artifactRefSchema>,
+) {
+  return (
+    record(context) &&
+    Array.isArray(context.inspections) &&
+    context.inspections.some(
+      (entry: unknown) =>
+        record(entry) &&
+        entry.objective_revision === context.objective_revision &&
+        record(entry.artifact) &&
+        entry.artifact.id === ref.id &&
+        entry.artifact.version === ref.version &&
+        entry.artifact.sha256 === ref.sha256,
+    )
+  );
+}
+
+export const UNATTENDED_QUESTION =
+  'Scheduled research cannot wait for user input. Use the registered plan and report unresolved evidence as a gap.';
+
+function currentEdition(
+  context: Record<string, unknown>,
+  ref: z.infer<typeof artifactRefSchema>,
+) {
+  if (!Array.isArray(context.artifacts)) return false;
+  const current = context.artifacts.filter(
+    (item: unknown) =>
+      record(item) &&
+      item.current === true &&
+      record(item.ref) &&
+      item.ref.id === ref.id,
+  );
+  const selected: unknown = current[0];
+  return (
+    current.length === 1 &&
+    record(selected) &&
+    record(selected.ref) &&
+    selected.ref.version === ref.version &&
+    selected.ref.sha256 === ref.sha256
+  );
+}
+
+function reviewTargets(
+  context: Record<string, unknown>,
+  target: unknown,
+  ref: z.infer<typeof artifactRefSchema>,
+) {
+  if (!record(target) || target.id !== ref.id) return false;
+  // Compaction may retain only an ID. Never match it to a prior input.
+  return (
+    (target.version === ref.version && target.sha256 === ref.sha256) ||
+    (Object.keys(target).length === 1 && currentEdition(context, ref))
+  );
+}
+
+// Surface direct review holds before a model makes its final selection.
+// The runtime still checks every dependency and the full producer history.
+export function reviewHold(
+  context: unknown,
+  ref: z.infer<typeof artifactRefSchema>,
+) {
+  if (!record(context) || !Array.isArray(context.reviews)) return;
+  for (const review of context.reviews) {
+    if (
+      record(review) &&
+      (review.verdict === 'rejected' || review.verdict === 'needs_review') &&
+      reviewTargets(context, review.artifact, ref)
+    )
+      return review.verdict;
+  }
+}
+
 function referenceCatalogue(context: unknown) {
   const refs = new Map<string, z.infer<typeof artifactRefSchema>>();
   const add = (value: unknown) => {
@@ -63,13 +155,53 @@ function referenceCatalogue(context: unknown) {
             item.ref.sha256 === ref.sha256,
         )
       : undefined;
+    const hold = reviewHold(context, ref);
     return {
       handle: `ref:${index + 1}`,
       ref,
+      ...(hold ? { review_hold: hold } : {}),
       ...(reviewArtifactIds.has(ref.id) ? { support_only: true as const } : {}),
       ...(record(artifact) && typeof artifact.kind === 'string'
         ? { kind: artifact.kind }
         : {}),
+    };
+  });
+}
+
+/** Display handles beside their zero-based artifact position when the exact
+ * full reference already travels in a compact research prompt. The resolver
+ * still uses the complete canonical catalogue, never a model-supplied index. */
+export function managerPromptCatalogue(
+  context: unknown,
+  catalogue: ReturnType<typeof referenceCatalogue>,
+) {
+  if (
+    !record(context) ||
+    !record(context.context_status) ||
+    context.context_status.truncated !== true ||
+    !record(context.request) ||
+    !record(context.request.scope) ||
+    !context.request.scope.research ||
+    context.request.scope.capability !== 'damage-evidence-research' ||
+    !Array.isArray(context.artifacts)
+  )
+    return catalogue;
+  const artifacts: unknown[] = context.artifacts;
+  return catalogue.map((entry) => {
+    const index = artifacts.findIndex(
+      (a) =>
+        record(a) &&
+        record(a.ref) &&
+        a.ref.id === entry.ref.id &&
+        a.ref.version === entry.ref.version &&
+        a.ref.sha256 === entry.ref.sha256,
+    );
+    if (index < 0) return entry;
+    return {
+      handle: entry.handle,
+      artifact_index: index,
+      ...(entry.review_hold ? { review_hold: entry.review_hold } : {}),
+      ...(entry.support_only ? { support_only: true } : {}),
     };
   });
 }
@@ -91,15 +223,115 @@ function exactReferenceShape(schema: unknown): boolean {
   );
 }
 
+function selections(
+  catalogue: ReturnType<typeof referenceCatalogue>,
+  scheduled: boolean,
+) {
+  // When every reportable product is held, a raw search capture cannot
+  // substitute for it. Keep originals available for inspection and let the
+  // renderer describe the evidence gaps from the independent review.
+  const products = scheduled
+    ? catalogue.filter(
+        ({ kind }) =>
+          kind === 'research.calculation' || kind === 'research.proposals',
+      )
+    : [];
+  const factual = catalogue.filter(
+    (entry) => !entry.support_only && !entry.review_hold,
+  );
+  const deliverables = products.length
+    ? factual.filter((entry) => products.includes(entry))
+    : factual;
+  const sources = products.length
+    ? deliverables.length
+      ? factual.filter(
+          ({ kind }) =>
+            kind === 'websearch.capture' ||
+            kind === 'damage.evidence.capture' ||
+            kind === 'source.import',
+        )
+      : []
+    : factual;
+  const productHandles = deliverables.map((entry) => entry.handle);
+  const sourceHandles = sources.map((entry) => entry.handle);
+  return { productHandles, sourceHandles };
+}
+
+// The compact wire shape makes each citation a single explicit selection.
+// Never add a marker to prose or infer attribution from a work product.
+function expandCitationList(
+  value: unknown,
+  catalogue: ReturnType<typeof referenceCatalogue>,
+) {
+  if (
+    !record(value) ||
+    !record(value.action) ||
+    value.action.type !== 'finalize' ||
+    'sources' in value.action ||
+    !record(value.action.answer)
+  )
+    return value;
+  const parsed = z
+    .strictObject({
+      text: z.string().trim().min(1).max(360),
+      citations: z.array(z.string()).max(256),
+    })
+    .safeParse(value.action.answer);
+  if (!parsed.success) return value;
+  const { text, citations } = parsed.data;
+  if (
+    /\[(?:ref:|[a-z]+\d)/iu.test(text) ||
+    new Set(citations).size !== citations.length
+  )
+    return value;
+  const allowed = new Set(
+    selections(catalogue, true).sourceHandles.map((h) => '[' + h + ']'),
+  );
+  if (!citations.every((c) => allowed.has(c))) return value;
+  return {
+    ...value,
+    action: {
+      ...value.action,
+      answer: [text, ...citations].join(' '),
+      sources: citations.map((c) => c.slice(1, -1)),
+    },
+  };
+}
+
+function reviewedCalculations(
+  context: unknown,
+  catalogue: ReturnType<typeof referenceCatalogue>,
+) {
+  // A conditional estimate can pass review while the proposal remains on hold.
+  // Require an explicit selection so the final report preserves that distinction.
+  if (!record(context) || !Array.isArray(context.reviews)) return [];
+  const reviews: unknown[] = context.reviews;
+  return catalogue
+    .filter(
+      ({ kind, support_only, review_hold, ref }) =>
+        kind === 'research.calculation' &&
+        !support_only &&
+        !review_hold &&
+        currentEdition(context, ref) &&
+        reviews.some(
+          (review) =>
+            record(review) &&
+            review.verdict === 'supported' &&
+            reviewTargets(context, review.artifact, ref),
+        ),
+    )
+    .map((entry) => entry.ref);
+}
+
 /** Wire refs are a choice among pinned refs; full canonical refs remain parser-compatible. */
 function referenceHandleOutputSchema(
   schema: JsonSchema,
   catalogue: ReturnType<typeof referenceCatalogue>,
+  scheduled: boolean,
+  includeCalculation: boolean,
 ): JsonSchema {
   const handles = catalogue.map((entry) => entry.handle);
-  const factualHandles = catalogue
-    .filter((entry) => !entry.support_only)
-    .map((entry) => entry.handle);
+  const { productHandles, sourceHandles } = selections(catalogue, scheduled);
   const visit = (value: unknown): unknown => {
     if (exactReferenceShape(value)) return { type: 'string', enum: handles };
     if (Array.isArray(value)) return value.map(visit);
@@ -119,6 +351,8 @@ function referenceHandleOutputSchema(
               Object.fromEntries(
                 Object.entries(child).map(([field, property]) => {
                   const transformed = visit(property);
+                  const factualHandles =
+                    field === 'sources' ? sourceHandles : productHandles;
                   return [
                     field,
                     ['sources', 'work_products'].includes(field) &&
@@ -129,6 +363,9 @@ function referenceHandleOutputSchema(
                             ? { type: 'string', enum: factualHandles }
                             : {},
                           ...(factualHandles.length ? {} : { maxItems: 0 }),
+                          ...(field === 'work_products' && includeCalculation
+                            ? { minItems: 1 }
+                            : {}),
                         }
                       : field === 'answer' &&
                           record(transformed) &&
@@ -395,6 +632,18 @@ export function createManagerReferenceContract<
   const baseJSON = baseOutputSchema ?? z.toJSONSchema(baseSchema);
   const referenceCatalog = referenceCatalogue(context);
   const constrained = explicitlyNoReferences(context);
+  const unattended =
+    record(context) &&
+    record(context.request) &&
+    unattendedResearch(context.request.scope);
+  const researchChoices =
+    unattended ||
+    (record(context) &&
+      record(context.request) &&
+      localResearchTask(context.request.scope));
+  const checked = researchChoices
+    ? reviewedCalculations(context, referenceCatalog)
+    : [];
   const version = MANAGER_REFERENCE_CONTRACT_VERSION;
   const peerPolicy = managerPeerPolicy(context);
   const templates = managerPlanTemplates(context);
@@ -404,6 +653,7 @@ export function createManagerReferenceContract<
   );
   if (
     !constrained &&
+    !researchChoices &&
     !peerConstrained &&
     !templates.length &&
     retainable === null &&
@@ -420,6 +670,47 @@ export function createManagerReferenceContract<
   let outputSchema = constrained
     ? managerReferenceOutputSchema(baseJSON)
     : baseJSON;
+  // Keep inspected editions citable. Only unattended research excludes questions.
+  // Never mutate the base document shared with interactive requests.
+  const action = outputSchema.properties?.action;
+  if (
+    researchChoices &&
+    action &&
+    action !== true &&
+    Array.isArray(action.oneOf)
+  ) {
+    const unread = referenceCatalog
+      .filter(({ ref }) => !alreadyInspected(context, ref))
+      .map(({ handle }) => handle);
+    const oneOf: typeof action.oneOf = [];
+    for (const branch of action.oneOf) {
+      const properties = typeof branch === 'object' && branch.properties;
+      const type = properties && properties.type;
+      const kind = type && type !== true && type.const;
+      if (unattended && kind === 'question') continue;
+      if (
+        kind === 'inspect' &&
+        properties &&
+        typeof properties.artifacts === 'object'
+      ) {
+        if (unread.length)
+          oneOf.push({
+            ...branch,
+            properties: {
+              ...properties,
+              artifacts: {
+                ...properties.artifacts,
+                items: { type: 'string', enum: unread },
+              },
+            },
+          });
+      } else oneOf.push(branch);
+    }
+    outputSchema = {
+      ...outputSchema,
+      properties: { ...outputSchema.properties, action: { ...action, oneOf } },
+    };
+  }
   const canonicalAction = outputSchema.properties?.action;
   if (
     templates.length &&
@@ -557,6 +848,24 @@ export function createManagerReferenceContract<
           'A citation handle must name an explicitly selected source with a known citation class.',
       });
     if (
+      checked.length &&
+      parsedAction.success &&
+      parsedAction.data.type === 'finalize' &&
+      !parsedAction.data.work_products.some((selected) =>
+        checked.some(
+          (ref) =>
+            ref.id === selected.id &&
+            ref.version === selected.version &&
+            ref.sha256 === selected.sha256,
+        ),
+      )
+    )
+      check.addIssue({
+        code: 'custom',
+        path: ['action', 'work_products'],
+        message: 'missing_reviewed_calculation',
+      });
+    if (
       parsedAction.success &&
       parsedAction.data.type === 'apply_plan' &&
       retainable !== null &&
@@ -604,7 +913,13 @@ export function createManagerReferenceContract<
             (value) =>
               expandManagerPlanTemplate(
                 expandSourceCitations(
-                  expandReferenceHandles(value, baseJSON, referenceCatalog),
+                  expandReferenceHandles(
+                    researchChoices
+                      ? expandCitationList(value, referenceCatalog)
+                      : value,
+                    baseJSON,
+                    referenceCatalog,
+                  ),
                   context,
                   referenceCatalog,
                 ),
@@ -614,7 +929,12 @@ export function createManagerReferenceContract<
           )
         : schema,
     outputSchema: referenceCatalog.length
-      ? referenceHandleOutputSchema(outputSchema, referenceCatalog)
+      ? referenceHandleOutputSchema(
+          outputSchema,
+          referenceCatalog,
+          researchChoices,
+          checked.length > 0,
+        )
       : outputSchema,
     constrained,
     version,

@@ -309,6 +309,29 @@ function queueRevision(
       }),
     );
 }
+it('replays a corrected series when the provider returns to previously published values', async () => {
+  const { maintenance, runtime, taskId } = await subscribed();
+  for (const [deaths, revision] of [
+    [110, 2],
+    [100, 3],
+    [110, 4],
+    [110, 4],
+  ] as const) {
+    await maintenance.refresh(
+      request,
+      localTaskIdentity,
+      new AbortController().signal,
+      { fetch: resolver(deaths), sleep: async () => {} },
+    );
+    expect(
+      runtime.store.read(taskId, localTaskIdentity).objective_revision,
+    ).toBe(revision);
+  }
+  expect(
+    maintenance.view(localTaskIdentity).revision_jobs.map((j) => j.state),
+  ).toEqual(['completed', 'completed', 'completed']);
+});
+
 it('retains changed originals without recalculating when only unselected rows, row order or metadata changed', async () => {
   const value = await subscribed();
   await value.maintenance.refresh(

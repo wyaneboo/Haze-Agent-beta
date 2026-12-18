@@ -1,0 +1,259 @@
+{
+  "scope": "Failed CPU-only local endurance run. Backend and model records only. No later model timeout change was exercised in this run.",
+  "settings": {
+    "name": "run-zz2vm4",
+    "pid": 75884,
+    "cpuOnly": true,
+    "started": "2026-12-17T23:31:59.953Z",
+    "endsBy": "2026-12-18T23:31:59.953Z",
+    "mode": "--day",
+    "manager": "ollama",
+    "model": "qwen2.5:1.5b",
+    "scope": "Isolated backend with the pinned local Ollama Manager, 2015 originals and no external retrieval. Verifies local scheduling and published comparisons only. No human approval or public search is exercised."
+  },
+  "events": [
+    {
+      "event": "started",
+      "time": "2026-12-17T23:32:00.442Z",
+      "elapsedMs": 489,
+      "completed": 0,
+      "manager": "ollama",
+      "localCalls": 0,
+      "verifiedCalls": 0,
+      "maximumGapMs": 0,
+      "externalAttempts": 0,
+      "state": "running",
+      "active": 1,
+      "next": null,
+      "reset": "2026-12-18T16:00:00.000Z",
+      "searches": {
+        "limit": 0,
+        "charged": 0,
+        "reserved": 0,
+        "available": 0
+      }
+    },
+    {
+      "event": "verified",
+      "time": "2026-12-17T23:35:57.714Z",
+      "elapsedMs": 237761,
+      "completed": 1,
+      "manager": "ollama",
+      "localCalls": 3,
+      "verifiedCalls": 3,
+      "maximumGapMs": 5218,
+      "externalAttempts": 0,
+      "state": "running",
+      "active": 0,
+      "next": "2026-12-17T23:36:57.611Z",
+      "reset": "2026-12-18T16:00:00.000Z",
+      "searches": {
+        "limit": 0,
+        "charged": 0,
+        "reserved": 0,
+        "available": 0
+      },
+      "investigation": "e33ba55e-cab8-4343-ba85-a0958b1391b5",
+      "report": "e33ba55e-cab8-4343-ba85-a0958b1391b5.json",
+      "modelCalls": 3,
+      "trigger": "discovery",
+      "toolCalls": 5
+    },
+    {
+      "event": "verified",
+      "time": "2026-12-17T23:41:13.095Z",
+      "elapsedMs": 553142,
+      "completed": 2,
+      "manager": "ollama",
+      "localCalls": 6,
+      "verifiedCalls": 6,
+      "maximumGapMs": 5603,
+      "externalAttempts": 0,
+      "state": "running",
+      "active": 0,
+      "next": "2026-12-17T23:42:12.635Z",
+      "reset": "2026-12-18T16:00:00.000Z",
+      "searches": {
+        "limit": 0,
+        "charged": 0,
+        "reserved": 0,
+        "available": 0
+      },
+      "investigation": "1919664b-464b-408d-8f80-a0e1a2d60709",
+      "report": "1919664b-464b-408d-8f80-a0e1a2d60709.json",
+      "modelCalls": 3,
+      "trigger": "reassessment",
+      "toolCalls": 5
+    },
+    {
+      "event": "hourly",
+      "time": "2026-12-17T23:41:13.106Z",
+      "elapsedMs": 553153,
+      "completed": 2,
+      "manager": "ollama",
+      "localCalls": 6,
+      "verifiedCalls": 6,
+      "maximumGapMs": 5603,
+      "externalAttempts": 0,
+      "state": "running",
+      "active": 0,
+      "next": "2026-12-18T00:41:13.101Z",
+      "reset": "2026-12-18T16:00:00.000Z",
+      "searches": {
+        "limit": 0,
+        "charged": 0,
+        "reserved": 0,
+        "available": 0
+      }
+    },
+    {
+      "event": "heartbeat",
+      "time": "2026-12-18T00:41:20.704Z",
+      "elapsedMs": 4160751,
+      "completed": 2,
+      "manager": "ollama",
+      "localCalls": 7,
+      "verifiedCalls": 6,
+      "maximumGapMs": 15293,
+      "externalAttempts": 0,
+      "state": "running",
+      "active": 1,
+      "next": null,
+      "reset": "2026-12-18T16:00:00.000Z",
+      "searches": {
+        "limit": 0,
+        "charged": 0,
+        "reserved": 0,
+        "available": 0
+      }
+    },
+    {
+      "event": "heartbeat",
+      "time": "2026-12-18T00:42:20.965Z",
+      "elapsedMs": 4221012,
+      "completed": 2,
+      "manager": "ollama",
+      "localCalls": 7,
+      "verifiedCalls": 6,
+      "maximumGapMs": 15293,
+      "externalAttempts": 0,
+      "state": "running",
+      "active": 1,
+      "next": null,
+      "reset": "2026-12-18T16:00:00.000Z",
+      "searches": {
+        "limit": 0,
+        "charged": 0,
+        "reserved": 0,
+        "available": 0
+      }
+    },
+    {
+      "event": "heartbeat",
+      "time": "2026-12-18T00:43:21.165Z",
+      "elapsedMs": 4281212,
+      "completed": 2,
+      "manager": "ollama",
+      "localCalls": 7,
+      "verifiedCalls": 6,
+      "maximumGapMs": 15293,
+      "externalAttempts": 0,
+      "state": "running",
+      "active": 1,
+      "next": null,
+      "reset": "2026-12-18T16:00:00.000Z",
+      "searches": {
+        "limit": 0,
+        "charged": 0,
+        "reserved": 0,
+        "available": 0
+      }
+    },
+    {
+      "event": "heartbeat",
+      "time": "2026-12-18T00:44:21.624Z",
+      "elapsedMs": 4341671,
+      "completed": 2,
+      "manager": "ollama",
+      "localCalls": 7,
+      "verifiedCalls": 6,
+      "maximumGapMs": 15293,
+      "externalAttempts": 0,
+      "state": "running",
+      "active": 1,
+      "next": null,
+      "reset": "2026-12-18T16:00:00.000Z",
+      "searches": {
+        "limit": 0,
+        "charged": 0,
+        "reserved": 0,
+        "available": 0
+      }
+    },
+    {
+      "event": "heartbeat",
+      "time": "2026-12-18T00:45:21.778Z",
+      "elapsedMs": 4401825,
+      "completed": 2,
+      "manager": "ollama",
+      "localCalls": 7,
+      "verifiedCalls": 6,
+      "maximumGapMs": 15293,
+      "externalAttempts": 0,
+      "state": "running",
+      "active": 1,
+      "next": null,
+      "reset": "2026-12-18T16:00:00.000Z",
+      "searches": {
+        "limit": 0,
+        "charged": 0,
+        "reserved": 0,
+        "available": 0
+      }
+    },
+    {
+      "event": "failed",
+      "time": "2026-12-18T00:46:13.873Z",
+      "elapsedMs": 4453920,
+      "completed": 2,
+      "manager": "ollama",
+      "localCalls": 7,
+      "verifiedCalls": 6,
+      "maximumGapMs": 15293,
+      "externalAttempts": 0,
+      "state": "stopped",
+      "active": 0,
+      "next": null,
+      "reset": "2026-12-18T16:00:00.000Z",
+      "searches": {
+        "limit": 0,
+        "charged": 0,
+        "reserved": 0,
+        "available": 0
+      },
+      "resetWindows": 1
+    }
+  ],
+  "thirdInvestigation": {
+    "id": "189c4c4b-ede0-45b9-be90-46c1f3a88990",
+    "task_id": "8c73c1c6-6cb8-41b3-b843-1768bf2eba57",
+    "status": "cancelled",
+    "charged": {
+      "model_calls": 1,
+      "tool_calls": 0,
+      "searches": 0
+    },
+    "finished_at": "2026-12-18T00:46:13.752Z"
+  },
+  "modelAttempt": {
+    "id": "35010d61-250c-475f-8a23-510e0b651699",
+    "kind": "model",
+    "status": "unknown",
+    "charged_at": "2026-12-18T00:41:13.703Z",
+    "accepted": false,
+    "error": {
+      "outcome": "unknown",
+      "message": "deadline_exceeded"
+    }
+  }
+}

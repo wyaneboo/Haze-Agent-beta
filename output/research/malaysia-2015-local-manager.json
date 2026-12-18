@@ -1,0 +1,194 @@
+{
+  "scope": "Isolated local Manager exercise with a constrained response grammar, one registered comparison and zero web searches. This test confers no human approval or operational authority.",
+  "model": "haze-sample-qwen2.5-7b-16k-v1:latest",
+  "decisions": [
+    "apply_plan",
+    "inspect",
+    "finalize"
+  ],
+  "state": "stopped",
+  "investigation": "194d30b9-6bcb-40c4-978c-4581e7fc1f3f",
+  "task": "d2979f78-c281-4d66-bcca-7c1ecf6ccef5",
+  "started": "2026-12-17T20:32:20.803Z",
+  "finished": "2026-12-17T20:33:44.359Z",
+  "charged": {
+    "model_calls": 3,
+    "tool_calls": 5,
+    "searches": 0
+  },
+  "tokens": [
+    {
+      "input": 4588,
+      "output": 391
+    },
+    {
+      "input": 5316,
+      "output": 187
+    },
+    {
+      "input": 5246,
+      "output": 395
+    }
+  ],
+  "assignments": [
+    {
+      "role": "Manager",
+      "status": "completed"
+    },
+    {
+      "role": "HazeOps",
+      "status": "completed"
+    },
+    {
+      "role": "DamageAccountant",
+      "status": "completed"
+    },
+    {
+      "role": "WorkerShield",
+      "status": "completed"
+    },
+    {
+      "role": "EvidenceCritic",
+      "status": "completed"
+    },
+    {
+      "role": "EvidenceCritic",
+      "status": "completed"
+    },
+    {
+      "role": "EvidenceCritic",
+      "status": "completed"
+    },
+    {
+      "role": "EvidenceCritic",
+      "status": "completed"
+    },
+    {
+      "role": "EvidenceCritic",
+      "status": "completed"
+    }
+  ],
+  "qualified": false,
+  "publishedAnswer": "Historical evidence gap\n- Independent expert assessment of this Malaysia-specific application and a paired uncertainty estimate are missing. No operational recommendation is issued.\n\nSources\n- [E1] damage.evidence.capture\n- [E2] damage.evidence.capture\n- [E3] damage.evidence.capture\n- [E4] damage.evidence.capture\n- [E5] damage.evidence.capture\n- [E6] research.acquisition\n\nLimitations\n- The review checks the calculation or records a gap. It grants no human qualification or operational authority.",
+  "comparison": {
+    "baselineUSD": 1300000000,
+    "remainingUSD": 980000000,
+    "avoidedUSD": 320000000,
+    "reductionPercent": 24.615384615384617,
+    "precision": {
+      "method": "chart-resolution.v1",
+      "study": {
+        "segment": 40,
+        "scale": 498
+      },
+      "thesis": {
+        "segment": 18,
+        "scale": 219
+      },
+      "rangeOverlap": true,
+      "lowerPercent": 23.157425963037184,
+      "upperPercent": 26.398390342052313,
+      "outcome": "above"
+    },
+    "population": 31186100,
+    "edition": 2017,
+    "perResidentUSD": {
+      "baseline": "41.69",
+      "remaining": "31.42",
+      "avoided": "10.26"
+    },
+    "sourceIds": {
+      "study": "1ab31df6-eec4-4afd-a9ee-64c817c214ab",
+      "supplement": "db3f3578-0f84-41e0-a704-d33282c48e23",
+      "review": "51b4a2ac-25e0-4a7f-93b9-be97ed9bb80b",
+      "thesis": "c8446a16-3187-4e5d-a521-078b1c362f91",
+      "population": "7ec4f3cf-a358-40e1-a001-6bc89c8631ac"
+    },
+    "scientificallyQualified": false,
+    "limitations": [
+      "Annualized fire PM2.5 exposure represents long-term health loss, including disability. The baseline includes fires outside Indonesia.",
+      "The 2015 USD 4,710 value per DALY was transferred from Indonesia. It may understate Malaysian losses.",
+      "Restoration was simulated using protected areas as a proxy. Actual fire risk could differ.",
+      "Figure 5 supports an approximate value only. No Malaysia-specific paired uncertainty interval was published.",
+      "The population release affects only the supplementary per-resident calculation. The study used gridded population.",
+      "Reference 97 names GPWv4 Population Count, but its DOI (10.7927/H4NP22DQ) identifies Population Density. Confirm which grid was used and how people per cell were calculated before reconstructing the effect."
+    ]
+  },
+  "automatedChecks": [
+    {
+      "action": "Screen evidence · epidemiology",
+      "result": "The study values annualized health loss in DALYs, including disability. A Malaysian death count cannot be recovered from the regional totals.",
+      "rationale": "Check the conditional estimate against the registered sources. Scientific review remains open.",
+      "sources": [
+        "bd92625d-c083-4020-85a4-5054f6b5b7bc",
+        "1ab31df6-eec4-4afd-a9ee-64c817c214ab",
+        "db3f3578-0f84-41e0-a704-d33282c48e23"
+      ]
+    },
+    {
+      "action": "Screen evidence · economics",
+      "result": "The 2017 population release gives USD 10.26 avoided per resident. The national total uses a transferred Indonesian value per DALY. Its applicability to Malaysia needs review.",
+      "rationale": "Check the conditional estimate against the registered sources. Scientific review remains open.",
+      "sources": [
+        "dc2fd8ae-9021-456f-85b8-c69a6a9de050",
+        "1ab31df6-eec4-4afd-a9ee-64c817c214ab",
+        "db3f3578-0f84-41e0-a704-d33282c48e23",
+        "7ec4f3cf-a358-40e1-a001-6bc89c8631ac"
+      ]
+    },
+    {
+      "action": "Screen evidence · statistics",
+      "result": "Figure 5 supports about USD 320 million avoided after rounding. Chart precision does not establish paired uncertainty for Malaysia.",
+      "rationale": "Check the conditional estimate against the registered sources. Scientific review remains open.",
+      "sources": [
+        "446aa2d4-2717-4e4b-9970-402eddcd5205",
+        "1ab31df6-eec4-4afd-a9ee-64c817c214ab",
+        "c8446a16-3187-4e5d-a521-078b1c362f91"
+      ]
+    },
+    {
+      "action": "Screen evidence · red-team",
+      "result": "Restoration in Indonesia uses protected areas as a proxy. Verify actual fire risk and the population grid before applying the result to Malaysia.",
+      "rationale": "Check the conditional estimate against the registered sources. Scientific review remains open.",
+      "sources": [
+        "a2630dfd-0600-4aa8-b2d2-1e646aca669b",
+        "1ab31df6-eec4-4afd-a9ee-64c817c214ab",
+        "51b4a2ac-25e0-4a7f-93b9-be97ed9bb80b"
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "id": "1ab31df6-eec4-4afd-a9ee-64c817c214ab",
+      "rawHash": "7fb5580161a45f9a4759a8876081dc0405d4ed0daa66bb8793b8844a5dc53f86",
+      "locator": "https://link.springer.com/content/pdf/10.1038/s41467-021-27353-x.pdf"
+    },
+    {
+      "id": "db3f3578-0f84-41e0-a704-d33282c48e23",
+      "rawHash": "de149dc1293cace945bd02cc91caf76000e1539e705405f855a662a7c106f48e",
+      "locator": "https://static-content.springer.com/esm/art%3A10.1038%2Fs41467-021-27353-x/MediaObjects/41467_2021_27353_MOESM1_ESM.pdf"
+    },
+    {
+      "id": "51b4a2ac-25e0-4a7f-93b9-be97ed9bb80b",
+      "rawHash": "1950776743f63b6c0e5cafe8c3a76160c36128424844a96c0749dfae133f3c36",
+      "locator": "https://static-content.springer.com/esm/art%3A10.1038%2Fs41467-021-27353-x/MediaObjects/41467_2021_27353_MOESM2_ESM.pdf"
+    },
+    {
+      "id": "c8446a16-3187-4e5d-a521-078b1c362f91",
+      "rawHash": "0b4d45780fab4f9f566c9228e8164e9bef2361ee7771f5d34fc4266fa1286b2f",
+      "locator": "https://etheses.whiterose.ac.uk/id/eprint/28571/1/Kiely_L_SEE_PhD_2020.pdf"
+    },
+    {
+      "id": "7ec4f3cf-a358-40e1-a001-6bc89c8631ac",
+      "rawHash": "bc3ab272cb44bd51c58ee91c0b7e6b2528e7a592408d082cd28d5cebc0346f77",
+      "locator": "https://myhdw.moh.gov.my/public/documents/20186/150084/HEALTH+FACTS+2017/98041185-ce34-4877-9ea1-4d5341e43187?version=1.1&download=true"
+    },
+    {
+      "id": "02953942-794d-4dbf-ba2f-cb70c70a1fc5",
+      "locator": "artifact:02953942-794d-4dbf-ba2f-cb70c70a1fc5"
+    }
+  ],
+  "gaps": [
+    "Independent expert assessment of this Malaysia-specific application and a paired uncertainty estimate are missing. No operational recommendation is issued."
+  ]
+}

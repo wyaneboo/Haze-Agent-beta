@@ -170,6 +170,7 @@ describe('damage evidence acquisition and feasibility', () => {
     const restarted = new DamageEvidenceArchive(first.root);
     const repeated = await acquireDamageEvidence(restarted, request(), options);
     expect(repeated.unchanged).toBe(true);
+    expect(repeated.capture.retrieved_at).toBe(result.capture.retrieved_at);
     expect(restarted.listCaptures()).toHaveLength(1);
     await expect(
       acquireDamageEvidence(restarted, request(), {
@@ -178,6 +179,9 @@ describe('damage evidence acquisition and feasibility', () => {
           Promise.resolve(new Response('unavailable', { status: 503 })),
       }),
     ).rejects.toThrow('503');
+    expect(restarted.latestSuccessfulAttempt(request())).toEqual(
+      repeated.attempt,
+    );
     expect(restarted.attempts(request())).toHaveLength(3);
     expect(restarted.availability(request(), now)).toMatchObject({
       current_availability: 'unavailable',
@@ -391,6 +395,9 @@ describe('damage evidence acquisition and feasibility', () => {
       now: () => secondTime,
     });
     expect(rejected.capture.stage).toBe('acquired');
+    expect(target.latestSuccessfulAttempt(request())?.capture_id).toBe(
+      rejected.capture.capture_id,
+    );
     expect(
       new DamageEvidenceArchive(target.root).availability(
         request(),

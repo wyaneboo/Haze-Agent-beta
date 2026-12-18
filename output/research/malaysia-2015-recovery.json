@@ -1,0 +1,74 @@
+{
+  "scope": "Isolated stopped copy of a failed endurance run. Confirmation was simulated in a browser. No authorisation or replacement in the original store.",
+  "run": "run-zz2vm4",
+  "originalDatabaseSHA256": "f6a494531628cfee6a9c0133e39f4299571948f5948d32797ff77986c9aadb9c",
+  "initial": {
+    "remote": {
+      "task_id": "8c73c1c6-6cb8-41b3-b843-1768bf2eba57",
+      "state": "unknown",
+      "paused": false,
+      "replacement": {
+        "investigation_id": "189c4c4b-ede0-45b9-be90-46c1f3a88990",
+        "run_id": "38fcc472-dd65-48fa-b57d-c21a0bca1e39",
+        "objective_id": "49fce0fe-e59d-487c-a332-4b9686d762a8",
+        "objective_revision": 1,
+        "attempt_ids": [
+          "35010d61-250c-475f-8a23-510e0b651699"
+        ],
+        "question": "How could Malaysia have reduced health losses from haze in 2015?"
+      }
+    },
+    "trigger": "reassessment",
+    "revision": 5,
+    "charges": {
+      "model_calls": 1,
+      "tool_calls": 0,
+      "searches": 0
+    },
+    "attempts": [
+      {
+        "id": "35010d61-250c-475f-8a23-510e0b651699",
+        "kind": "model",
+        "status": "unknown",
+        "accepted": false
+      }
+    ],
+    "count": 3
+  },
+  "after": {
+    "remote": {
+      "task_id": "8c73c1c6-6cb8-41b3-b843-1768bf2eba57",
+      "state": "unknown",
+      "paused": false,
+      "replacement_authorised": true
+    },
+    "trigger": "reassessment",
+    "revision": 6,
+    "charges": {
+      "model_calls": 1,
+      "tool_calls": 0,
+      "searches": 0
+    },
+    "attempts": [
+      {
+        "id": "35010d61-250c-475f-8a23-510e0b651699",
+        "kind": "model",
+        "status": "unknown",
+        "accepted": false
+      }
+    ],
+    "count": 3
+  },
+  "confirmationCount": 1,
+  "dispatchedBeforeStart": 0,
+  "simulatedStart": {
+    "intercepted": 1,
+    "predecessor": "189c4c4b-ede0-45b9-be90-46c1f3a88990",
+    "task": "89484d7a-9d91-4132-96ff-98da74b10dc6",
+    "activity": "reassessment",
+    "modelOrToolCalls": 0,
+    "stoppedAgain": true
+  },
+  "outbound": 0,
+  "verifiedAt": "2026-12-18T01:13:31.871Z"
+}

@@ -1,0 +1,83 @@
+{
+  "scope": "One operator request from the dashboard to both damage previews. No scheduled work, online retrieval, human approval or field action.",
+  "model": "qwen2.5:1.5b",
+  "message": "@task How could Malaysia have reduced health losses from haze in 2015 by at least 10%?",
+  "task": "c29820fd-cae1-4076-a3af-fe8d6db31cbb",
+  "investigation": "2b219589-25b9-40e7-839a-f11472c149d1",
+  "started": "2026-12-17T21:59:07.156Z",
+  "finished": "2026-12-17T21:59:25.284Z",
+  "charged": {
+    "model_calls": 3,
+    "tool_calls": 5,
+    "searches": 0
+  },
+  "routeId": "route-357ccf46dd0e2216613d36e40f1fd2ef7714440a8cd3b426e2ffbb3a4db07a98",
+  "decisions": [
+    "apply_plan",
+    "wait",
+    "finalize"
+  ],
+  "tokens": [
+    {
+      "input": 4724,
+      "output": 431
+    },
+    {
+      "input": 5266,
+      "output": 151
+    },
+    {
+      "input": 5206,
+      "output": 333
+    }
+  ],
+  "publishedAnswer": "Malaysia · August to October 2015 haze · modeled health losses in 2015 USD\n- Kiely et al. estimated about USD 1.3 billion in losses. With 2.49 million hectares already restored in Sumatra and Kalimantan, about USD 980 million would remain.\n- The Malaysia segment of Figure 5 suggests about USD 320 million avoided. The approximate 24.6% reduction meets the 10% numerical target on the central estimate alone.\n- Varying each measured span by one pixel and the rounded baseline by USD 50 million gives about 23.2% to 26.4%. This checks chart precision only. Both ends meet the target.\n- Using the 2017 Health Facts final 2015 population, the per-resident figures are USD 41.69 before restoration, USD 31.42 with restoration and USD 10.26 avoided. Each is rounded independently.\n- The paper values lost healthy life. These amounts do not measure realized savings or deaths.\n- Independent expert assessment of this Malaysia-specific application and a paired uncertainty estimate are missing. No operational recommendation is issued.\n\nSources\n- [E1] damage.evidence.capture\n- [E2] damage.evidence.capture\n- [E3] damage.evidence.capture\n- [E4] damage.evidence.capture\n- [E5] damage.evidence.capture\n\nLimitations\n- Annualized fire PM2.5 exposure represents long-term health loss, including disability. The baseline includes fires outside Indonesia.\n- The 2015 USD 4,710 value per DALY was transferred from Indonesia. It may understate Malaysian losses.\n- Restoration was simulated using protected areas as a proxy. Actual fire risk could differ.\n- Figure 5 supports an approximate value only. No Malaysia-specific paired uncertainty interval was published.\n- The population release affects only the supplementary per-resident calculation. The study used gridded population.\n- Reference 97 names GPWv4 Population Count, but its DOI (10.7927/H4NP22DQ) identifies Population Density. Confirm which grid was used and how people per cell were calculated before reconstructing the effect.\n- The review checks the calculation or records a gap. It grants no human qualification or operational authority.",
+  "comparison": {
+    "baselineUSD": 1300000000,
+    "remainingUSD": 980000000,
+    "avoidedUSD": 320000000,
+    "reductionPercent": 24.615384615384617,
+    "precision": {
+      "method": "chart-resolution.v1",
+      "study": {
+        "segment": 40,
+        "scale": 498
+      },
+      "thesis": {
+        "segment": 18,
+        "scale": 219
+      },
+      "rangeOverlap": true,
+      "lowerPercent": 23.157425963037184,
+      "upperPercent": 26.398390342052313,
+      "outcome": "above"
+    },
+    "population": 31186100,
+    "edition": 2017,
+    "perResidentUSD": {
+      "baseline": "41.69",
+      "remaining": "31.42",
+      "avoided": "10.26"
+    },
+    "sourceIds": {
+      "study": "14e231c3-8e4d-4707-aae2-25703e9b8e90",
+      "supplement": "1465bf3d-8950-48ec-99a9-f8d5d79b99be",
+      "review": "2c387512-6ef1-4d11-a7fb-ffc58f292ac6",
+      "thesis": "de527dcd-2ff9-491c-a770-fd47a7c1e0c3",
+      "population": "1a822054-200b-42cb-83a5-78d7d6bd97a6"
+    },
+    "scientificallyQualified": false,
+    "limitations": [
+      "Annualized fire PM2.5 exposure represents long-term health loss, including disability. The baseline includes fires outside Indonesia.",
+      "The 2015 USD 4,710 value per DALY was transferred from Indonesia. It may understate Malaysian losses.",
+      "Restoration was simulated using protected areas as a proxy. Actual fire risk could differ.",
+      "Figure 5 supports an approximate value only. No Malaysia-specific paired uncertainty interval was published.",
+      "The population release affects only the supplementary per-resident calculation. The study used gridded population.",
+      "Reference 97 names GPWv4 Population Count, but its DOI (10.7927/H4NP22DQ) identifies Population Density. Confirm which grid was used and how people per cell were calculated before reconstructing the effect."
+    ]
+  },
+  "gaps": [
+    "Independent expert assessment of this Malaysia-specific application and a paired uncertainty estimate are missing. No operational recommendation is issued."
+  ],
+  "qualified": false
+}

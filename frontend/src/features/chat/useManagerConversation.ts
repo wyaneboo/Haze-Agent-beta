@@ -233,7 +233,10 @@ export function useManagerConversation(
       )
         observeTask?.(response.task.task_id);
       if (response.kind === 'task_admitted' && request.nightshift_tools?.length)
-        consumeNextTaskNightshiftPermission(request.nightshift_permission_id);
+        consumeNextTaskNightshiftPermission(
+          request.nightshift_permission_id,
+          response.nightshift_permission_consumed,
+        );
     } catch (error) {
       if (
         controller.signal.aborted ||
@@ -270,6 +273,7 @@ export function useManagerConversation(
     text: string,
     selectedItemId: string | null,
     answerTo?: ManagerChatQuestion,
+    refs?: ManagerChatRequest['context_refs'],
   ) => {
     const message = text.trim();
     if (!message || requestRef.current) return false;
@@ -284,6 +288,9 @@ export function useManagerConversation(
       task_questions: currentTaskQuestions([...recordsRef.current.values()]),
       ...(selectedItemId ? { selected_item_id: selectedItemId } : {}),
       ...(answerTo ? { answer_to: answerTo } : {}),
+      ...(refs?.length && !answerTo && /^@task\s+\S/.test(message)
+        ? { context_refs: refs }
+        : {}),
       ...(getNextTaskNightshiftPermission()
         ? {
             nightshift_tools: [

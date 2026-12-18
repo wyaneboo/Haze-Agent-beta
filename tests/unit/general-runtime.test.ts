@@ -2,7 +2,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createExecutionRegistry } from '../../app/composition.js';
 import { TaskRuntime, localTaskIdentity } from '../../app/tasks/runtime.js';
 import type { TaskRecord } from '../../app/contracts/tasks.js';
@@ -144,6 +144,42 @@ function projectedWorldRecords(instance: TaskRuntime, task: TaskRecord) {
 }
 
 describe('general runtime', () => {
+  it('keeps idle polls read-only and reconciles deliveries once on the next active poll', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    try {
+      const instance = await runtime();
+      const { store } = instance;
+      const sql = vi.spyOn(store.db, 'exec');
+      const deliveries = vi.spyOn(store.externalWaits, 'reconcileDeliveries');
+      const release = vi.spyOn(instance.automaticChains, 'readiness');
+      vi.advanceTimersByTime(500);
+      expect
+        .soft(sql.mock.calls.filter(([s]) => s.startsWith('BEGIN')))
+        .toHaveLength(0);
+      expect.soft(deliveries).not.toHaveBeenCalled();
+      expect.soft(release).not.toHaveBeenCalled();
+      // Admit directly to the durable store without scheduling a graph callback.
+      store.admit(
+        {
+          schema_version: 'haze.task.request.v3',
+          objective: 'Check the queued task deadline.',
+          context_refs: [],
+          constraints: [],
+          desired_deliverables: [],
+        },
+        localTaskIdentity,
+        'pending-after-idle',
+        { mode: 'fixture' },
+      );
+      deliveries.mockClear();
+      vi.advanceTimersByTime(100);
+      expect(deliveries).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.restoreAllMocks();
+      vi.useRealTimers();
+    }
+  });
+
   it('pauses an unknown tool outcome without substituting a source gap, then explicitly replaces the charged attempt', async () => {
     const directory = await mkdtemp(join(tmpdir(), 'haze-unknown-tool-'));
     const registry = createExecutionRegistry({ mode: 'fixture' });

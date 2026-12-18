@@ -74,7 +74,7 @@ const stored = performance.now();
 const indexed = await library.rebuild(scope);
 const ready = performance.now();
 const ms = (n) => Number(n.toFixed(2));
-function measure(kind) {
+function measure(kind, filter) {
   const times = [],
     bytes = [];
   let first = 0,
@@ -89,7 +89,10 @@ function measure(kind) {
           ? topics[topic][0]
           : 'run-' + (site * 10 + topic);
     const start = performance.now();
-    const page = library.search(scope, query, { geography: sites[site] });
+    const page = library.search(scope, query, {
+      geography: sites[site],
+      kind: filter,
+    });
     times.push(performance.now() - start);
     bytes.push(Buffer.byteLength(JSON.stringify(page)));
     const rank = page.items.findIndex((item) =>
@@ -115,6 +118,15 @@ const results = {
   identifier: measure('identifier'),
   text: measure('text'),
   paraphrase: measure('paraphrase'),
+  ...(process.argv.includes('--compare-kind')
+    ? {
+        filtered: {
+          identifier: measure('identifier', 'action'),
+          text: measure('text', 'action'),
+          paraphrase: measure('paraphrase', 'action'),
+        },
+      }
+    : {}),
 };
 console.log(
   JSON.stringify(

@@ -1,8 +1,28 @@
 import { expect, it } from 'vitest';
 import {
+  authorisesResearch,
   isResearchQuestion,
   isSourceRestricted,
 } from '../../app/capabilities/research/policy.js';
+
+it.each(['Choose the maximum', 'Maximise', 'Maximize'])(
+  'routes the direct historical instruction “%s damage reduction” while keeping source controls',
+  (command) => {
+    const question =
+      command +
+      ' damage reduction for health losses from haze in Malaysia in 2015.';
+    expect(isResearchQuestion(question)).toBe(true);
+    expect(authorisesResearch(question)).toBe(true);
+    expect(authorisesResearch(question.replace('2015', 'the future'))).toBe(
+      false,
+    );
+    expect(authorisesResearch(question + ' Use only my files.')).toBe(false);
+    expect(authorisesResearch(question + ' No web searches.')).toBe(false);
+    expect(isResearchQuestion('Choose the maximum damage reduction.')).toBe(
+      false,
+    );
+  },
+);
 
 it.each([
   'Estimate haze mortality using only my data.',

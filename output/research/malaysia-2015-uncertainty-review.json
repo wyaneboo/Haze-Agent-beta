@@ -1,0 +1,223 @@
+{
+  "scope": "Public Europe PMC retrieval with a scripted Manager and an isolated local evidence archive. Automatic screening provides no human approval.",
+  "started": "2026-12-17T20:08:53.701Z",
+  "finished": "2026-12-17T20:11:10.319Z",
+  "state": "stopped",
+  "comparison": "2a544fc3-8a52-4b7e-adcd-fad13d88e386",
+  "study": "85778032-a8ee-471a-b924-f7c9a7fcc3ab",
+  "assessment": {
+    "baselineUSD": 1300000000,
+    "remainingUSD": 980000000,
+    "avoidedUSD": 320000000,
+    "reductionPercent": 24.615384615384617,
+    "precision": {
+      "method": "chart-resolution.v1",
+      "study": {
+        "segment": 40,
+        "scale": 498
+      },
+      "thesis": {
+        "segment": 18,
+        "scale": 219
+      },
+      "rangeOverlap": true,
+      "lowerPercent": 23.157425963037184,
+      "upperPercent": 26.398390342052313,
+      "outcome": "above"
+    },
+    "population": 31186100,
+    "edition": 2017,
+    "perResidentUSD": {
+      "baseline": "41.69",
+      "remaining": "31.42",
+      "avoided": "10.26"
+    },
+    "sourceIds": {
+      "study": "51ca2028-3b8c-4141-96ec-4d3ec954fd5f",
+      "supplement": "e6b25bda-4a37-470e-9cc0-4bc6012d896b",
+      "review": "b3d49173-b20b-4272-a344-413218e0417b",
+      "thesis": "5b03531c-854d-4060-afb2-510a304beb3e",
+      "population": "f61d4305-3149-4e23-a322-ba5fc87de428"
+    },
+    "scientificallyQualified": false,
+    "limitations": [
+      "Annualized fire PM2.5 exposure represents long-term health loss, including disability. The baseline includes fires outside Indonesia.",
+      "The 2015 USD 4,710 value per DALY was transferred from Indonesia. It may understate Malaysian losses.",
+      "Restoration was simulated using protected areas as a proxy. Actual fire risk could differ.",
+      "Figure 5 supports an approximate value only. No Malaysia-specific paired uncertainty interval was published.",
+      "The population release affects only the supplementary per-resident calculation. The study used gridded population.",
+      "Reference 97 names GPWv4 Population Count, but its DOI (10.7927/H4NP22DQ) identifies Population Density. Confirm which grid was used and how people per cell were calculated before reconstructing the effect."
+    ]
+  },
+  "checks": [
+    {
+      "action": "Screen evidence · epidemiology",
+      "result": "The study values annualized health loss in DALYs, including disability. A Malaysian death count cannot be recovered from the regional totals.",
+      "rationale": "Check the conditional estimate against the registered sources. Scientific review remains open.",
+      "sources": [
+        "2f550366-d7f8-44cd-bb4a-e78750350a88",
+        "51ca2028-3b8c-4141-96ec-4d3ec954fd5f",
+        "e6b25bda-4a37-470e-9cc0-4bc6012d896b"
+      ]
+    },
+    {
+      "action": "Screen evidence · economics",
+      "result": "The 2017 population release gives USD 10.26 avoided per resident. The national total uses a transferred Indonesian value per DALY. Its applicability to Malaysia needs review.",
+      "rationale": "Check the conditional estimate against the registered sources. Scientific review remains open.",
+      "sources": [
+        "6c7f43c8-bcb7-43c4-9c9b-c07ab0697e44",
+        "51ca2028-3b8c-4141-96ec-4d3ec954fd5f",
+        "e6b25bda-4a37-470e-9cc0-4bc6012d896b",
+        "f61d4305-3149-4e23-a322-ba5fc87de428"
+      ]
+    },
+    {
+      "action": "Screen evidence · statistics",
+      "result": "Figure 5 supports about USD 320 million avoided after rounding. Chart precision does not establish paired uncertainty for Malaysia.",
+      "rationale": "Check the conditional estimate against the registered sources. Scientific review remains open.",
+      "sources": [
+        "32a418ea-47ee-4f92-acee-32600bbefaea",
+        "51ca2028-3b8c-4141-96ec-4d3ec954fd5f",
+        "5b03531c-854d-4060-afb2-510a304beb3e"
+      ]
+    },
+    {
+      "action": "Screen evidence · red-team",
+      "result": "Restoration in Indonesia uses protected areas as a proxy. Verify actual fire risk and the population grid before applying the result to Malaysia.",
+      "rationale": "Check the conditional estimate against the registered sources. Scientific review remains open.",
+      "sources": [
+        "632b4421-4cdc-44fc-abef-582f332d9d62",
+        "51ca2028-3b8c-4141-96ec-4d3ec954fd5f",
+        "b3d49173-b20b-4272-a344-413218e0417b"
+      ]
+    }
+  ],
+  "searches": [
+    {
+      "query": "Malaysia 2015 health losses from haze interventions peatland restoration uncertainty sensitivity analysis",
+      "retrieved": "2026-12-17T20:10:10.426Z",
+      "sha256": "60f87646ddd8d5f08363773398e5274196b3ee45c5d2361db77c8bb2a67341ea",
+      "count": 3,
+      "articles": [
+        "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC8639972/fullTextXML",
+        "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC9477317/fullTextXML",
+        "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC7007093/fullTextXML"
+      ]
+    }
+  ],
+  "screening": [
+    {
+      "action": "Check the original publication for PMC9477317",
+      "rationale": "Check the requested outcome in an original passage before matching an estimate.",
+      "result": "The retrieved material did not fill the selected evidence gap.",
+      "sources": [
+        "5724765e-9d6d-4808-bd0d-a8dc21241332",
+        "78464268-8022-4f51-8cf2-0df83e8f41f5"
+      ]
+    },
+    {
+      "action": "Check the original publication for PMC7007093",
+      "rationale": "Check the requested outcome in an original passage before matching an estimate.",
+      "result": "Marlier et al. (Table 1) projected Malaysian mortality for 2020–2029. Historical weather inputs cannot establish an intervention effect in 2015.",
+      "sources": [
+        "5724765e-9d6d-4808-bd0d-a8dc21241332",
+        "dc7002e7-7c53-426b-91eb-eada97c65bd5"
+      ]
+    },
+    {
+      "action": "Check evidence coverage",
+      "result": "3 discovery links, 2 retained documents and 0 matched context fields.",
+      "rationale": "Numerical methods are gated pending historical validation.",
+      "sources": [
+        "5724765e-9d6d-4808-bd0d-a8dc21241332",
+        "78464268-8022-4f51-8cf2-0df83e8f41f5",
+        "dc7002e7-7c53-426b-91eb-eada97c65bd5",
+        "f63f7f53-b903-4d17-83d8-5fa79420630e"
+      ]
+    },
+    {
+      "action": "Screen evidence · epidemiology",
+      "result": "No reported quantity was matched to the requested outcome and population.",
+      "rationale": "Check the exploratory evidence before scoring. This automated check leaves scientific review open.",
+      "sources": [
+        "8fee9fec-fd5d-4983-b406-fabf12381a48"
+      ]
+    },
+    {
+      "action": "Screen evidence · statistics",
+      "result": "No matching pair of reported arms was established. Require paired uncertainty for the difference. No independently matched quantities were available for monetary health losses from haze in 2015 USD.",
+      "rationale": "Check the exploratory evidence before scoring. This automated check leaves scientific review open.",
+      "sources": [
+        "dc9c0daf-46d6-4f09-9ad6-fc359c550e36"
+      ]
+    },
+    {
+      "action": "Screen evidence · red-team",
+      "result": "The search did not establish a matching intervention effect for peatland restoration. Check feasibility, harms and competing explanations before using the published scenario.",
+      "rationale": "Check the exploratory evidence before scoring. This automated check leaves scientific review open.",
+      "sources": [
+        "ac62a672-8bff-462e-831b-b5ac80b02cdf"
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "id": "5724765e-9d6d-4808-bd0d-a8dc21241332",
+      "version": 1,
+      "sha256": "47f35ce1abb45beb37e0e403e7ffae7d601605870be7a95150489e9347c4e5ea",
+      "locator": "artifact:5724765e-9d6d-4808-bd0d-a8dc21241332",
+      "validated": false,
+      "synthetic": false
+    },
+    {
+      "id": "78464268-8022-4f51-8cf2-0df83e8f41f5",
+      "version": 1,
+      "sha256": "d16578c85d33180ad445b02172ddda1941ad8dab30530ff65690468ba8227ab9",
+      "locator": "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC9477317/fullTextXML",
+      "validated": false,
+      "synthetic": false,
+      "parser": "europe-pmc-jats.v2",
+      "retrieved": "2026-12-17T20:10:35.508Z",
+      "published": null,
+      "rawHash": "e371f5a7240a2a20ecdaebb3ce0dcb3a2282131df5216b9689a3adb07389b201"
+    },
+    {
+      "id": "dc7002e7-7c53-426b-91eb-eada97c65bd5",
+      "version": 1,
+      "sha256": "c5e906acb4ef986734c8883227864b146605f192b7fbb151596c4c877b3c989d",
+      "locator": "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC7007093/fullTextXML",
+      "validated": false,
+      "synthetic": false,
+      "parser": "europe-pmc-jats.v2",
+      "retrieved": "2026-12-17T20:11:05.510Z",
+      "published": null,
+      "rawHash": "78740340bce5f0d76e2bc816b16f429c851bf2139db1d2a04a52d7a9b7024f88",
+      "archive": {
+        "download_url": "https://pmc-oa-opendata.s3.amazonaws.com/PMC7007093.1/PMC7007093.1.xml",
+        "pmcid_version": "PMC7007093.1",
+        "metadata_url": "https://pmc-oa-opendata.s3.amazonaws.com/PMC7007093.1/PMC7007093.1.json",
+        "license_code": "CC BY",
+        "metadata_sha256": "1ffa625e9da1e984f46ada09f07a26a5bc487259d3c232edbb8acd2080d96c09"
+      }
+    },
+    {
+      "id": "f63f7f53-b903-4d17-83d8-5fa79420630e",
+      "version": 1,
+      "sha256": "e90b3f585421a22eda0d01fd5840bb00b3a44193621b049c685c8a1ecafe09d8",
+      "locator": "artifact:f63f7f53-b903-4d17-83d8-5fa79420630e",
+      "validated": false,
+      "synthetic": false
+    }
+  ],
+  "gaps": [
+    "Marlier et al. (Table 1) projected Malaysian mortality for 2020–2029. Historical weather inputs cannot establish an intervention effect in 2015.",
+    "PMC8639972 is the publication already used in the comparison. Its catalogue entry cannot provide independent confirmation.",
+    "Check peatland restoration against the same population and year. Obtain paired uncertainty for monetary health losses from haze in 2015 USD and verify whether the proposed change could be implemented.",
+    "Match a published estimate of monetary health losses from haze in 2015 USD to the requested attribution and usual management, or reconstruct it from reviewed inputs.",
+    "Missing local context for independent calculation — population, ambient pm25.",
+    "Verify the reference exposure, applicable response method and its independent reconstruction.",
+    "Check a matched intervention, its reach, uptake, costs and effect or paired residuals.",
+    "A current human review is required for scientific qualification."
+  ],
+  "qualified": false
+}

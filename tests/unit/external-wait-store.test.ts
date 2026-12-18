@@ -614,8 +614,11 @@ describe('external waits and durable capacity', () => {
       ...expected(task),
       action: 'pause',
     });
+    expect(store.listCapacityTasks()).toHaveLength(0);
+    expect(store.externalWaits.needsPump()).toBe(true);
     finish(store, f.job);
     store.externalWaits.reconcileDeliveries();
+    expect(store.externalWaits.needsPump()).toBe(false);
     const view = store.externalWaits.view(task.id, identity);
     expect(view.deliveries[0]?.state).toBe('fenced');
     expect(view.capacity.wait_reason).toBe('stopped');

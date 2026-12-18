@@ -1,8 +1,20 @@
 // The reference fixture has a narrow scope. Unrecognised qualifiers must remain
 // gaps rather than silently disappearing when a location keyword matches.
 const targetPattern = /\b(\d+(?:\.\d+)?)\s*(?:%|per\s*cent\b)/gi;
-const moneyPattern =
+// A request to suggest an action supplies no intervention or geographic scope.
+export const actionRequest =
+  /^(?:please\s+)?(?:what|which)\s+(?:actions?|interventions?|measures?)\b/i;
+export const moneyPattern =
   /\b(?:(under|below|less than)\s+)?(?:myr|rm)\s*(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d{1,2}))?\b/gi;
+
+// Translate only the selection intent into the comparison vocabulary. Keep
+// the original question for target and budget parsing, provenance and replay.
+export function normaliseOptimisationIntent(question: string) {
+  return question.replace(
+    /\b(?:choose\s+the\s+maximum|maximi[sz]ed?)\s+damage\s+reduction\b/i,
+    'compare reduction',
+  );
+}
 
 export function researchConstraints(
   question: string,
@@ -30,7 +42,7 @@ const vocabulary = new Set(
   ),
 );
 
-export function unresolvedScope(question: string) {
+export function invalidComparisonConstraints(question: string) {
   const targets = [...question.matchAll(targetPattern)];
   if (
     targets.length > 1 ||
@@ -39,8 +51,14 @@ export function unresolvedScope(question: string) {
     )
   )
     return true;
-  if ([...question.matchAll(moneyPattern)].length > 1) return true;
-  const remainder = question
+  const amounts = [...question.matchAll(moneyPattern)];
+  if (!amounts.length) return false;
+  const { budgetMYR } = researchConstraints(question, 10);
+  return amounts.length !== 1 || budgetMYR === undefined;
+}
+export function unresolvedScope(question: string) {
+  if (invalidComparisonConstraints(question)) return true;
+  const remainder = normaliseOptimisationIntent(question)
     .toLowerCase()
     .replace(targetPattern, ' ')
     .replace(moneyPattern, ' ')

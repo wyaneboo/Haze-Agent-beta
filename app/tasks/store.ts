@@ -373,6 +373,8 @@ export class TaskStore {
       CREATE TABLE IF NOT EXISTS runs(id TEXT PRIMARY KEY,task_id TEXT NOT NULL,body TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS task_run_results(run_id TEXT NOT NULL,objective_revision INTEGER NOT NULL,task_id TEXT NOT NULL,body TEXT NOT NULL,PRIMARY KEY(run_id,objective_revision));
       CREATE INDEX IF NOT EXISTS runs_task ON runs(task_id);
+      CREATE INDEX IF NOT EXISTS runs_capacity ON runs(task_id,id)
+        WHERE json_extract(body,'$.status') IN ('queued','running','waiting');
       CREATE TABLE IF NOT EXISTS assignments(id TEXT PRIMARY KEY,task_id TEXT NOT NULL,run_id TEXT NOT NULL,body TEXT NOT NULL);
       CREATE INDEX IF NOT EXISTS assignments_run ON assignments(run_id);
       CREATE TABLE IF NOT EXISTS operations(scope TEXT NOT NULL,key TEXT NOT NULL,fingerprint TEXT NOT NULL,receipt TEXT NOT NULL,PRIMARY KEY(scope,key));
@@ -386,6 +388,7 @@ export class TaskStore {
       CREATE TABLE IF NOT EXISTS corrections(id TEXT PRIMARY KEY,task_id TEXT NOT NULL,body TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS questions(id TEXT PRIMARY KEY,task_id TEXT NOT NULL,body TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS attempts(id TEXT PRIMARY KEY,task_id TEXT NOT NULL,assignment_id TEXT NOT NULL,body TEXT NOT NULL);
+      CREATE INDEX IF NOT EXISTS attempts_by_task ON attempts(task_id);
       CREATE TABLE IF NOT EXISTS actions(id TEXT PRIMARY KEY,task_id TEXT NOT NULL,assignment_id TEXT NOT NULL,fingerprint TEXT NOT NULL,body TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS channels(id TEXT PRIMARY KEY,task_id TEXT NOT NULL,run_id TEXT NOT NULL UNIQUE,body TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS channel_history(run_id TEXT NOT NULL,revision INTEGER NOT NULL,body TEXT NOT NULL,PRIMARY KEY(run_id,revision));
@@ -1955,6 +1958,17 @@ export class TaskStore {
         422,
       );
     const owner = this.read(artifact.task_id, identity);
+    // A separately retained watcher revision is subject to the source grants,
+    // holds and objective above. It supplies no completed producer run.
+    if (
+      artifact.kind === 'damage.evidence.capture' &&
+      artifact.producer.kind === 'service' &&
+      artifact.producer.id === 'damage-evidence-maintenance' &&
+      !artifact.run_id &&
+      artifact.objective_revision === owner.objective_revision &&
+      owner.mode === requester.mode
+    )
+      return undefined;
     if (
       owner.mode !== requester.mode ||
       artifact.run_id !== owner.current_run_id ||
@@ -3307,10 +3321,20 @@ export class TaskStore {
   }
   /** Active execution authority includes external waits with a released permit. */
   listCapacityTasks(): TaskRecord[] {
-    return (this.db.prepare('SELECT body FROM tasks').all() as Row[])
-      .map((row) => decode<TaskCore>(row.body))
-      .map((task) => this.read(task.id, task.identity))
-      .filter((task) => ['queued', 'running', 'waiting'].includes(task.status));
+    // Poll the partial runs_capacity index before loading assignments, history
+    // and evidence. A continued task is eligible only through its current run.
+    const rows = this.db
+      .prepare(
+        `SELECT t.body FROM runs r JOIN tasks t
+           ON t.id=r.task_id AND r.id=json_extract(t.body,'$.current_run_id')
+         WHERE json_extract(r.body,'$.status') IN ('queued','running','waiting')
+         ORDER BY t.rowid`,
+      )
+      .all() as Row[];
+    return rows.map((row) => {
+      const task = decode<TaskCore>(row.body);
+      return this.read(task.id, task.identity);
+    });
   }
   private operation<T>(
     identity: TaskIdentity,
@@ -3983,13 +4007,28 @@ export class TaskStore {
           !task.permissions.tools.includes(tool) ||
           !assignment.tools.includes(tool)
         )
-          fail(
+          return fail(
             'permission_denied',
             'Tool was not granted or was revoked.',
             403,
           );
         if (run.usage.tool_calls >= run.limits.max_tool_calls)
           fail('tool_limit', 'Tool attempts exhausted.', 422);
+        const cap = run.limits.per_tool?.[tool];
+        if (typeof cap === 'number') {
+          // Count every committed dispatch, including failed and unknown
+          // calls, across assignment revisions and lease generations.
+          const used = this.db
+            .prepare(
+              `SELECT count(*) AS calls FROM attempts WHERE task_id=?
+                 AND json_extract(body,'$.run_id')=?
+                 AND json_extract(body,'$.kind')='tool'
+                 AND json_extract(body,'$.details.tool')=?`,
+            )
+            .get(taskId, run.id, tool) as { calls: number };
+          if (used.calls >= cap)
+            fail('tool_limit', `Tool attempts exhausted for ${tool}.`, 422);
+        }
         run.usage.tool_calls++;
         assignment.usage.tool_calls++;
       }
@@ -4587,6 +4626,45 @@ export class TaskStore {
         return artifact;
       },
     ).value;
+  }
+
+  /** A watcher may observe a new version after the original run has finished.
+   * Keep the source task's grants and mode, without writing to the closed run
+   * or marking new data applicable to its historical result. */
+  retainEvidenceRevision(
+    taskId: string,
+    identity: TaskIdentity,
+    content: JsonValue,
+    origin: 'external_source' | 'synthetic_fixture',
+  ): Artifact {
+    return this.atomic(() => {
+      const task = this.core(taskId, identity);
+      const tool = 'haze-damage-data-acquire';
+      if (!task.permissions.tools.includes(tool))
+        fail(
+          'permission_denied',
+          'Numerical acquisition permission was revoked.',
+          403,
+        );
+      const artifact: Artifact = {
+        schema_version: 'haze.artifact.v3',
+        id: randomUUID(),
+        version: 1,
+        identity: copy(identity),
+        task_id: taskId,
+        objective_revision: task.objective_revision,
+        sha256: contentHash(content),
+        kind: 'damage.evidence.capture',
+        producer: { kind: 'service', id: 'damage-evidence-maintenance' },
+        created_at: now(),
+        dependencies: [],
+        required_tools: [tool],
+        content,
+        evidence_origin: origin,
+      };
+      this.insertArtifact(artifact);
+      return artifact;
+    });
   }
 
   saveArtifact(
@@ -6187,6 +6265,7 @@ export class TaskStore {
       generation: number;
       objective_revision: number;
     },
+    retryAt?: number,
   ): TaskRecord {
     return this.atomic(() => {
       const task = this.core(taskId),
@@ -6201,7 +6280,11 @@ export class TaskStore {
       if (!terminal(run.status)) {
         run.generation++;
         run.status = status;
-        task.error = { code, message };
+        task.error = {
+          code,
+          message,
+          ...(retryAt ? { retry_at: retryAt } : {}),
+        };
         this.putRun(run);
         this.putCore(task);
         for (const assignment of this.allAssignments(run.id))

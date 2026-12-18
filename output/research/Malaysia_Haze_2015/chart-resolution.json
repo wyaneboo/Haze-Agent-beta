@@ -1,0 +1,183 @@
+{
+  "case": "MY-2015-haze-peat-restoration",
+  "manifest_sha256": "6a63dbedca35057c1920335f56c4e9a7ffdb100213544dd0f2ba9415c292dde8",
+  "status": "review_required",
+  "outcome": "Malaysia, modeled health losses avoided in 2015 under prior peatland restoration",
+  "unit": "million 2015 USD",
+  "sources": {
+    "study": {
+      "file": "sources/study.pdf",
+      "title": "Assessing costs of Indonesian fires and the benefits of restoring peatland",
+      "credit": "L. Kiely et al., Nature Communications 12, 7044 (2021), CC BY 4.0",
+      "url": "https://link.springer.com/content/pdf/10.1038/s41467-021-27353-x.pdf",
+      "doi": "10.1038/s41467-021-27353-x",
+      "pages": "2 baseline, 4\u20135 scenario, 6 Figure 5, 7\u20138 methods and limits",
+      "sha256": "7fb5580161a45f9a4759a8876081dc0405d4ed0daa66bb8793b8844a5dc53f86",
+      "size_bytes": 1285040
+    },
+    "thesis": {
+      "file": "sources/thesis.pdf",
+      "title": "Peat and vegetation fires in Equatorial Asia: Emissions, impacts and prevention",
+      "credit": "Laura Frances Kiely, University of Leeds, 2020, deposited 2021-04-09, CC BY-NC-SA 4.0",
+      "url": "https://etheses.whiterose.ac.uk/id/eprint/28571/1/Kiely_L_SEE_PhD_2020.pdf",
+      "pages": "140, 144, 150\u2013151 in the PDF, chapter 4",
+      "sha256": "0b4d45780fab4f9f566c9228e8164e9bef2361ee7771f5d34fc4266fa1286b2f",
+      "size_bytes": 5913900
+    }
+  },
+  "method": {
+    "coordinates": "Native image pixels, zero-based from top left. PDF pages count from 1.",
+    "colour": "Within 55 per RGB channel of the Malaysia legend. Tick channels below 135.",
+    "axis_usd_million": [
+      0,
+      4000
+    ],
+    "axis": "Bottom to top tick centres, verified against the intermediate linear ticks.",
+    "avoided": "Inclusive segment height multiplied by 4000 and divided by the tick span.",
+    "sensitivity": "Allow half a pixel per endpoint of both lengths. Vary segment height and tick span independently by one pixel in opposite directions.",
+    "low": "4000 times (segment height - 1) divided by (tick span + 1).",
+    "high": "4000 times (segment height + 1) divided by (tick span - 1).",
+    "baseline": "Assume the published USD 1.3 billion was rounded to the nearest USD 0.1 billion.",
+    "percent": "100 times journal low divided by baseline high, through journal high divided by baseline low.",
+    "rounding": "Exact fractions until display, then six decimal places for reproducibility."
+  },
+  "measurements": {
+    "study": {
+      "figure": "Fig. 5",
+      "pdf_page": 6,
+      "baseline_pdf_page": 2,
+      "image_size_px": [
+        1000,
+        554
+      ],
+      "legend_xy": [
+        130,
+        107
+      ],
+      "legend_rgb": [
+        128,
+        0,
+        128
+      ],
+      "samples": [
+        {
+          "x": 889,
+          "y_inclusive": [
+            83,
+            122
+          ]
+        },
+        {
+          "x": 911,
+          "y_inclusive": [
+            83,
+            122
+          ]
+        },
+        {
+          "x": 935,
+          "y_inclusive": [
+            83,
+            122
+          ]
+        }
+      ],
+      "tick_x": 84,
+      "tick_centres_y": [
+        23.5,
+        85.5,
+        148.5,
+        210.5,
+        271.5,
+        334.5,
+        396.5,
+        458.5,
+        521.5
+      ],
+      "axis_span_px": 498.0,
+      "segment_px": 40,
+      "avoided_usd_million": 321.285141,
+      "one_pixel_usd_million": {
+        "low": 312.625251,
+        "high": 329.979879
+      }
+    },
+    "thesis": {
+      "figure": "Figure 4.5",
+      "pdf_page": 151,
+      "baseline_pdf_page": 144,
+      "image_size_px": [
+        565,
+        275
+      ],
+      "legend_xy": [
+        77,
+        71
+      ],
+      "legend_rgb": [
+        128,
+        0,
+        128
+      ],
+      "samples": [
+        {
+          "x": 495,
+          "y_inclusive": [
+            49,
+            66
+          ]
+        },
+        {
+          "x": 510,
+          "y_inclusive": [
+            49,
+            66
+          ]
+        },
+        {
+          "x": 525,
+          "y_inclusive": [
+            49,
+            66
+          ]
+        }
+      ],
+      "tick_x": 47,
+      "tick_centres_y": [
+        23.0,
+        78.0,
+        132.0,
+        187.0,
+        242.0
+      ],
+      "axis_span_px": 219.0,
+      "segment_px": 18,
+      "avoided_usd_million": 328.767123,
+      "one_pixel_usd_million": {
+        "low": 309.090909,
+        "high": 348.623853
+      }
+    }
+  },
+  "overlap_usd_million": {
+    "low": 312.625251,
+    "high": 329.979879
+  },
+  "study_baseline_usd_million": {
+    "low": 1250,
+    "high": 1350
+  },
+  "study_reduction_percent": {
+    "low": 23.157426,
+    "high": 26.39839
+  },
+  "confirmed_revision": false,
+  "paired_uncertainty": false,
+  "limitations": [
+    "The thesis and the journal article describe related work. They are not independent replications.",
+    "The charts cannot establish an upstream revision to the Malaysian estimate.",
+    "Pixel and rounding sensitivity do not measure model error, sampling uncertainty or paired uncertainty.",
+    "The chart does not measure deaths avoided, feasible delivery or realized savings.",
+    "The Indonesia-derived valuation and the chart extraction still require independent assessment."
+  ]
+}

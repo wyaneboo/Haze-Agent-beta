@@ -1,0 +1,144 @@
+{
+  "case": "MY-2015-haze-peat-restoration",
+  "purpose": "Independent assessment of the historical comparison and the separate rate calculation. No approval recorded.",
+  "scope": {
+    "receptor": "Malaysia, nationwide",
+    "fire_season": "August to October 2015",
+    "health_time_basis": "Long-term burden modeled using annualized exposure associated with the 2015 fire season.",
+    "health_outcome": "Economic valuation of disability-adjusted life years (DALYs) linked to fire PM2.5 exposure in Malaysia",
+    "unit": "2015 USD",
+    "baseline": "Historical modeled fires without the additional targeted restoration",
+    "intervention": "Model 2.49 million hectares of restoration before the fires, in selected areas in Sumatra and Kalimantan. Use National Parks in Kalimantan as a proxy for burn and soil moisture changes.",
+    "scope_limit": "The model includes some non-Indonesian fires. The intervention targets Indonesia. The baseline should not be labeled exclusively Indonesian."
+  },
+  "studyCalculation": {
+    "baseline_usd": 1300000000,
+    "baseline_kind": "Rounded model estimate reported on study page 2",
+    "avoided_usd_approx": 320000000,
+    "avoided_kind": "Digitized estimate from the Malaysia segment of the 2015 bar in Figure 5. Not a number tabulated by the authors.",
+    "measurement": {
+      "pdf": "sources/study.pdf",
+      "page_1_based": 6,
+      "figure": 5,
+      "embedded_image_px": [1000, 554],
+      "pixel_origin": "top left, zero based",
+      "sample_column_x": 911,
+      "malaysia_y_inclusive": [83, 122],
+      "tick_zero_y": 521.5,
+      "tick_four_billion_y": 23.5,
+      "formula": "40 * 4000000000 / (521.5 - 23.5), rounded to nearest 10000000 for the example"
+    },
+    "with_intervention_usd_approx": 980000000,
+    "with_intervention_kind": "Baseline minus rounded avoided loss. Approximate because both inputs are rounded or digitized.",
+    "unit_value_usd_per_daly": 4710,
+    "limitations": [
+      "Value per DALY transferred from Indonesia, which may undervalue health losses in Malaysia.",
+      "The study used protected areas as a proxy for restored land. Fire risk may differ.",
+      "Country allocation used modeled DALY shares. Neither the baseline nor the counterfactual is an observed bill or realized saving.",
+      "The paper does not supply an exact Malaysia-specific uncertainty interval for the Figure 5 bar."
+    ]
+  },
+  "approximatePercent": 24.6,
+  "sourceReleases": [
+    {
+      "edition": 2016,
+      "status": "estimate",
+      "population": 30485200,
+      "perResidentUSD": {
+        "baseline": "42.64",
+        "remaining": "32.15",
+        "avoided": "10.50"
+      },
+      "sourceSHA256": "2f51a68bc0167c80a43d0b64cd57c6af3322acf5d959aad5e91d8a7446a5b71a",
+      "currentInReplay": false
+    },
+    {
+      "edition": 2017,
+      "status": "final",
+      "population": 31186100,
+      "perResidentUSD": {
+        "baseline": "41.69",
+        "remaining": "31.42",
+        "avoided": "10.26"
+      },
+      "sourceSHA256": "bc3ab272cb44bd51c58ee91c0b7e6b2528e7a592408d082cd28d5cebc0346f77",
+      "currentInReplay": true
+    }
+  ],
+  "releaseScope": "Auxiliary per-resident replay added for software testing. The published study used gridded population. These national denominators do not replace that input. The historical release order is replayed retrospectively.",
+  "materialChangeToNationalBenefitVerified": false,
+  "questions": [
+    "Can the archived raster and method identify whether reference 97 supplied count or density, the release and any conversion to people per cell? See population-grid-cross-check.json.",
+    "Can this Malaysia-only chart extraction and the Indonesia-derived unit value support the proposed historical validation within stated limits?",
+    "Do the country allocation, annualisation and protected-area proxy support this geographical and historical scope?",
+    "Does the per-resident calculation preserve the meaning of the source values? Which precision or caveats would you require?"
+  ],
+  "sources": [
+    {
+      "file": "sources/study.pdf",
+      "title": "Assessing costs of Indonesian fires and the benefits of restoring peatland",
+      "credit": "L. Kiely et al., Nature Communications 12, 7044 (2021), CC BY 4.0",
+      "url": "https://link.springer.com/content/pdf/10.1038/s41467-021-27353-x.pdf",
+      "doi": "10.1038/s41467-021-27353-x",
+      "pages": "2 baseline, 4–5 scenario, 6 Figure 5, 7–8 methods and limits",
+      "sha256": "7fb5580161a45f9a4759a8876081dc0405d4ed0daa66bb8793b8844a5dc53f86",
+      "size_bytes": 1285040
+    },
+    {
+      "file": "sources/review.pdf",
+      "title": "Peer review file for the Kiely et al. paper",
+      "credit": "Anonymous Referee reports and author responses, Nature Communications (2021), CC BY 4.0",
+      "url": "https://static-content.springer.com/esm/art%3A10.1038%2Fs41467-021-27353-x/MediaObjects/41467_2021_27353_MOESM2_ESM.pdf",
+      "pages": "3–5, 14–18 and 24",
+      "sha256": "1950776743f63b6c0e5cafe8c3a76160c36128424844a96c0749dfae133f3c36",
+      "size_bytes": 417020
+    },
+    {
+      "file": "sources/supplement.pdf",
+      "title": "Supplementary information for the Kiely et al. paper",
+      "credit": "L. Kiely et al., Nature Communications (2021)",
+      "url": "https://static-content.springer.com/esm/art%3A10.1038%2Fs41467-021-27353-x/MediaObjects/41467_2021_27353_MOESM1_ESM.pdf",
+      "pages": "4–5, sections 4–5 and Table 5. Regional totals must stay separate from Malaysia.",
+      "sha256": "de149dc1293cace945bd02cc91caf76000e1539e705405f855a662a7c106f48e",
+      "size_bytes": 411631
+    },
+    {
+      "file": "sources/thesis.pdf",
+      "title": "Peat and vegetation fires in Equatorial Asia: Emissions, impacts and prevention",
+      "credit": "Laura Frances Kiely, University of Leeds, 2020, deposited 2021-04-09, CC BY-NC-SA 4.0",
+      "url": "https://etheses.whiterose.ac.uk/id/eprint/28571/1/Kiely_L_SEE_PhD_2020.pdf",
+      "pages": "140, 144, 150–151 in the PDF, chapter 4",
+      "sha256": "0b4d45780fab4f9f566c9228e8164e9bef2361ee7771f5d34fc4266fa1286b2f",
+      "size_bytes": 5913900
+    },
+    {
+      "file": "sources/moh-2016.pdf",
+      "title": "Health Facts 2016",
+      "credit": "Ministry of Health Malaysia, population figures from Department of Statistics Malaysia",
+      "url": "https://www.moh.gov.my/images/04-penerbitan/health-facts/KKM%20HEALTH%20FACTS%202016.pdf",
+      "pages": "2, Population and Vital Statistics, 2015 total, estimate and footnotes",
+      "sha256": "2f51a68bc0167c80a43d0b64cd57c6af3322acf5d959aad5e91d8a7446a5b71a",
+      "size_bytes": 4616940
+    },
+    {
+      "file": "sources/moh-2017.pdf",
+      "title": "Health Facts 2017",
+      "credit": "Ministry of Health Malaysia, population figures from Department of Statistics Malaysia",
+      "url": "https://myhdw.moh.gov.my/public/documents/20186/150084/HEALTH+FACTS+2017/98041185-ce34-4877-9ea1-4d5341e43187?version=1.1&download=true",
+      "alternate": "https://www.moh.gov.my/images/04-penerbitan/health-facts/HEALTH%20FACTS%202017.pdf",
+      "pages": "2, Population and Vital Statistics, 2015 total, footnote a marks this as final",
+      "sha256": "bc3ab272cb44bd51c58ee91c0b7e6b2528e7a592408d082cd28d5cebc0346f77",
+      "size_bytes": 4767195
+    }
+  ],
+  "independentDecision": null,
+  "requestedReviewFields": [
+    "reviewer and relevant qualifications",
+    "independence and conflicts",
+    "date, version and validity",
+    "decision for the national chart estimate",
+    "decision for the auxiliary rate",
+    "check the regional PM2.5 emissions reported as 24 percent on page 4 and 23 percent on page 5 against the underlying scenario and scope, separately from the Malaysian health valuation",
+    "reasons, limitations and unresolved questions"
+  ]
+}

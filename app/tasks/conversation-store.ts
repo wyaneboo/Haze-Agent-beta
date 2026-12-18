@@ -171,7 +171,16 @@ export class ConversationTurnStore {
       .run(category, detail.slice(0, 16384), new Date().toISOString());
   }
 
-  /** Called inside finish: a lost admission response cannot reuse a workspace grant. */
+  /** Both this read and the subsequent claim run inside finish's write transaction. */
+  permissionAvailable(grantId: string, identity: TaskIdentity): boolean {
+    return !this.store.db
+      .prepare(
+        'SELECT 1 FROM manager_chat_permissions WHERE principal=? AND workspace=? AND grant_id=?',
+      )
+      .get(identity.principal, identity.workspace, grantId);
+  }
+
+  /** Called after a new admission so joining an active task cannot consume a fresh grant. */
   claimPermission(
     grantId: string,
     turn: ConversationTurnIdentity,

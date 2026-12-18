@@ -103,11 +103,16 @@ export class DamageEvidenceArchive {
       .sort((a, b) => a.retrieved_at.localeCompare(b.retrieved_at));
   }
 
+  latestSuccessfulAttempt(request: AcquisitionRequest) {
+    return this.attempts(request).findLast(
+      (attempt) =>
+        attempt.status === 'succeeded' && attempt.capture_id !== null,
+    );
+  }
+
   latest(request: AcquisitionRequest): EvidenceCapture | undefined {
     const key = evidenceRequestKey(request);
-    const latestSuccess = this.attempts(request).findLast(
-      (attempt) => attempt.capture_id !== null,
-    );
+    const latestSuccess = this.latestSuccessfulAttempt(request);
     return latestSuccess?.capture_id
       ? this.capture(latestSuccess.capture_id)
       : this.listCaptures().findLast((capture) => capture.request_key === key);

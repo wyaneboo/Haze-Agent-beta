@@ -59,26 +59,39 @@ function open(root, dispatchTask) {
 
 function checkBudget(app, reserved) {
   const { budget } = app.status();
+  // The scripted fixture cannot search. Its model and tool reservations
+  // each fill one category's allowance, while all searches stay available.
+  assert.equal(budget.minimum.max_searches, 0);
   for (const key of resources) {
     const pool = budget[key];
+    const expected = reserved && key !== 'searches' ? pool.limit : 0;
     assert.ok(pool.limit > 0);
     assert.equal(pool.charged, 0, 'fixture should make no provider calls');
-    assert.equal(pool.reserved, reserved ? pool.limit : 0, key);
-    assert.equal(pool.available, reserved ? 0 : pool.limit, key);
+    assert.equal(pool.reserved, expected, key);
+    assert.equal(pool.available, pool.limit - expected, key);
   }
 }
 
 async function crash(root) {
+  let dispatchError;
   const app = open(root, (taskId) => {
-    assert.equal(app.store.db.isTransaction, false);
-    const [item] = app.repo.open();
-    assert.equal(item.task_id, taskId);
-    assert.equal(item.owned, true);
-    assert.equal(app.store.read(taskId, identity).status, 'queued');
-    assert.equal(app.store.attempts(taskId, identity).length, 0);
-    checkBudget(app, true);
-    writeFileSync(join(root, marker), JSON.stringify(item), { flag: 'wx' });
-    process.exit(crashCode);
+    try {
+      assert.equal(app.store.db.isTransaction, false);
+      const [item] = app.repo.open();
+      assert.equal(item.task_id, taskId);
+      assert.equal(item.owned, true);
+      assert.equal(item.reserved.searches, 0);
+      assert.equal(app.store.read(taskId, identity).status, 'queued');
+      assert.equal(app.store.attempts(taskId, identity).length, 0);
+      checkBudget(app, true);
+      writeFileSync(join(root, marker), JSON.stringify(item), { flag: 'wx' });
+      process.exit(crashCode);
+    } catch (error) {
+      // After-commit delivery captures callback failures for recovery.
+      // Preserve the actual failed assertion for the parent test.
+      dispatchError = error;
+      throw error;
+    }
   });
   try {
     // A single category gives exactly one full reservation per day.
@@ -92,6 +105,7 @@ async function crash(root) {
       })),
     });
     app.control('start', 2);
+    if (dispatchError) throw dispatchError;
     assert.fail('Expected the dispatch fault to terminate this process');
   } finally {
     await app.close();

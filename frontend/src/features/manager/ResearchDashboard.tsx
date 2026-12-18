@@ -1,42 +1,168 @@
-import { useState } from 'react';
+import { useId, useReducer, useState } from 'react';
 import { Link } from 'react-router';
 import { BookOpen, FlaskConical, Settings2, RefreshCw } from 'lucide-react';
 import { Badge } from '../../shared/ui/Badge.tsx';
 import { Button } from '../../shared/ui/Button.tsx';
 import { NextTaskPermissions } from './NextTaskPermissions.tsx';
 import { ResearchForm } from './ResearchSettings.tsx';
+import { BudgetNotice, NextReservation } from './ResearchBudget.tsx';
 import { InvestigationProgress, PreviewLinks } from './ResearchPreview.tsx';
 import {
   ResearchIntent,
+  replacementFor,
   keys,
   problem,
   when,
   resources,
   outcomes,
   useResearch,
+  researchHistorySchema,
+  researchInvestigationSchema,
+  researchLibrarySchema,
+  researchObjectivesSchema,
+  researchStatusSchema,
   type Status,
+  type Replacement,
   type Settings,
   type Action,
-  type Page,
   type Objective,
-  type Investigation,
-  type InvestigationDetail,
   type Match,
 } from './research-api.ts';
 import s from './Research.module.css';
 
+type ManagerSelection = NonNullable<Status['manager_models']>['scheduled'];
+const managerNames = {
+  ollama: 'Ollama on this computer',
+  nvidia: 'NVIDIA',
+  'openai-compatible': 'OpenAI-compatible provider',
+  nightshift: 'Nightshift',
+  offline: 'No model configured',
+  injected: 'Injected test model',
+  fixture: 'Fixture decisions',
+  replay: 'Replay only',
+  unavailable: 'Model unavailable',
+} satisfies Record<ManagerSelection['provider'], string>;
+
+function managerLabel({ provider, model, connection }: ManagerSelection) {
+  const location =
+    provider === 'ollama' || !connection
+      ? ''
+      : connection === 'network'
+        ? ' over the network'
+        : ' via a local endpoint';
+  return managerNames[provider] + location + (model ? ' · ' + model : '');
+}
+
+function remoteMessage(
+  attempt?: NonNullable<Status['remote_attempts']>[number],
+) {
+  if (!attempt) return 'Unresolved remote call. Check the task for details.';
+  if (attempt.replacement_authorised)
+    return 'Replacement already authorised. The earlier outcome is still unconfirmed. Earlier charges remain on record.';
+  if (attempt.state === 'pending')
+    return 'Awaiting a remote receipt. Check back before retrying.';
+  if (attempt.paused)
+    return 'Remote outcome unknown. Review the charged call and resume the task to request a replacement.';
+  return 'Remote outcome unknown. Check the task history before requesting more work.';
+}
+
 export function ResearchStatus({
   status,
   onControl,
+  onReplace,
   disabled,
 }: {
   status: Status;
   onControl: (action: Action) => void;
+  onReplace?: (replacement: Replacement) => void;
   disabled: boolean;
 }) {
   const { state, budget } = status;
+  const provider =
+    status.mode === 'live' ? status.discovery_provider : undefined;
+  const providerNote = useId();
+  const modelNote = useId();
+  const scheduled = status.manager_models?.scheduled;
+  const oneOff = status.manager_models?.one_off;
+  const ordinary = status.manager_models?.ordinary;
+  const description =
+    [scheduled && modelNote, provider && providerNote]
+      .filter(Boolean)
+      .join(' ') || undefined;
+  const cases = status.mode === 'live' ? status.local_cases : undefined;
   return (
     <div className={s.stack}>
+      {scheduled && oneOff && (
+        <div className={s.meter} id={modelNote}>
+          <p>
+            <strong>Scheduled Manager</strong> for new investigations ·{' '}
+            {managerLabel(scheduled)}
+          </p>
+          <p className={s.note}>
+            <strong>One-off haze research</strong> via <code>@task</code> ·{' '}
+            {managerLabel(oneOff)}
+          </p>
+          {ordinary && (
+            <p className={s.note}>
+              <strong>Ordinary chat</strong> and other <code>@task</code>{' '}
+              requests · {managerLabel(ordinary)}
+            </p>
+          )}
+          {oneOff.provider === 'ollama' &&
+            ordinary?.connection === 'network' && (
+              <p className={s.note}>
+                Ordinary chat may send conversation history to its provider,
+                including earlier research questions.
+              </p>
+            )}
+        </div>
+      )}
+      {provider && (
+        <p
+          id={providerNote}
+          className={provider === 'unconfigured' ? s.alert : s.note}
+        >
+          {provider !== 'unconfigured' && (
+            <>
+              <strong>Online search</strong> ·{' '}
+            </>
+          )}
+          {provider === 'tavily' && 'Tavily searches the web and news.'}
+          {provider === 'europepmc' &&
+            'Europe PMC searches academic literature only. General news is unavailable.'}
+          {provider === 'unconfigured' && (
+            <>
+              <strong>Online search is not configured.</strong> On the local
+              server, set <code>HAZE_RESEARCH_LITERATURE=europepmc</code> for
+              academic literature or <code>TAVILY_API_KEY</code> for web and
+              news. Restart the server to enable search.
+            </>
+          )}
+          {provider !== 'tavily' &&
+            !cases &&
+            ' The local Malaysia 2015 case remains available if configured.'}
+        </p>
+      )}
+      {!!cases?.length && (
+        <details>
+          <summary>
+            Local evidence · {cases.length}{' '}
+            {cases.length === 1 ? 'question' : 'questions'}
+          </summary>
+          <p className={s.note}>
+            These questions follow your enabled research priorities. The
+            researcher checks each file before using it. Other investigations
+            can still search online.
+          </p>
+          <ul>
+            {cases.map(({ category, question }) => (
+              <li key={question}>
+                <strong>{outcomes[category]}</strong> · {question}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
       <div className={s.split}>
         <div className={s.row}>
           <Badge
@@ -58,6 +184,7 @@ export function ResearchStatus({
           {state === 'stopped' ? (
             <Button
               disabled={disabled}
+              aria-describedby={description}
               variant="primary"
               onClick={() => onControl('start')}
             >
@@ -70,7 +197,11 @@ export function ResearchStatus({
                   Pause
                 </Button>
               ) : (
-                <Button disabled={disabled} onClick={() => onControl('resume')}>
+                <Button
+                  disabled={disabled}
+                  aria-describedby={description}
+                  onClick={() => onControl('resume')}
+                >
                   Resume
                 </Button>
               )}
@@ -94,12 +225,58 @@ export function ResearchStatus({
       </div>
       {status.remote_pending.length > 0 && (
         <div className={s.alert}>
-          Awaiting remote cancellation
-          {status.remote_pending.map((id) => (
-            <p key={id}>
-              <Link to={'/task/' + encodeURIComponent(id)}>{id}</Link>
-            </p>
-          ))}
+          {status.remote_pending.map((id) => {
+            const attempt = status.remote_attempts?.find(
+              (a) => a.task_id === id,
+            );
+            const review = replacementFor(status, id);
+            return (
+              <div key={id} className={s.stack}>
+                <p>
+                  {remoteMessage(attempt)}{' '}
+                  <Link to={'/task/' + encodeURIComponent(id)}>
+                    Task history · {id}
+                  </Link>
+                </p>
+                {review && onReplace && (
+                  <>
+                    <p>{review.question}</p>
+                    <details key={review.key + String(disabled)}>
+                      <summary>Review replacement</summary>
+                      <div className={s.stack}>
+                        <p>
+                          The previous investigation ended with{' '}
+                          {review.payload.attempt_ids.length} unconfirmed model{' '}
+                          {review.payload.attempt_ids.length === 1
+                            ? 'call'
+                            : 'calls'}
+                          . Earlier charges remain on record. A new linked
+                          investigation may be charged again.
+                        </p>
+                        {state !== 'running' && (
+                          <p>
+                            To run the replacement, choose{' '}
+                            {state === 'stopped' ? 'Start Research' : 'Resume'}{' '}
+                            after confirming.
+                          </p>
+                        )}
+                        <div className={s.row}>
+                          <Button
+                            variant="danger"
+                            size="small"
+                            disabled={disabled}
+                            onClick={() => onReplace(review.payload)}
+                          >
+                            Confirm replacement
+                          </Button>
+                        </div>
+                      </div>
+                    </details>
+                  </>
+                )}
+              </div>
+            );
+          })}
         </div>
       )}
       <div className={s.grid}>
@@ -125,13 +302,32 @@ export function ResearchStatus({
           );
         })}
       </div>
+      <BudgetNotice status={status} />
       <p className={s.note}>
-        Each investigation requires at least {budget.minimum.max_model_calls}{' '}
-        model calls and {budget.minimum.max_tool_calls} tool calls available to
-        reserve. Daily budgets reset {when(budget.reset_at)} (midnight in Kuala
-        Lumpur). Keep the computer awake and the local backend running. Closing
-        this tab leaves research running.
+        <NextReservation minimum={budget.minimum} /> Daily budgets reset{' '}
+        {when(budget.reset_at)} (midnight in Kuala Lumpur). Keep the computer
+        awake and the local backend running. Closing this tab leaves research
+        running.
       </p>
+      {!!status.owned_work?.length && (
+        <ul className={s.leads} aria-label="Background investigations">
+          {status.owned_work.map((work) => (
+            <li key={work.task_id}>
+              <Link to={'/manager/' + encodeURIComponent(work.task_id)}>
+                {outcomes[work.category]} task
+              </Link>
+              {' · '}
+              {work.status === 'paused'
+                ? work.parked
+                  ? 'Paused by the researcher'
+                  : 'Task paused · Review or resume in Manager'
+                : work.status === 'waiting'
+                  ? 'Waiting · check the task for questions'
+                  : work.status}
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }
@@ -172,7 +368,8 @@ function Pager({
 }
 function History({ id }: { id: string }) {
   const [offset, set] = useState(0);
-  const { data, error } = useResearch<Page<Investigation>>(
+  const { data, error } = useResearch(
+    researchHistorySchema,
     `objectives/${encodeURIComponent(id)}/history?limit=10&offset=${offset}`,
     0,
     true,
@@ -200,7 +397,8 @@ function History({ id }: { id: string }) {
   );
 }
 function Detail({ id }: { id: string }) {
-  const { data, error } = useResearch<InvestigationDetail>(
+  const { data, error } = useResearch(
+    researchInvestigationSchema,
     'investigations/' + encodeURIComponent(id),
     0,
     true,
@@ -276,23 +474,41 @@ function ObjectiveCard({
     </section>
   );
 }
-function Library() {
-  const [query, setQuery] = useState('');
-  const [pages, setPages] = useState([0]);
-  const offset = pages[pages.length - 1];
-  const { data, error } = useResearch<{
-    items: Match[];
-    degraded: boolean;
-    nextOffset: number | null;
-  }>(`library?q=${encodeURIComponent(query)}&limit=10&offset=${offset}`);
+type LibrarySearch = { query: string; kind: string; pages: number[] };
+export function librarySearch(
+  search: LibrarySearch,
+  change: { query: string } | { kind: string } | { next: number } | 'previous',
+): LibrarySearch {
+  if (change === 'previous')
+    return search.pages.length > 1
+      ? { ...search, pages: search.pages.slice(0, -1) }
+      : search;
+  if ('next' in change)
+    return { ...search, pages: [...search.pages, change.next] };
+  return { ...search, ...change, pages: [0] };
+}
+export function libraryPath({ query, kind, pages }: LibrarySearch) {
+  const filter = kind ? '&kind=' + encodeURIComponent(kind) : '';
+  return `library?q=${encodeURIComponent(query)}&limit=10&offset=${pages.at(-1)}${filter}`;
+}
+export function Library() {
+  const [search, change] = useReducer(librarySearch, {
+    query: '',
+    kind: '',
+    pages: [0],
+  });
+  const path = libraryPath(search);
+  const { data, error } = useResearch(researchLibrarySchema, path);
+  const next = data?.nextOffset;
   return (
     <div className={s.stack}>
       <form
         className={s.row}
         onSubmit={(event) => {
           event.preventDefault();
-          setQuery(String(new FormData(event.currentTarget).get('q')).trim());
-          setPages([0]);
+          change({
+            query: String(new FormData(event.currentTarget).get('q')).trim(),
+          });
         }}
       >
         <input
@@ -302,26 +518,99 @@ function Library() {
           aria-label="Search research library"
           placeholder="Search prior work and objections"
         />
+        <label className={s.row}>
+          Record type
+          <select
+            value={search.kind}
+            onChange={(event) => change({ kind: event.currentTarget.value })}
+          >
+            <option value="">All records</option>
+            <option value="investigation">Investigations</option>
+            <option value="action">Actions</option>
+            <option value="plan">Plans</option>
+            <option value="simulation">Simulations</option>
+          </select>
+        </label>
         <Button type="submit">Search</Button>
       </form>
       {error && <p role="alert">{error}</p>}
-      {data && <LibraryResults key={query + ':' + offset} data={data} />}
+      {data && <LibraryResults key={path} data={data} />}
       <div className={s.row}>
-        {!!offset && (
-          <Button size="small" onClick={() => setPages(pages.slice(0, -1))}>
+        {search.pages.length > 1 && (
+          <Button size="small" onClick={() => change('previous')}>
             Previous
           </Button>
         )}
-        {data && data.nextOffset !== null && data.nextOffset > offset && (
-          <Button
-            size="small"
-            onClick={() => setPages([...pages, data.nextOffset!])}
-          >
+        {next != null && next > search.pages.at(-1)! && (
+          <Button size="small" onClick={() => change({ next })}>
             Next
           </Button>
         )}
       </div>
     </div>
+  );
+}
+function SavedResult({ row }: { row: Match }) {
+  const conditional = row.verification?.includes('conditional');
+  const status =
+    conditional && !/\bconditional\b/i.test(row.summary)
+      ? 'Conditional · evidence gap'
+      : row.status === 'gap'
+        ? 'Evidence gap'
+        : row.status;
+  // A plan or simulation may be held even when its parent is provisional.
+  const model =
+    (row.kind === 'simulation' || row.kind === 'plan') &&
+    row.summary.includes(' model only · ');
+  let summary = row.summary;
+  if (model && row.staleReason) summary = summary.replace(/^Historical · /, '');
+  if (row.synthetic)
+    summary = summary.replace(/(^| · )Synthetic( exercise)? · /, '$1');
+  if (
+    row.kind === 'action' &&
+    row.status &&
+    summary.startsWith(row.status + ' · ')
+  )
+    summary = summary.slice(row.status.length + 3);
+  const evidence = [...new Set(row.nextEvidence)].filter(
+    (note) => !summary.includes(note) && note !== row.staleReason,
+  );
+  const counts =
+    row.caseCount && row.passCount !== undefined
+      ? `${row.passCount}/${row.caseCount} cases met the target`
+      : undefined;
+  const result = [
+    row.projectedResult && !summary.includes(row.projectedResult)
+      ? 'Projected · ' + row.projectedResult
+      : undefined,
+    counts,
+  ].filter(Boolean);
+  return (
+    <>
+      <div className={s.row}>
+        {row.synthetic && <Badge tone="warn">Synthetic exercise</Badge>}
+        {row.kind && <Badge>{row.kind}</Badge>}
+        {!model && status && <span>{status}</span>}
+        {row.staleReason && <Badge tone="stale">Historical</Badge>}
+        {row.staleReason === null && (
+          <span className={s.note}>Current record</span>
+        )}
+      </div>
+      <h3>{summary}</h3>
+      {result.length > 0 && <p>{result.join(' · ')}</p>}
+      {row.staleReason && <p>{row.staleReason}</p>}
+      {evidence.length === 1 && <p>Next check · {evidence[0]}</p>}
+      {evidence.length > 1 && (
+        <details>
+          <summary>Evidence needed ({evidence.length})</summary>
+          <ul className={s.leads}>
+            {evidence.map((note) => (
+              <li key={note}>{note}</li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </>
   );
 }
 export function LibraryResults({
@@ -338,19 +627,14 @@ export function LibraryResults({
           the local index rebuilds.
         </p>
       )}
-      {data && !data.items.length && <p>No matching investigations.</p>}
+      {!data.items.length && <p>No matching records.</p>}
       {data.items.map((row, index) => {
         const key = row.id ?? row.investigation_id + '-' + index;
         return (
           <section className={s.tile} key={key}>
-            <div className={s.row}>
-              {row.synthetic && <Badge tone="warn">Synthetic exercise</Badge>}
-              {row.kind && <Badge>{row.kind}</Badge>}
-              {row.staleReason && <Badge tone="stale">{row.staleReason}</Badge>}
-            </div>
-            <h3>{row.summary}</h3>
-            <p className={s.note}>{row.reasons.join(' · ')}</p>
-            <div>
+            <SavedResult row={row} />
+            <div className={s.split}>
+              <span className={s.note}>{row.reasons.join(' · ')}</span>
               <Button size="small" onClick={() => select(key)}>
                 Open investigation
               </Button>
@@ -364,16 +648,23 @@ export function LibraryResults({
 }
 export function ResearchDashboard({ taskId }: { taskId?: string }) {
   const [refresh, reload] = useState(0);
-  const { data: status, error } = useResearch<Status>('status', refresh, true);
+  const { data: status, error } = useResearch(
+    researchStatusSchema,
+    'status',
+    refresh,
+    true,
+  );
   const [offset, set] = useState(0);
   const [browse, open] = useState(false);
   const [library, search] = useState(false);
-  const objectives = useResearch<Page<Objective>>(
+  const objectives = useResearch(
+    researchObjectivesSchema,
     browse ? `objectives?limit=20&offset=${offset}` : null,
     refresh,
     true,
   );
-  const linked = useResearch<Page<Objective>>(
+  const linked = useResearch(
+    researchObjectivesSchema,
     taskId
       ? 'objectives?limit=20&offset=0&task_id=' + encodeURIComponent(taskId)
       : null,
@@ -388,7 +679,7 @@ export function ResearchDashboard({ taskId }: { taskId?: string }) {
   const disabled = pending || !!error || !status;
   const update = () => reload((n) => n + 1);
   async function mutate(
-    operation: Action | 'settings' | 'promote',
+    operation: Action | 'settings' | 'promote' | { replace: Replacement },
     item?: Objective,
   ) {
     if (disabled) return;
@@ -396,7 +687,10 @@ export function ResearchDashboard({ taskId }: { taskId?: string }) {
     fail('');
     notify('');
     try {
-      if (operation === 'settings') {
+      if (typeof operation === 'object') {
+        await intent.send('replace', operation.replace);
+        notify('Replacement authorised. The earlier call remains unconfirmed.');
+      } else if (operation === 'settings') {
         await intent.send('settings', {
           expected_revision: draft?.revision ?? status.revision,
           settings: draft?.value ?? status.settings,
@@ -454,6 +748,7 @@ export function ResearchDashboard({ taskId }: { taskId?: string }) {
         <ResearchStatus
           status={status}
           onControl={(action) => void mutate(action)}
+          onReplace={(replace) => void mutate({ replace })}
           disabled={disabled}
         />
       ) : (
@@ -467,8 +762,9 @@ export function ResearchDashboard({ taskId }: { taskId?: string }) {
           {objectives.error && <p role="alert">{objectives.error}</p>}
           {objectives.data && !objectives.data.items.length && (
             <p>
-              Ask the Manager a historical question with{' '}
-              <Link to="/dashboard">@task</Link> to investigate once, even while
+              For a one-off investigation, use{' '}
+              <Link to="/dashboard">@task</Link> to ask about past haze damage.
+              Include the place, period and outcome. You can do this while
               discovery is stopped.
             </p>
           )}

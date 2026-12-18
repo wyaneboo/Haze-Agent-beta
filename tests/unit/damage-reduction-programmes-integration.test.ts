@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { copyFile, mkdtemp, rm } from 'node:fs/promises';
 import { createServer, type Server } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createExecutionRegistry } from '../../app/composition.js';
 import {
   artifactSchema,
@@ -31,6 +31,7 @@ import { reductionPreviewSelectionRequestSchema } from '../../app/contracts/dama
 import { reductionSelectionRequestSchema } from '../../app/contracts/damage-reduction.js';
 import { ReductionProgrammeService } from '../../app/capabilities/damage-reduction-programmes/service.js';
 import { createTaskHandler } from '../../app/tasks/http.js';
+import { STORAGE_MARKER } from '../../app/tasks/store.js';
 import {
   TaskRuntime,
   localTaskIdentity,
@@ -84,10 +85,13 @@ async function setup(
     get origin() {
       return origin;
     },
-    async restart(mode: 'fixture' | 'live' = 'fixture') {
+    async restart(
+      mode: 'fixture' | 'live' = 'fixture',
+      stateDirectory = directory,
+    ) {
       await close();
       handler = createTaskHandler({
-        stateDirectory: directory,
+        stateDirectory,
         mode,
         registry: createExecutionRegistry({ mode }),
         env: {},
@@ -944,11 +948,12 @@ describe('damage reduction programme integration', () => {
   });
 
   it('preserves committed queued phase admission after dispatch failure and recovers the exact receipt on restart', async () => {
-    const api = await setup({
-      dispatchTask: () => {
-        throw new Error('Injected committed dispatch failure.');
-      },
+    const dispatchTask = vi.fn(() => {
+      throw new Error('Injected committed dispatch failure.');
     });
+    const api = await setup({ dispatchTask });
+    // A background poll can otherwise finish the phase before the restart.
+    vi.spyOn(api.runtime.store.graph, 'claim').mockReturnValue(undefined);
     const created = await createProgramme(api);
     const id = created.receipt.programme_id;
     const input = {
@@ -979,7 +984,24 @@ describe('damage reduction programme integration', () => {
       ).body,
     ).toEqual(receipt);
     expect((await programme(api, id)).attempts).toHaveLength(1);
+    expect(dispatchTask).toHaveBeenCalledTimes(1);
+    // The durable queue is committed. A graceful close explicitly pauses
+    // unfinished work, so retain the exact pre-shutdown database as well.
+    const store = api.runtime.store;
+    expect(store.read(attempt.task_id, localTaskIdentity).status).toBe(
+      'queued',
+    );
+    const snapshot = await mkdtemp(join(store.directory, 'interrupted-'));
+    await copyFile(
+      join(store.directory, STORAGE_MARKER),
+      join(snapshot, STORAGE_MARKER),
+    );
+    store.db.prepare('VACUUM INTO ?').run(join(snapshot, 'tasks.sqlite'));
     await api.restart();
+    expect(
+      api.runtime.store.read(attempt.task_id, localTaskIdentity).status,
+    ).toBe('paused');
+    await api.restart('fixture', snapshot);
     expect((await settle(api, attempt.task_id)).status).toBe('completed');
     expect(
       (

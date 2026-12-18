@@ -1,0 +1,25 @@
+{
+  "schema_version": "haze.trace.files.v1",
+  "task_id": "9efddf4c-0ab8-405b-9779-1a6af65688b2",
+  "run_id": "adc9198e-44d6-4727-81b3-bd542321c80a",
+  "snapshot_cursor": 772,
+  "record_count": 119,
+  "capture": [
+    "native"
+  ],
+  "omissions": [],
+  "sink_health": {
+    "files_enabled": true,
+    "stdout": "key",
+    "processed_cursor": 800,
+    "pending_records": 103,
+    "failed_operations": 0,
+    "stdout_disabled_after_failure": false
+  },
+  "stdout_delivery": "best_effort; historical records are not replayed",
+  "files": [
+    "events.jsonl",
+    "manifest.json",
+    "summary.md"
+  ]
+}

@@ -1,0 +1,204 @@
+{
+  "scope": "First seven hours only, with a scripted Manager. The process started before the provider and objection fixes. No day-pass, midnight reset, continuous local inference or scientific approval is established.",
+  "source": {
+    "name": "run-BV59ih",
+    "pid": 75468,
+    "started": "2026-12-17T18:41:15.633Z",
+    "endsBy": "2026-12-18T18:41:15.633Z",
+    "mode": "--day",
+    "scope": "Isolated backend with a scripted Manager, local 2015 originals and no network. No provider uptime or human approval inferred."
+  },
+  "observations": 426,
+  "eventsPrefixSHA256": "abe186ac3bcb1460a04bd33c4c0654e87508e76effcacae28c276a371466acde",
+  "comparisons": [
+    {
+      "event": "verified",
+      "time": "2026-12-17T18:41:19.302Z",
+      "elapsedMs": 3669,
+      "completed": 1,
+      "maximumGapMs": 1536,
+      "externalAttempts": 0,
+      "state": "running",
+      "active": 0,
+      "next": "2026-12-17T18:42:19.269Z",
+      "reset": "2026-12-18T16:00:00.000Z",
+      "searches": {
+        "limit": 0,
+        "charged": 0,
+        "reserved": 0,
+        "available": 0
+      },
+      "investigation": "74aa64ef-2053-4b82-91d9-a3b17d3de9ad",
+      "trigger": "discovery",
+      "toolCalls": 5
+    },
+    {
+      "event": "verified",
+      "time": "2026-12-17T18:42:22.327Z",
+      "elapsedMs": 66694,
+      "completed": 2,
+      "maximumGapMs": 1564,
+      "externalAttempts": 0,
+      "state": "running",
+      "active": 0,
+      "next": "2026-12-17T18:43:22.301Z",
+      "reset": "2026-12-18T16:00:00.000Z",
+      "searches": {
+        "limit": 0,
+        "charged": 0,
+        "reserved": 0,
+        "available": 0
+      },
+      "investigation": "11b1996d-0413-497e-b35d-dd9aced2ede8",
+      "trigger": "reassessment",
+      "toolCalls": 5
+    },
+    {
+      "event": "verified",
+      "time": "2026-12-17T19:42:40.100Z",
+      "elapsedMs": 3684467,
+      "completed": 3,
+      "maximumGapMs": 15164,
+      "externalAttempts": 0,
+      "state": "running",
+      "active": 0,
+      "next": "2026-12-17T20:42:27.497Z",
+      "reset": "2026-12-18T16:00:00.000Z",
+      "searches": {
+        "limit": 0,
+        "charged": 0,
+        "reserved": 0,
+        "available": 0
+      },
+      "investigation": "d6a9b854-1eee-4ad4-9ced-efa3d94fcdf4",
+      "trigger": "reassessment",
+      "toolCalls": 5
+    },
+    {
+      "event": "verified",
+      "time": "2026-12-17T20:42:30.826Z",
+      "elapsedMs": 7275193,
+      "completed": 4,
+      "maximumGapMs": 15498,
+      "externalAttempts": 0,
+      "state": "running",
+      "active": 0,
+      "next": "2026-12-17T21:42:30.792Z",
+      "reset": "2026-12-18T16:00:00.000Z",
+      "searches": {
+        "limit": 0,
+        "charged": 0,
+        "reserved": 0,
+        "available": 0
+      },
+      "investigation": "db007e67-2438-475d-932a-196da211e0d2",
+      "trigger": "reassessment",
+      "toolCalls": 5
+    },
+    {
+      "event": "verified",
+      "time": "2026-12-17T21:42:42.093Z",
+      "elapsedMs": 10886460,
+      "completed": 5,
+      "maximumGapMs": 22758,
+      "externalAttempts": 0,
+      "state": "running",
+      "active": 0,
+      "next": "2026-12-17T22:42:34.376Z",
+      "reset": "2026-12-18T16:00:00.000Z",
+      "searches": {
+        "limit": 0,
+        "charged": 0,
+        "reserved": 0,
+        "available": 0
+      },
+      "investigation": "d72d67fd-d817-4223-b612-661da4ee3888",
+      "trigger": "reassessment",
+      "toolCalls": 5
+    },
+    {
+      "event": "verified",
+      "time": "2026-12-17T22:42:51.903Z",
+      "elapsedMs": 14496270,
+      "completed": 6,
+      "maximumGapMs": 22758,
+      "externalAttempts": 0,
+      "state": "running",
+      "active": 0,
+      "next": "2026-12-17T23:42:40.569Z",
+      "reset": "2026-12-18T16:00:00.000Z",
+      "searches": {
+        "limit": 0,
+        "charged": 0,
+        "reserved": 0,
+        "available": 0
+      },
+      "investigation": "a4172272-d192-44e4-804d-9016331c5e5b",
+      "trigger": "reassessment",
+      "toolCalls": 5
+    },
+    {
+      "event": "verified",
+      "time": "2026-12-17T23:42:44.960Z",
+      "elapsedMs": 18089327,
+      "completed": 7,
+      "maximumGapMs": 22758,
+      "externalAttempts": 0,
+      "state": "running",
+      "active": 0,
+      "next": "2026-12-18T00:42:44.910Z",
+      "reset": "2026-12-18T16:00:00.000Z",
+      "searches": {
+        "limit": 0,
+        "charged": 0,
+        "reserved": 0,
+        "available": 0
+      },
+      "investigation": "56cec683-1bb9-45b0-b6b0-0baad8679aa1",
+      "trigger": "reassessment",
+      "toolCalls": 5
+    },
+    {
+      "event": "verified",
+      "time": "2026-12-18T00:43:00.010Z",
+      "elapsedMs": 21704377,
+      "completed": 8,
+      "maximumGapMs": 22758,
+      "externalAttempts": 0,
+      "state": "running",
+      "active": 0,
+      "next": "2026-12-18T01:42:59.864Z",
+      "reset": "2026-12-18T16:00:00.000Z",
+      "searches": {
+        "limit": 0,
+        "charged": 0,
+        "reserved": 0,
+        "available": 0
+      },
+      "investigation": "58f93d4a-bab1-48ba-b69a-f9ba583131ae",
+      "trigger": "reassessment",
+      "toolCalls": 5
+    },
+    {
+      "event": "verified",
+      "time": "2026-12-18T01:43:33.575Z",
+      "elapsedMs": 25337942,
+      "completed": 9,
+      "maximumGapMs": 22758,
+      "externalAttempts": 0,
+      "state": "running",
+      "active": 0,
+      "next": "2026-12-18T02:43:26.662Z",
+      "reset": "2026-12-18T16:00:00.000Z",
+      "searches": {
+        "limit": 0,
+        "charged": 0,
+        "reserved": 0,
+        "available": 0
+      },
+      "investigation": "b5763aa1-9990-4eef-90b4-081a66012356",
+      "trigger": "reassessment",
+      "toolCalls": 5
+    }
+  ]
+}

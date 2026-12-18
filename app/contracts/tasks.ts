@@ -48,6 +48,7 @@ export const resourceLimitsSchema = z.strictObject({
   deadline: timestampSchema,
   max_model_calls: count,
   max_tool_calls: count,
+  per_tool: z.record(identifierSchema, count).optional(),
   max_assignments: count,
   max_artifacts: count,
   max_model_input_bytes: z.number().int().positive(),
@@ -224,7 +225,13 @@ export const taskRecordSchema = z.strictObject({
   artifacts: z.array(artifactApplicabilitySchema),
   manager: managerStateSchema.optional(),
   result: taskResultSchema.optional(),
-  error: z.strictObject({ code: text, message: text }).optional(),
+  error: z
+    .strictObject({
+      code: text,
+      message: text,
+      retry_at: z.int().positive().optional(),
+    })
+    .optional(),
 });
 export const taskAdmissionSchema = z.strictObject({
   task_id: z.uuid(),
@@ -246,9 +253,11 @@ export type Correction = z.infer<typeof correctionSchema>;
 export class TaskError extends Error {
   readonly status: number;
   readonly code: string;
-  constructor(status: number, code: string, message: string) {
+  readonly retryAt?: number;
+  constructor(status: number, code: string, message: string, retryAt?: number) {
     super(message);
     this.status = status;
     this.code = code;
+    if (retryAt !== undefined) this.retryAt = retryAt;
   }
 }

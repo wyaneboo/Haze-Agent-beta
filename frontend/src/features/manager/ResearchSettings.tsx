@@ -1,5 +1,6 @@
 import { ChevronUp, ChevronDown } from 'lucide-react';
 import { Button } from '../../shared/ui/Button.tsx';
+import { BudgetNotice } from './ResearchBudget.tsx';
 import {
   activities,
   keys,
@@ -19,6 +20,9 @@ const options = {
 const bounds = {
   concurrency: ['Simultaneous investigations', 1, 2],
   iterations: ['Reasoning iterations', 1, 10],
+  objectionMinutes: ['Shared objection deadline (minutes)', 1, 120],
+  objectionRounds: ['Objection rounds', 1, 5],
+  idleMinutes: ['Idle check (minutes)', 1, 10080],
   target: ['Reduction target (%)', 10, 100],
   tolerance: ['Allowed misses (%)', 0, 10],
   cases: ['Simulation cases', 1, 100],
@@ -188,6 +192,12 @@ export function ResearchForm({
       </fieldset>
       <fieldset disabled={disabled || stale} className={s.stack}>
         <legend>Investigation limits</legend>
+        <p className={s.note}>
+          A task runs for up to five minutes. All reviewers share one deadline
+          from the first material objection, including time spent paused.
+          Resolution rounds count toward the reasoning limit. Earlier work takes
+          priority over the idle check.
+        </p>
         <div className={s.grid}>
           {keys(bounds).map((key) => {
             const [label, min, max] = bounds[key];
@@ -223,7 +233,8 @@ export function ResearchForm({
       <fieldset disabled={disabled || stale} className={s.stack}>
         <legend>Daily budget</legend>
         <p className={s.note}>
-          Leave a limit blank to pool the allowance across enabled categories.
+          Leave a limit blank to pool the allowance across enabled categories. A
+          zero limit stays at zero. Searches also count toward the tool limit.
           Lower provider limits still apply.
         </p>
         <div className={s.grid}>
@@ -250,6 +261,7 @@ export function ResearchForm({
             </label>
           ))}
         </div>
+        {!stale && <BudgetNotice status={status} draft={value} />}
       </fieldset>
       {warning && (
         <p role="alert" className={s.error}>

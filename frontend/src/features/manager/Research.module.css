@@ -107,15 +107,18 @@
 .panel :is(input, progress) {
   accent-color: var(--color-accent);
 }
-.panel input:not([type='checkbox']) {
+.panel input:not([type='checkbox']),
+.panel select {
   background: var(--color-surface);
   border: var(--hairline);
   color: inherit;
   min-width: 0;
-  width: 100%;
   border-radius: var(--radius-sm);
   padding: var(--space-2);
   font: inherit;
+}
+.panel input:not([type='checkbox']) {
+  width: 100%;
 }
 .row input[type='search'] {
   flex: 1 1 16rem;
@@ -153,10 +156,23 @@
   border-collapse: collapse;
   width: 100%;
 }
+.scroll caption {
+  text-align: left;
+  padding: var(--space-2);
+  font-weight: 600;
+}
 .scroll :is(td, th) {
+  white-space: nowrap;
   padding: var(--space-2);
   text-align: left;
   border-bottom: var(--hairline);
+}
+.leads {
+  margin: 0;
+  padding-inline-start: var(--space-4);
+}
+.leads li + li {
+  margin-block-start: var(--space-2);
 }
 .error,
 .alert {
@@ -173,6 +189,14 @@
   margin-block: var(--space-1);
 }
 @media (max-width: 740px) {
+  .mortality :is(td, th) {
+    white-space: normal;
+    padding-inline: var(--space-1);
+    overflow-wrap: normal;
+  }
+  .mortality td {
+    white-space: nowrap;
+  }
   .panel,
   .tile,
   .stack fieldset {

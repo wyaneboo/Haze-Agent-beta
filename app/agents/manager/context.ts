@@ -1,4 +1,9 @@
-import type { Artifact, ArtifactRef } from '../../contracts/artifacts.js';
+import { isDeepStrictEqual } from 'node:util';
+import type {
+  Artifact,
+  ArtifactRef,
+  JsonValue,
+} from '../../contracts/artifacts.js';
 import type {
   TaskEvent,
   TaskRecord,
@@ -22,6 +27,139 @@ const exact = ({ id, version, sha256 }: ArtifactRef): ArtifactRef => ({
 const bytes = (value: unknown) =>
   new TextEncoder().encode(JSON.stringify(value)).byteLength;
 
+const objectValue = (value: JsonValue | undefined) =>
+  value && typeof value === 'object' && !Array.isArray(value)
+    ? value
+    : undefined;
+
+// A linked investigation repeats its settings and entire review in the
+// starting plan. Reference only exact duplicates in this over-budget view.
+// The task, its evidence pins and executable template remain unchanged.
+function referenceDuplicateReview(
+  context: ManagerContext,
+  limit: number,
+  task: TaskRecord,
+  currentPlan: boolean,
+) {
+  const scope = objectValue(context.request.scope);
+  const research = objectValue(scope?.research);
+  const dispute = objectValue(research?.dispute);
+  if (
+    scope?.capability !== 'damage-evidence-research' ||
+    scope.unattendedResearch !== true ||
+    !research ||
+    !dispute ||
+    !Array.isArray(dispute.groups)
+  )
+    return;
+  const { leads, ...settings } = research;
+  if (currentPlan) {
+    // After admission the template is gone. Only link to a visible, exact
+    // account assignment. Keep dissent and original findings in the view.
+    const account = task.assignments.find(
+      (a) =>
+        a.definition_id === 'research.account' &&
+        a.run_id === task.current_run_id &&
+        a.objective_revision === task.objective_revision &&
+        ['queued', 'running', 'completed'].includes(a.status) &&
+        context.assignments.some(
+          (v) => v.id === a.id && v.revision === a.revision,
+        ) &&
+        isDeepStrictEqual(a.input, settings),
+    );
+    if (!account) return;
+    const groups = dispute.groups.map((row, group_index) => {
+      const group = objectValue(row);
+      if (
+        group?.state !== 'resolved' ||
+        !Array.isArray(group.attempts) ||
+        !group.attempts.length ||
+        !group.attempts.every((attempt) => {
+          const reviews = objectValue(attempt)?.reviews;
+          return (
+            Array.isArray(reviews) &&
+            reviews.length &&
+            reviews.every((vote) => Array.isArray(vote) && vote[1] === 'pass')
+          );
+        })
+      )
+        return row;
+      const { attempts, ...findings } = group;
+      return {
+        ...findings,
+        prior_responses: {
+          assignment_id: account.id,
+          revision: account.revision,
+          group_index,
+          count: attempts.length,
+        },
+      };
+    });
+    const summary = { ...dispute, groups };
+    if (bytes(summary) >= bytes(dispute)) return;
+    context.request = {
+      ...context.request,
+      scope: { ...scope, research: { ...research, dispute: summary } },
+    };
+    context.context_status.truncated = true;
+    return;
+  }
+  const capability = context.capabilities.findIndex(
+    (c) => c.card.id === scope.capability && c.available,
+  );
+  const templates = context.capabilities[capability]?.templates ?? [];
+  const account = templates.findIndex(
+    (plan) =>
+      plan.definition_id === 'research.account' &&
+      isDeepStrictEqual(plan.input, settings),
+  );
+  if (account < 0) return;
+  const input = (index: number) =>
+    `capabilities[${capability}].templates[${index}].input`;
+  const search = objectValue(scope.search);
+  let searchRef: string | undefined;
+  if (search) {
+    for (const [index, plan] of templates.entries()) {
+      if (
+        plan.definition_id === 'research.literature' &&
+        search.catalog === 'europepmc' &&
+        isDeepStrictEqual(plan.input, search)
+      )
+        searchRef = input(index);
+      else if (
+        plan.definition_id === 'damage-evidence-research.discover' &&
+        isDeepStrictEqual(objectValue(plan.input)?.search, search)
+      )
+        searchRef = input(index) + '.search';
+      if (searchRef) break;
+    }
+  }
+  context.request = {
+    ...context.request,
+    scope: {
+      ...scope,
+      research: {
+        same_as: input(account),
+        ...(leads === undefined ? {} : { leads }),
+      },
+      ...(searchRef ? { search: { same_as: searchRef } } : {}),
+    },
+  };
+  context.context_status.truncated = true;
+  // As after plan admission, omit only optional card metadata and repeated
+  // compaction prose. Every unavailable-evidence warning remains visible.
+  if (bytes(context) > limit)
+    context.context_status.missing = context.context_status.missing.filter(
+      (note) => note.startsWith('Artifact unavailable'),
+    );
+  for (const other of context.capabilities) {
+    if (bytes(context) <= limit) break;
+    if (other.templates?.length) continue;
+    delete other.card.version;
+    delete other.card.readiness;
+  }
+}
+
 /** Original constraints and correction passages are mandatory; optional evidence is explicitly bounded. */
 export function assembleManagerContext(
   task: TaskRecord,
@@ -41,6 +179,16 @@ export function assembleManagerContext(
     ...task.original_request,
     ...(latestScope !== undefined ? { scope: latestScope } : {}),
   };
+  // Local research assignments read pinned originals directly. The Manager
+  // needs the reference and review state, not the imported passage.
+  const research = [request.scope, task.original_request.scope].some(
+    (scope) =>
+      scope &&
+      typeof scope === 'object' &&
+      !Array.isArray(scope) &&
+      scope.capability === 'damage-evidence-research' &&
+      !!scope.research,
+  );
   const scopedCorrection = [...task.corrections]
     .reverse()
     .find((c) => c.scope !== undefined);
@@ -193,6 +341,10 @@ export function assembleManagerContext(
         ...(a.error ? { error: a.error } : {}),
       })),
     artifacts: options.artifacts.map((artifact) => {
+      const localOnly =
+        research &&
+        (artifact.kind === 'source.import' ||
+          artifact.producer.kind === 'user');
       const content =
         typeof artifact.content === 'string'
           ? artifact.content
@@ -221,8 +373,8 @@ export function assembleManagerContext(
             a.artifact.id === artifact.id &&
             a.current,
         ),
-        excerpt: summary ?? content.slice(0, 1600),
-        truncated: summary !== undefined || content.length > 1600,
+        ...(localOnly ? {} : { excerpt: summary ?? content.slice(0, 1600) }),
+        truncated: localOnly || summary !== undefined || content.length > 1600,
         // Final-synthesis numbering: user-supplied sources cite as [S…], every other source as [E…].
         ...(artifact.producer.kind === 'user' ||
         artifact.kind === 'source.import'
@@ -231,9 +383,16 @@ export function assembleManagerContext(
       };
     }),
     inspections: structuredClone(
-      state.inspections.filter(
-        (i) => i.objective_revision === task.objective_revision,
-      ),
+      state.inspections
+        .filter((i) => i.objective_revision === task.objective_revision)
+        .map((i) =>
+          research
+            ? {
+                ...i,
+                excerpt: '[Local research evidence retained by reference.]',
+              }
+            : i,
+        ),
     ),
     reviews: structuredClone(options.reviews ?? []),
     peer_grants: state.decisions
@@ -812,6 +971,23 @@ export function assembleManagerContext(
     if (!compacted.size)
       status.missing = status.missing.filter((note) => note !== disclosure);
   }
+  // In a large research panel many queued assignments depend on the same
+  // originals. Encode repeated UUIDs as positions, retaining every edge.
+  if (research && currentPlan && bytes(context) > limit) {
+    const positions = new Map(context.assignments.map((a, i) => [a.id, i]));
+    for (const assignment of context.assignments) {
+      if (!assignment.dependencies?.length) continue;
+      const indices = assignment.dependencies.map(
+        (id) => positions.get(id) ?? -1,
+      );
+      if (indices.includes(-1)) continue;
+      assignment.dependency_indices = indices;
+      delete assignment.dependencies;
+    }
+    status.truncated = true;
+  }
+  if (research && !scopedCorrection && bytes(context) > limit)
+    referenceDuplicateReview(context, limit, task, currentPlan);
   if (bytes(context) > limit)
     throw new TaskError(
       422,

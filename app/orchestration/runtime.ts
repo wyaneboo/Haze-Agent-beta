@@ -200,7 +200,7 @@ export function assessArtifactReviews(
         )
       )
         continue;
-      const verdict = capability?.normalizeReview?.(review);
+      const verdict = capability?.normalizeReview?.(review, artifact);
       if (
         !verdict ||
         !verdict.artifacts.some(

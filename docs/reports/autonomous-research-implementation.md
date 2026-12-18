@@ -1,5 +1,7 @@
 # Autonomous haze research preview
 
+For the current workflow, see [Local research workflow and validation](research-workflow-verification.md). This page describes the initial preview at `3840aad` and its repeatable synthetic exercise.
+
 17 December 2026 · [Design](../superpowers/specs/2026-12-17-autonomous-haze-research-design.md) · [Implementation checklist](../superpowers/plans/2026-12-17-autonomous-haze-research.md)
 
 ## Run an isolated exercise
@@ -36,7 +38,7 @@ These are synthetic arithmetic and workflow checks. Case counts do not establish
 - Set `HAZE_AUTONOMOUS_RESEARCH=false` in the server environment to disable background work. Replay and sample mode cannot start it. Use a separate state directory for each exercise.
 - Settings, task bindings, evidence, search summaries and history share the local task database. A new assessment revision or changed supporting capture withdraws affected current comparisons. Open a previous investigation to inspect its original evidence, proposals and holds.
 
-## What has been exercised
+## Checks at the initial preview revision
 
 The local Manager path uses HazeOps, DamageAccountant, WorkerShield and EvidenceCritic assignments. The reference exercise uses deterministic domain checks and independent arithmetic replay. Its objections have a common deadline and a bounded revision history. Each coordinator investigation currently binds one finite task. A multi-task dispute spanning multiple run IDs and separately staffed multidisciplinary review remain unverified.
 
@@ -60,6 +62,6 @@ The existing Manager prompt and input accounting were adjusted to keep prior pro
 
 The remote recovery check uses controlled receipts. The crash test kills an isolated process after SQLite commits the reservation. No production provider, human review or field intervention was used for these checks.
 
-## Release boundary
+## Initial release boundary
 
 Live research can collect permitted evidence and report gaps. The numerical methods in this preview are restricted to the reference exercise. The [historical evidence review](autonomous-research-historical-evidence.md) records the original publications checked and the missing evidence. A matched Malaysian baseline and intervention, an independent reconstruction, qualified human review and a genuine upstream change followed through reassessment remain open. No prospective forecast, operational change or measured benefit has been authorised.

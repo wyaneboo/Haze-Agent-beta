@@ -1,4 +1,21 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
+import { ambientReport } from '../research/assessment/ambient-report.js';
+import {
+  type AmbientDirectories,
+  isAmbientOriginal,
+  localAmbientReader,
+} from './ambient-originals.js';
+import {
+  koplitzExcerpt,
+  koplitzOfflineFetch,
+  koplitzParser,
+  koplitzPublished,
+  koplitzSources,
+} from '../research/assessment/koplitz.js';
+import {
+  phaseoutReport,
+  phaseoutSources,
+} from '../research/assessment/phaseout-report.js';
 import { setTimeout as delay } from 'node:timers/promises';
 import { z } from 'zod';
 import {
@@ -17,9 +34,25 @@ import {
 } from './contracts.js';
 import { damageEvidenceSource } from './registry.js';
 import { boundEvidenceGaps } from './bounds.js';
+import {
+  europePmcId,
+  normalizeEuropePmc,
+  pmcArchiveHost as archiveHost,
+} from './europe-pmc.js';
+import {
+  localMalaysia2015,
+  malaysia2015Parser,
+  malaysia2015Sources,
+  normalizeMalaysia2015,
+} from './malaysia-2015.js';
 
-export interface AcquireDamageEvidenceOptions {
+export interface AcquireDamageEvidenceOptions extends AmbientDirectories {
   signal: AbortSignal;
+  koplitz2016Directory?: string;
+  /** Host-supplied assignment deadline for eligible live open-access articles. */
+  pmcDeadline?: number;
+  malaysia2015Directory?: string;
+  malaysia2015Edition?: 2016 | 2017;
   fetch?: typeof fetch;
   now?: () => Date;
   sleep?: (milliseconds: number, signal: AbortSignal) => Promise<void>;
@@ -46,7 +79,11 @@ export function damageEvidenceRequestUrl(
   const url = new URL(source.endpoint);
   if (url.protocol !== 'https:' || url.username || url.password)
     throw new Error('Only registered public HTTPS endpoints are supported.');
-  if (source.kind !== 'numerical' || source.id === 'dosm-district-population')
+  if (
+    source.kind !== 'numerical' ||
+    source.id === 'dosm-district-population' ||
+    source.parser_version === malaysia2015Parser
+  )
     return url.toString();
   if (source.id === 'open-meteo-air-quality') {
     if (selection.latitude === undefined || selection.longitude === undefined)
@@ -161,6 +198,49 @@ export function normalizeDamageEvidence(
   omitted_gap_count?: number;
   excerpt: EvidenceCapture['excerpt'];
 } {
+  if (source.parser_version === malaysia2015Parser)
+    return normalizeMalaysia2015(source, raw, selection);
+  if (source.parser_version === koplitzParser) {
+    const matched = koplitzSources.find(
+      (item) =>
+        source.kind === 'document' &&
+        item.id === source.id &&
+        item.url === source.endpoint,
+    );
+    const excerpt = matched && koplitzExcerpt(matched, raw, selection);
+    return {
+      values: [],
+      excerpt: excerpt ?? null,
+      gaps: excerpt
+        ? []
+        : [
+            'Koplitz publication, edition, passage or 2015 national scope mismatch. Check the original pair before use.',
+          ],
+    };
+  }
+  if (source.kind === 'document') {
+    const article = europePmcId(source.endpoint);
+    if (article) return normalizeEuropePmc(article, raw);
+    const phaseout = phaseoutSources.find((item) => item.id === source.id);
+    if (phaseout || source.id === 'crea-malaysia-2019') {
+      const result = phaseout
+        ? phaseoutReport(raw, phaseout.scenario)
+        : ambientReport(raw);
+      return result
+        ? {
+            values: [],
+            excerpt: { text: JSON.stringify(result), locator: result.locator },
+            gaps: [],
+          }
+        : {
+            values: [],
+            excerpt: null,
+            gaps: [
+              'The original publication changed. Verify the new version and extraction method before use.',
+            ],
+          };
+    }
+  }
   const text = Buffer.from(raw).toString('utf8');
   if (source.kind === 'document') {
     if (
@@ -418,21 +498,34 @@ async function download(
   url: string,
   source: EvidenceSourceDefinition,
   options: AcquireDamageEvidenceOptions,
+  archiveObject = false,
 ) {
   const redirects: string[] = [];
+  const article = europePmcId(url);
   const requestOptions = {
     redirect: 'manual' as const,
     signal: AbortSignal.any([options.signal, AbortSignal.timeout(45_000)]),
     headers: {
-      Accept:
-        source.kind === 'document'
-          ? 'text/html,application/pdf,text/plain'
-          : 'application/json,text/csv',
+      Accept: archiveObject
+        ? '*/*'
+        : article
+          ? 'application/xml,text/xml'
+          : source.parser_version === malaysia2015Parser
+            ? 'application/pdf'
+            : source.kind === 'document'
+              ? 'text/html,application/pdf,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+              : 'application/json,text/csv',
     },
   };
   let response = await (options.fetch ?? fetch)(url, requestOptions);
   while ([301, 302, 303, 307, 308].includes(response.status)) {
     await response.body?.cancel();
+    if (source.parser_version === koplitzParser)
+      throw new Error('Koplitz PDF redirect would leave the registered URL.');
+    if (article || archiveObject)
+      throw new Error(
+        'Europe PMC redirect would leave the exact pinned article URL.',
+      );
     const location = response.headers.get('location');
     if (!location || redirects.length >= 3)
       throw new Error(
@@ -486,20 +579,227 @@ async function download(
   return { response, bytes: Buffer.concat(parts), redirects };
 }
 
+type PmcArchive = NonNullable<EvidenceCapture['source_version']['pmc_archive']>;
+type Download = Awaited<ReturnType<typeof download>> & {
+  pmcArchive?: PmcArchive;
+};
+
+type ArchiveStep = 'NCBI version list' | 'NCBI metadata' | 'NCBI XML';
+// Only a known stage may reach the saved diagnostic. A transport's raw
+// timeout message can contain request details and DOMException task codes.
+function articleTimeout(stage: 'Europe PMC' | ArchiveStep) {
+  return new Error('Source download timed out during ' + stage + '.');
+}
+function networkCode(error: Error) {
+  if ('code' in error && typeof error.code === 'string') return error.code;
+  return error.cause instanceof Error && 'code' in error.cause
+    ? String(error.cause.code)
+    : '';
+}
+function timedOut(error: Error) {
+  return (
+    error.name === 'TimeoutError' ||
+    [
+      'ETIMEDOUT',
+      'UND_ERR_CONNECT_TIMEOUT',
+      'UND_ERR_BODY_TIMEOUT',
+      'UND_ERR_HEADERS_TIMEOUT',
+    ].includes(networkCode(error))
+  );
+}
+
+async function downloadSource(
+  url: string,
+  source: EvidenceSourceDefinition,
+  options: AcquireDamageEvidenceOptions,
+  archive: DamageEvidenceArchive,
+  now: () => Date,
+): Promise<Download> {
+  const id = europePmcId(url);
+  if (
+    !id ||
+    !source.pmc_archive_eligible ||
+    source.endpoint !== url ||
+    source.kind !== 'document' ||
+    source.access_requirements.length ||
+    options.evidenceOrigin === 'synthetic_fixture' ||
+    options.pmcDeadline === undefined ||
+    !Number.isFinite(options.pmcDeadline)
+  )
+    return download(url, source, options);
+
+  const started = now().getTime();
+  const remaining = Math.min(45000, options.pmcDeadline - started);
+  if (remaining <= 0) throw articleTimeout('Europe PMC');
+  const primaryMs = Math.ceil(remaining * 0.6);
+  const first = AbortSignal.any([
+    options.signal,
+    AbortSignal.timeout(primaryMs),
+  ]);
+  let original_http_status: number | null = null;
+  try {
+    const result = await download(url, source, { ...options, signal: first });
+    first.throwIfAborted();
+    if (now().getTime() < started + primaryMs) return result;
+  } catch (error) {
+    options.signal.throwIfAborted();
+    if (!(error instanceof Error)) throw error;
+    if ('http_status' in error)
+      original_http_status = Number(error.http_status);
+    if (
+      !timedOut(error) &&
+      !(first.aborted && error.name === 'AbortError') &&
+      ![408, 500, 502, 503, 504].includes(original_http_status ?? 0) &&
+      !['ECONNRESET', 'EAI_AGAIN', 'UND_ERR_SOCKET'].includes(
+        networkCode(error),
+      )
+    )
+      throw error;
+  }
+  // Give the three archive requests and their throttle waits one shared
+  // budget. Measure it only after the primary attempt, within the assignment.
+  const fallbackStart = now().getTime();
+  const archiveMs = Math.min(45000, options.pmcDeadline - fallbackStart);
+  if (archiveMs <= 0) throw articleTimeout('Europe PMC');
+  const signal = AbortSignal.any([
+    options.signal,
+    AbortSignal.timeout(archiveMs),
+  ]);
+  // NCBI's public archive is an internal alternate transport only. Never
+  // follow links, redirects, or a version chosen from multiple editions.
+  const root = 'https://' + archiveHost + '/';
+  let budget = source.maximum_bytes;
+  async function read(stage: ArchiveStep, path: string, limit: number) {
+    // Event loop pressure can delay the timer callback past its deadline.
+    function checkDeadline() {
+      options.signal.throwIfAborted();
+      if (signal.aborted || now().getTime() >= fallbackStart + archiveMs)
+        throw articleTimeout(stage);
+    }
+    checkDeadline();
+    try {
+      const wait = Math.max(
+        0,
+        archive.throttleTime(archiveHost) - now().getTime(),
+      );
+      if (wait)
+        await (
+          options.sleep ?? ((ms, s) => delay(ms, undefined, { signal: s }))
+        )(wait, signal);
+      checkDeadline();
+      archive.reserveThrottle(
+        archiveHost,
+        now().getTime() + source.minimum_request_interval_ms,
+      );
+      const result = await download(
+        root + path,
+        { ...source, maximum_bytes: Math.min(limit, budget) },
+        { ...options, signal },
+        true,
+      );
+      checkDeadline();
+      budget -= result.bytes.length;
+      return result;
+    } catch (error) {
+      checkDeadline();
+      if (error instanceof Error && timedOut(error))
+        throw articleTimeout(stage);
+      throw error;
+    }
+  }
+  const listing = (
+    await read(
+      'NCBI version list',
+      '?list-type=2&prefix=' + id + '.&delimiter=%2F&max-keys=2',
+      4096,
+    )
+  ).bytes.toString('utf8');
+  const versions = [
+    ...listing.matchAll(
+      /<CommonPrefixes><Prefix>(PMC[1-9]\d*\.([1-9]\d{0,5}))\/<\/Prefix><\/CommonPrefixes>/g,
+    ),
+  ];
+  const version = versions[0]?.[1];
+  if (
+    !version?.startsWith(id + '.') ||
+    versions.length !== 1 ||
+    !listing.includes('<KeyCount>1</KeyCount>') ||
+    !listing.includes('<IsTruncated>false</IsTruncated>')
+  )
+    throw new Error('No unambiguous NCBI archive version for this article.');
+  const key = version + '/' + version;
+  const metadata = (await read('NCBI metadata', key + '.json', 131072)).bytes;
+  const record = z
+    .object({
+      pmcid: z.literal(id),
+      version: z.literal(Number(versions[0]![2])),
+      is_pmc_openaccess: z.literal(true),
+      is_retracted: z.literal(false),
+      license_code: z.enum(['CC BY', 'CC BY-SA', 'CC0', 'CC BY-ND']),
+      xml_url: z.string(),
+    })
+    .safeParse(JSON.parse(metadata.toString('utf8')));
+  const objectName = 's3://pmc-oa-opendata/' + key + '.xml?md5=';
+  if (
+    !record.success ||
+    !record.data.xml_url.startsWith(objectName) ||
+    !/^[a-f0-9]{32}$/.test(record.data.xml_url.slice(objectName.length))
+  )
+    throw new Error('NCBI archive metadata does not authorize this article.');
+  const result = await read('NCBI XML', key + '.xml', budget);
+  // MD5 is the archive's transport checksum. Evidence identity uses SHA-256.
+  if (
+    createHash('md5').update(result.bytes).digest('hex') !==
+    record.data.xml_url.slice(objectName.length)
+  )
+    throw new Error('NCBI archive article checksum mismatch.');
+  const retained = archive.writeRaw(metadata);
+  return {
+    ...result,
+    pmcArchive: {
+      download_url: root + key + '.xml',
+      pmcid_version: version,
+      license_code: record.data.license_code,
+      metadata_url: root + key + '.json',
+      metadata_sha256: retained.raw_sha256,
+      metadata_ref: retained.raw_ref,
+      original_http_status,
+    },
+  };
+}
+
 export async function acquireDamageEvidence(
   archive: DamageEvidenceArchive,
   input: AcquisitionRequest,
   options: AcquireDamageEvidenceOptions,
 ): Promise<DamageEvidenceAcquisition> {
-  const request = acquisitionRequestSchema.parse(input),
-    source = options.source ?? damageEvidenceSource(request.source_id);
-  if (source.id !== request.source_id)
+  const request = acquisitionRequestSchema.parse(input);
+  if (options.source && options.source.id !== request.source_id)
     throw new Error('Source override does not match request.');
+  const source =
+    options.source &&
+    !isAmbientOriginal(request.source_id) &&
+    !malaysia2015Sources.some((item) => item.id === request.source_id)
+      ? options.source
+      : damageEvidenceSource(request.source_id, options.malaysia2015Edition);
   if (source.kind === 'access_gap')
     throw new Error(source.access_requirements.join(' '));
   const url = damageEvidenceRequestUrl(source, request.selection),
     now = options.now ?? (() => new Date());
   const provider = new URL(url).hostname;
+  const { malaysia2015Directory, koplitz2016Directory } = options;
+  const local =
+    source.parser_version === malaysia2015Parser &&
+    malaysia2015Directory !== undefined
+      ? () => localMalaysia2015(source, malaysia2015Directory, options.signal)
+      : koplitz2016Directory !== undefined &&
+          koplitzSources.some((item) => item.url === url)
+        ? () =>
+            download(url, source, {
+              ...options,
+              fetch: koplitzOfflineFetch(koplitz2016Directory),
+            })
+        : localAmbientReader(url, options, options.signal);
   return serialized(`${archive.throttleRoot}:${provider}`, async () => {
     const started = now().toISOString();
     const attempt: AcquisitionAttempt = {
@@ -518,31 +818,40 @@ export async function acquireDamageEvidence(
     };
     try {
       options.signal.throwIfAborted();
-      const wait = Math.max(
-        0,
-        archive.throttleTime(provider) - now().getTime(),
-      );
+      const wait = local
+        ? 0
+        : Math.max(0, archive.throttleTime(provider) - now().getTime());
       if (wait)
         await (
           options.sleep ??
           ((milliseconds, signal) => delay(milliseconds, undefined, { signal }))
         )(wait, options.signal);
       options.signal.throwIfAborted();
-      archive.reserveThrottle(
-        provider,
-        now().getTime() + source.minimum_request_interval_ms,
-      );
-      const { response, bytes, redirects } = await download(
-        url,
-        source,
-        options,
-      );
-      attempt.http_status = response.status;
-      const raw = archive.writeRaw(bytes);
+      if (!local)
+        archive.reserveThrottle(
+          provider,
+          now().getTime() + source.minimum_request_interval_ms,
+        );
+      const fetched: Download | Awaited<ReturnType<typeof localMalaysia2015>> =
+        local
+          ? await local()
+          : await downloadSource(url, source, options, archive, now);
+      const { response, bytes, redirects } = fetched;
+      const pmcArchive =
+        'pmcArchive' in fetched ? fetched.pmcArchive : undefined;
+      options.signal.throwIfAborted();
+      attempt.http_status = local ? null : response.status;
       let normalized: ReturnType<typeof normalizeDamageEvidence>;
       try {
-        normalized = normalizeDamageEvidence(source, bytes, request.selection);
+        normalized = pmcArchive
+          ? normalizeEuropePmc(
+              europePmcId(url)!,
+              bytes,
+              pmcArchive.pmcid_version,
+            )
+          : normalizeDamageEvidence(source, bytes, request.selection);
       } catch (error) {
+        if (source.parser_version === malaysia2015Parser) throw error;
         normalized = {
           values: [],
           excerpt: null,
@@ -551,11 +860,22 @@ export async function acquireDamageEvidence(
           ],
         };
       }
+      if (pmcArchive && !normalized.excerpt)
+        throw new Error(
+          'NCBI archive article ID, version or original body mismatch.',
+        );
+      const raw = archive.writeRaw(bytes);
       const captureId = evidenceSha256(
         JSON.stringify({
           request_key: attempt.request_key,
           raw_sha256: raw.raw_sha256,
           parser_version: source.parser_version,
+          ...(pmcArchive
+            ? {
+                download_url: pmcArchive.download_url,
+                metadata_sha256: pmcArchive.metadata_sha256,
+              }
+            : {}),
         }),
       );
       const previous = archive.latest(request);
@@ -568,6 +888,7 @@ export async function acquireDamageEvidence(
         source_url: url,
         parser_version: source.parser_version,
         source_version: {
+          ...(pmcArchive ? { pmc_archive: pmcArchive } : {}),
           etag: response.headers.get('etag'),
           last_modified: response.headers.get('last-modified'),
         },
@@ -576,7 +897,10 @@ export async function acquireDamageEvidence(
         media_type:
           response.headers.get('content-type') ?? 'application/octet-stream',
         redirect_chain: redirects,
-        document_published_at: null,
+        document_published_at:
+          source.parser_version === koplitzParser && normalized.excerpt
+            ? koplitzPublished
+            : null,
         observation_period: normalized.values.length
           ? {
               start: normalized.values.reduce(
@@ -618,6 +942,15 @@ export async function acquireDamageEvidence(
           : attempt.http_status;
       attempt.error = error instanceof Error ? error.message : String(error);
       archive.saveAttempt(attempt);
+      // The per-source timer can expire with the overall task still healthy.
+      // Native TimeoutError carries a numeric DOM code, which callers could
+      // mistake for a task-level failure. Keep real cancellation terminal.
+      if (
+        !options.signal.aborted &&
+        error instanceof DOMException &&
+        error.name === 'TimeoutError'
+      )
+        throw new Error('Source download timed out.', { cause: error });
       throw error;
     }
   });

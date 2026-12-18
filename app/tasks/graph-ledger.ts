@@ -79,6 +79,7 @@ const conflict = (code: string, message: string): never => {
 
 /** Durable delivery and receipts only; graph nodes own routing and dependency selection. */
 export class GraphLedger {
+  private readonly pendingJob;
   constructor(
     private readonly db: DatabaseSync,
     private readonly atomic: <T>(operation: () => T) => T,
@@ -94,6 +95,9 @@ export class GraphLedger {
       CREATE TABLE IF NOT EXISTS graph_effect_receipts(operation_id TEXT PRIMARY KEY,body TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS legacy_checkpoint_archive(run_id TEXT PRIMARY KEY,body TEXT NOT NULL);
     `);
+    this.pendingJob = db.prepare(
+      "SELECT 1 FROM graph_jobs WHERE status='pending' LIMIT 1",
+    );
   }
   transaction<T>(operation: () => T): T {
     return this.atomic(operation);
@@ -169,6 +173,9 @@ export class GraphLedger {
     ).map(parse<GraphJob>);
   }
   claim(owner: string, excludedThreads: string[] = []): GraphJob | undefined {
+    // Probe the live delivery index before acquiring a write transaction.
+    // A positive result never substitutes for selecting the job under lock.
+    if (!this.pendingJob.get()) return undefined;
     return this.atomic(() => {
       const row = (
         this.db

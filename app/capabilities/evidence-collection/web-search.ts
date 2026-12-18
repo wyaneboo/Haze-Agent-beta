@@ -10,6 +10,10 @@ import {
 } from '../../contracts/web-search.js';
 import type { FetchedBytes } from '../../adapters/haze-sources/http.js';
 import {
+  europePmcResults,
+  fetchEuropePmcSearch,
+} from '../../adapters/haze-sources/europe-pmc.js';
+import {
   fetchTavilySearch,
   type TavilySearchRequest,
 } from '../../adapters/haze-sources/tavily.js';
@@ -185,8 +189,18 @@ export function createWebSearchTools(
           );
 
         const apiKey = options.env?.TAVILY_API_KEY?.trim();
+        const literature = request.catalog === 'europepmc';
+        if (
+          literature &&
+          (mode !== 'live' ||
+            options.env?.HAZE_RESEARCH_LITERATURE !== 'europepmc' ||
+            options.search)
+        )
+          throw new WebSearchUnavailableError(
+            'Europe PMC requires an enabled live research catalogue.',
+          );
         // Checked before any request so a misconfigured run never spends an attempt.
-        if (!options.search && !apiKey)
+        if (!literature && !options.search && !apiKey)
           throw new WebSearchUnavailableError(
             'TAVILY_API_KEY is required for live web search.',
           );
@@ -212,9 +226,28 @@ export function createWebSearchTools(
 
         let fetched: FetchedBytes;
         try {
-          fetched = options.search
-            ? await options.search(upstreamRequest, context.signal)
-            : await fetchTavilySearch(apiKey!, upstreamRequest, context.signal);
+          fetched = literature
+            ? await fetchEuropePmcSearch(
+                request,
+                context.signal,
+                Date.parse(context.deadline),
+                request.catalog_after
+                  ? context.inputs.find(
+                      (a) =>
+                        a.id === request.catalog_after?.id &&
+                        a.identity.principal === context.identity.principal &&
+                        a.identity.workspace === context.identity.workspace,
+                    )
+                  : undefined,
+              )
+            : options.search
+              ? await options.search(upstreamRequest, context.signal)
+              : await fetchTavilySearch(
+                  apiKey!,
+                  upstreamRequest,
+                  context.signal,
+                  Date.parse(context.deadline),
+                );
         } catch (error) {
           throw new Error(`Web search failed: ${redact(error, apiKey)}`, {
             cause: error,
@@ -229,7 +262,9 @@ export function createWebSearchTools(
         let parsed: z.infer<typeof upstreamSchema>;
         try {
           parsed = upstreamSchema.parse(
-            JSON.parse(fetched.raw.toString('utf8')),
+            literature
+              ? { results: europePmcResults(fetched.raw) }
+              : JSON.parse(fetched.raw.toString('utf8')),
           );
         } catch (error) {
           throw new Error(
@@ -259,7 +294,7 @@ export function createWebSearchTools(
           schema_version: 'haze.websearch.capture.v1',
           mode,
           evidence_origin: 'external_source',
-          provider: 'tavily',
+          provider: literature ? 'europepmc' : 'tavily',
           query: request.query,
           retrieved_at: fetched.retrievedAt,
           response_sha256: fetched.sha256,

@@ -61,6 +61,8 @@ export type AcquisitionRequest = z.infer<typeof acquisitionRequestSchema>;
 export type EvidenceStage = z.infer<typeof evidenceStageSchema>;
 
 export interface EvidenceSourceDefinition {
+  /** Set only by the host after validating a retained open-access catalog result. */
+  pmc_archive_eligible?: true;
   id: string;
   kind: 'numerical' | 'document' | 'access_gap';
   title: string;
@@ -109,7 +111,19 @@ export interface EvidenceCapture {
   request: AcquisitionRequest;
   source_url: string;
   parser_version: string;
-  source_version: { etag: string | null; last_modified: string | null };
+  source_version: {
+    etag: string | null;
+    last_modified: string | null;
+    pmc_archive?: {
+      download_url: string;
+      pmcid_version: string;
+      license_code: string;
+      metadata_url: string;
+      metadata_sha256: string;
+      metadata_ref: string;
+      original_http_status: number | null;
+    };
+  };
   retrieved_at: string;
   raw_ref: string;
   raw_sha256: string;

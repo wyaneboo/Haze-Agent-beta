@@ -1,0 +1,26 @@
+{
+  "scope": "Regional fire PM2.5 emissions during August to October 2015",
+  "scenario": "Prior peatland restoration under the National Parks assumptions",
+  "sources": {
+    "study": {
+      "page": 4,
+      "sha256": "7fb5580161a45f9a4759a8876081dc0405d4ed0daa66bb8793b8844a5dc53f86",
+      "reported_percent": 24,
+      "baseline_Tg": "9.45",
+      "restoration_Tg": "7.27",
+      "national_parks_percent_page_5": 23
+    },
+    "thesis": {
+      "page": 148,
+      "sha256": "0b4d45780fab4f9f566c9228e8164e9bef2361ee7771f5d34fc4266fa1286b2f",
+      "reported_percent": 24,
+      "baseline_Tg": "9.45",
+      "restoration_Tg": "7.27"
+    }
+  },
+  "calculated_percent": "23.0688",
+  "rounding_bounds_percent": ["22.9751", "23.1623"],
+  "reported_whole_percent_compatible_with_nearest_rounding": false,
+  "status": "review_required",
+  "limit": "Published arithmetic only. No raw inventory reconstruction, exposure estimate or Malaysian health effect follows from this comparison."
+}

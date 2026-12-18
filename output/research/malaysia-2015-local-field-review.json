@@ -1,0 +1,429 @@
+{
+  "manager": "qwen2.5:1.5b",
+  "tasks": [
+    {
+      "investigation": "ab3a7956-82bb-4825-b1ac-bfd6d5043320",
+      "question": "How could Malaysia have reduced health losses from haze in 2015?",
+      "task": "6e029c05-388a-477d-a18b-43c8c9e6301c",
+      "status": "completed",
+      "charged": {
+        "model_calls": 3,
+        "tool_calls": 5,
+        "searches": 0
+      },
+      "routeId": "route-997d68dac7a696c44771076b9de759ae53143de90be31ae5a4c406c28525e615",
+      "decisions": [
+        "apply_plan",
+        "inspect",
+        "finalize"
+      ],
+      "tokens": [
+        {
+          "input": 4594,
+          "output": 429
+        },
+        {
+          "input": 5215,
+          "output": 165
+        },
+        {
+          "input": 5326,
+          "output": 341
+        }
+      ],
+      "publishedAnswer": "Malaysia · August to October 2015 haze · modeled health losses in 2015 USD\n- Kiely et al. estimated about USD 1.3 billion in losses. With 2.49 million hectares already restored in Sumatra and Kalimantan, about USD 980 million would remain.\n- The Malaysia segment of Figure 5 suggests about USD 320 million avoided. The approximate 24.6% reduction meets the 10% numerical target on the central estimate alone.\n- Varying each measured span by one pixel and the rounded baseline by USD 50 million gives about 23.2% to 26.4%. This checks chart precision only. Both ends meet the target.\n- Using the 2017 Health Facts final 2015 population, the per-resident figures are USD 41.69 before restoration, USD 31.42 with restoration and USD 10.26 avoided. Each is rounded independently.\n- The paper values lost healthy life. These amounts do not measure realized savings or deaths.\n- Independent expert assessment of this Malaysia-specific application and a paired uncertainty estimate are missing. No operational recommendation is issued.\n\nSources\n- [E1] damage.evidence.capture\n- [E2] damage.evidence.capture\n- [E3] damage.evidence.capture\n- [E4] damage.evidence.capture\n- [E5] damage.evidence.capture\n\nLimitations\n- Annualized fire PM2.5 exposure represents long-term health loss, including disability. The baseline includes fires outside Indonesia.\n- The 2015 USD 4,710 value per DALY was transferred from Indonesia. It may understate Malaysian losses.\n- Restoration was simulated using protected areas as a proxy. Actual fire risk could differ.\n- Figure 5 supports an approximate value only. No Malaysia-specific paired uncertainty interval was published.\n- The population release affects only the supplementary per-resident calculation. The study used gridded population.\n- Reference 97 names GPWv4 Population Count, but its DOI (10.7927/H4NP22DQ) identifies Population Density. Confirm which grid was used and how people per cell were calculated before reconstructing the effect.\n- The review checks the calculation or records a gap. It grants no human qualification or operational authority."
+    },
+    {
+      "investigation": "f3c3fe71-40d9-446c-bb1d-aa1b1f989f24",
+      "question": "How could Malaysia have reduced haze-related hospital admissions during historical haze episodes? Identify an episode supported by original evidence and compare feasible interventions.",
+      "task": "08f08f06-dcd6-4db8-806d-9d364f53b6b2",
+      "status": "completed",
+      "charged": {
+        "model_calls": 3,
+        "tool_calls": 3,
+        "searches": 1
+      },
+      "routeId": "route-997d68dac7a696c44771076b9de759ae53143de90be31ae5a4c406c28525e615",
+      "decisions": [
+        "apply_plan",
+        "wait",
+        "finalize"
+      ],
+      "tokens": [
+        {
+          "input": 4377,
+          "output": 324
+        },
+        {
+          "input": 4842,
+          "output": 145
+        },
+        {
+          "input": 5400,
+          "output": 225
+        }
+      ],
+      "publishedAnswer": "Historical evidence gap\n- Specify the occurrence period for illness cases as a single year, month and year, or exact date in YYYY-MM-DD format. Keep a daily comparison on that day.\n- Match a published estimate of illness cases to the requested attribution and usual management, or reconstruct it from reviewed inputs.\n- Missing local context for independent calculation — population, ambient pm25.\n- Verify the reference exposure, applicable response method and its independent reconstruction.\n- Check a matched intervention, its reach, uptake, costs and effect or paired residuals.\n- A current human review is required for scientific qualification.\n\nLimitations\n- The review checks the calculation or records a gap. It grants no human qualification or operational authority."
+    },
+    {
+      "investigation": "890eed82-bebf-4507-a5a2-cb0af96a81d0",
+      "question": "Check independent evidence on uncertainty and feasibility for peatland restoration. How could Malaysia have reduced health losses from haze in 2015?",
+      "task": "20e809e2-0d43-4c06-91a4-e30eadab8a2e",
+      "status": "completed",
+      "charged": {
+        "model_calls": 4,
+        "tool_calls": 6,
+        "searches": 2
+      },
+      "routeId": "route-997d68dac7a696c44771076b9de759ae53143de90be31ae5a4c406c28525e615",
+      "decisions": [
+        "apply_plan",
+        "inspect",
+        "wait",
+        "finalize"
+      ],
+      "tokens": [
+        {
+          "input": 4676,
+          "output": 406
+        },
+        {
+          "input": 5312,
+          "output": 147
+        },
+        {
+          "input": 5378,
+          "output": 141
+        },
+        {
+          "input": 5671,
+          "output": 237
+        }
+      ],
+      "publishedAnswer": "Historical evidence gap\n- Marlier et al. (Table 1) projected Malaysian mortality for 2020–2029. Historical weather inputs cannot establish an intervention effect in 2015.\n- PMC11087581 · Mentions Sumatra · Check the feasibility of canal blocks. Check how long water levels take to recover and whether this affects fire risk. This study cannot establish the change in Malaysian health losses in 2015.\n- PMC7749744 · Mentions Kalimantan and Sumatra · Check the feasibility of canal blocks. Ask which landholders would participate and how to protect their livelihoods. This study cannot establish the change in Malaysian health losses in 2015.\n- PMC8639972 is the publication already used in the comparison. Its catalogue entry cannot provide independent confirmation.\n- Check peatland restoration against the same population and year. Obtain paired uncertainty for monetary health losses from haze in 2015 USD and verify whether the proposed change could be implemented.\n- Match a published estimate of monetary health losses from haze in 2015 USD to the requested attribution and usual management, or reconstruct it from reviewed inputs.\n- Missing local context for independent calculation — population, ambient pm25.\n- Verify the reference exposure, applicable response method and its independent reconstruction.\n\nLimitations\n- The review checks the calculation or records a gap. It grants no human qualification or operational authority."
+    }
+  ],
+  "scope": "Isolated local Ollama Manager with a constrained response grammar, registered originals and real Europe PMC retrieval. No human approval or operational authority.",
+  "started": "2026-12-17T22:31:09.203Z",
+  "finished": "2026-12-17T22:33:54.994Z",
+  "state": "stopped",
+  "comparison": "ab3a7956-82bb-4825-b1ac-bfd6d5043320",
+  "study": "890eed82-bebf-4507-a5a2-cb0af96a81d0",
+  "assessment": {
+    "baselineUSD": 1300000000,
+    "remainingUSD": 980000000,
+    "avoidedUSD": 320000000,
+    "reductionPercent": 24.615384615384617,
+    "precision": {
+      "method": "chart-resolution.v1",
+      "study": {
+        "segment": 40,
+        "scale": 498
+      },
+      "thesis": {
+        "segment": 18,
+        "scale": 219
+      },
+      "rangeOverlap": true,
+      "lowerPercent": 23.157425963037184,
+      "upperPercent": 26.398390342052313,
+      "outcome": "above"
+    },
+    "population": 31186100,
+    "edition": 2017,
+    "perResidentUSD": {
+      "baseline": "41.69",
+      "remaining": "31.42",
+      "avoided": "10.26"
+    },
+    "sourceIds": {
+      "study": "a72a7d4b-7003-4806-9831-db6b492746a8",
+      "supplement": "2a5efbb0-0e06-46be-8191-683a1b671ada",
+      "review": "710bf1c2-bd0b-489d-92f0-68399dc393c5",
+      "thesis": "3e3b74c6-66b7-443b-befe-0d16e9055f7e",
+      "population": "82e81972-199a-45d8-9600-15d415d8f656"
+    },
+    "scientificallyQualified": false,
+    "limitations": [
+      "Annualized fire PM2.5 exposure represents long-term health loss, including disability. The baseline includes fires outside Indonesia.",
+      "The 2015 USD 4,710 value per DALY was transferred from Indonesia. It may understate Malaysian losses.",
+      "Restoration was simulated using protected areas as a proxy. Actual fire risk could differ.",
+      "Figure 5 supports an approximate value only. No Malaysia-specific paired uncertainty interval was published.",
+      "The population release affects only the supplementary per-resident calculation. The study used gridded population.",
+      "Reference 97 names GPWv4 Population Count, but its DOI (10.7927/H4NP22DQ) identifies Population Density. Confirm which grid was used and how people per cell were calculated before reconstructing the effect."
+    ]
+  },
+  "checks": [
+    {
+      "action": "Screen evidence · epidemiology",
+      "result": "The study values annualized health loss in DALYs, including disability. A Malaysian death count cannot be recovered from the regional totals.",
+      "rationale": "Check the conditional estimate against the registered sources. Scientific review remains open.",
+      "sources": [
+        "f47259bf-a5ab-4c4e-a1c1-9d6b590803cf",
+        "a72a7d4b-7003-4806-9831-db6b492746a8",
+        "2a5efbb0-0e06-46be-8191-683a1b671ada"
+      ]
+    },
+    {
+      "action": "Screen evidence · economics",
+      "result": "The 2017 population release gives USD 10.26 avoided per resident. The national total uses a transferred Indonesian value per DALY. Its applicability to Malaysia needs review.",
+      "rationale": "Check the conditional estimate against the registered sources. Scientific review remains open.",
+      "sources": [
+        "69c0c03e-66a0-4daf-a1b5-7e2cdcab2e04",
+        "a72a7d4b-7003-4806-9831-db6b492746a8",
+        "2a5efbb0-0e06-46be-8191-683a1b671ada",
+        "82e81972-199a-45d8-9600-15d415d8f656"
+      ]
+    },
+    {
+      "action": "Screen evidence · statistics",
+      "result": "Figure 5 supports about USD 320 million avoided after rounding. Chart precision does not establish paired uncertainty for Malaysia.",
+      "rationale": "Check the conditional estimate against the registered sources. Scientific review remains open.",
+      "sources": [
+        "cb7ef9d1-d49e-41b8-bcaf-3fff049d38b9",
+        "a72a7d4b-7003-4806-9831-db6b492746a8",
+        "3e3b74c6-66b7-443b-befe-0d16e9055f7e"
+      ]
+    },
+    {
+      "action": "Screen evidence · red-team",
+      "result": "Restoration in Indonesia uses protected areas as a proxy. Verify actual fire risk and the population grid before applying the result to Malaysia.",
+      "rationale": "Check the conditional estimate against the registered sources. Scientific review remains open.",
+      "sources": [
+        "20ca567f-15fd-4317-9a27-15557a9e309e",
+        "a72a7d4b-7003-4806-9831-db6b492746a8",
+        "710bf1c2-bd0b-489d-92f0-68399dc393c5"
+      ]
+    }
+  ],
+  "searches": [
+    {
+      "query": "Malaysia 2015 health losses from haze interventions peatland restoration uncertainty sensitivity analysis",
+      "retrieved": "2026-12-17T22:32:27.611Z",
+      "sha256": "f232d3446dcbfa506fd2587872df76a9baa2a12cf9ada1ce9c69a760cf98ec52",
+      "count": 3,
+      "articles": [
+        "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC8639972/fullTextXML",
+        "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC9477317/fullTextXML",
+        "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC7007093/fullTextXML"
+      ]
+    },
+    {
+      "query": "Malaysia 2015 peatland restoration feasibility in Sumatra and Kalimantan",
+      "retrieved": "2026-12-17T22:33:31.172Z",
+      "sha256": "1f00469a23eb26e81b8cf9faf404e6ba9bc8ff8cb6cb55f1b405f67ba2b40a12",
+      "count": 2,
+      "articles": [
+        "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC11087581/fullTextXML",
+        "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC7749744/fullTextXML"
+      ]
+    }
+  ],
+  "implementation": [
+    {
+      "sourceId": "f51e8e0a-b01f-4c4e-a294-24811d8f2a11",
+      "reason": "PMC11087581 · Mentions Sumatra · Check the feasibility of canal blocks. Check how long water levels take to recover and whether this affects fire risk. This study cannot establish the change in Malaysian health losses in 2015.",
+      "url": "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC11087581/fullTextXML",
+      "rawHash": "423f2a7415e079632e06541ca4212893749b0c00843444be668e400300952d9f"
+    },
+    {
+      "sourceId": "87c030d5-2edb-4ddf-9166-5c9ec02d0f10",
+      "reason": "PMC7749744 · Mentions Kalimantan and Sumatra · Check the feasibility of canal blocks. Ask which landholders would participate and how to protect their livelihoods. This study cannot establish the change in Malaysian health losses in 2015.",
+      "url": "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC7749744/fullTextXML",
+      "rawHash": "5791c9d86877d2cf18bb08645f47bc0f79e5e64bae818574dba1148dd04360b3"
+    }
+  ],
+  "screening": [
+    {
+      "action": "Check the original publication for PMC9477317",
+      "rationale": "Check the requested outcome in an original passage before matching an estimate.",
+      "result": "The retrieved material did not fill the selected evidence gap.",
+      "sources": [
+        "1aea029e-e739-47e1-b6c7-4e414a1eca99",
+        "bddf6e4e-f434-42d5-a557-d486f6784ceb"
+      ]
+    },
+    {
+      "action": "Check the original publication for PMC7007093",
+      "rationale": "Check the requested outcome in an original passage before matching an estimate.",
+      "result": "Marlier et al. (Table 1) projected Malaysian mortality for 2020–2029. Historical weather inputs cannot establish an intervention effect in 2015.",
+      "sources": [
+        "1aea029e-e739-47e1-b6c7-4e414a1eca99",
+        "02e387ca-f8ca-4c43-93e2-77501417a7a1"
+      ]
+    },
+    {
+      "action": "Check how peatland rewetting worked in Sumatra and Kalimantan",
+      "rationale": "The Malaysian comparison uses protected areas as a proxy. Inspect field studies for feasibility separately from the health loss calculation.",
+      "result": "2 search results. Check original sources before drawing conclusions.",
+      "sources": [
+        "1aea029e-e739-47e1-b6c7-4e414a1eca99",
+        "74116cbd-c288-4ef9-a0fa-8970e9504e6a"
+      ]
+    },
+    {
+      "action": "Check the original publication for PMC11087581",
+      "rationale": "Look for a feasible intervention in an original study.",
+      "result": "PMC11087581 · Mentions Sumatra · Check the feasibility of canal blocks. Check how long water levels take to recover and whether this affects fire risk. This study cannot establish the change in Malaysian health losses in 2015.",
+      "sources": [
+        "74116cbd-c288-4ef9-a0fa-8970e9504e6a",
+        "f51e8e0a-b01f-4c4e-a294-24811d8f2a11"
+      ]
+    },
+    {
+      "action": "Check the original publication for PMC7749744",
+      "rationale": "A discovery link needs a readable original passage.",
+      "result": "PMC7749744 · Mentions Kalimantan and Sumatra · Check the feasibility of canal blocks. Ask which landholders would participate and how to protect their livelihoods. This study cannot establish the change in Malaysian health losses in 2015.",
+      "sources": [
+        "74116cbd-c288-4ef9-a0fa-8970e9504e6a",
+        "87c030d5-2edb-4ddf-9166-5c9ec02d0f10"
+      ]
+    },
+    {
+      "action": "Check evidence coverage",
+      "result": "5 discovery links, 4 retained documents and 0 matched context fields.",
+      "rationale": "Numerical methods are gated pending historical validation.",
+      "sources": [
+        "1aea029e-e739-47e1-b6c7-4e414a1eca99",
+        "bddf6e4e-f434-42d5-a557-d486f6784ceb",
+        "02e387ca-f8ca-4c43-93e2-77501417a7a1",
+        "74116cbd-c288-4ef9-a0fa-8970e9504e6a",
+        "f51e8e0a-b01f-4c4e-a294-24811d8f2a11",
+        "87c030d5-2edb-4ddf-9166-5c9ec02d0f10",
+        "5721081d-2dd2-4985-9ba0-f838bdb7466a"
+      ]
+    },
+    {
+      "action": "Screen evidence · epidemiology",
+      "result": "No reported quantity was matched to the requested outcome and population.",
+      "rationale": "Check the exploratory evidence before scoring. This automated check leaves scientific review open.",
+      "sources": [
+        "a9b94e66-1972-4bbb-b073-6c251a6ad4e1"
+      ]
+    },
+    {
+      "action": "Screen evidence · statistics",
+      "result": "No matching pair of reported arms was established. Require paired uncertainty for the difference. No independently matched quantities were available for monetary health losses from haze in 2015 USD.",
+      "rationale": "Check the exploratory evidence before scoring. This automated check leaves scientific review open.",
+      "sources": [
+        "7ed2b0b9-bee3-4d8a-82de-7041bd90dd40"
+      ]
+    },
+    {
+      "action": "Screen evidence · red-team",
+      "result": "The search did not establish a matching intervention effect for peatland restoration. Check feasibility, harms and competing explanations before using the published scenario.",
+      "rationale": "Check the exploratory evidence before scoring. This automated check leaves scientific review open.",
+      "sources": [
+        "5a4f7189-07df-4dfc-be4a-f109b38b117b"
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "id": "1aea029e-e739-47e1-b6c7-4e414a1eca99",
+      "version": 1,
+      "sha256": "ed7431ebbb55ebf2b972e47e94adbac9c5e3dce6b45da2773a05ebd603c64f5f",
+      "locator": "artifact:1aea029e-e739-47e1-b6c7-4e414a1eca99",
+      "validated": false,
+      "synthetic": false
+    },
+    {
+      "id": "bddf6e4e-f434-42d5-a557-d486f6784ceb",
+      "version": 1,
+      "sha256": "4b06f370fc2cf72aac4c7dca9c07f5856e5f59e39374832fe44809bf55c00da0",
+      "locator": "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC9477317/fullTextXML",
+      "validated": false,
+      "synthetic": false,
+      "parser": "europe-pmc-jats.v2",
+      "retrieved": "2026-12-17T22:32:53.007Z",
+      "published": null,
+      "rawHash": "e371f5a7240a2a20ecdaebb3ce0dcb3a2282131df5216b9689a3adb07389b201"
+    },
+    {
+      "id": "02e387ca-f8ca-4c43-93e2-77501417a7a1",
+      "version": 1,
+      "sha256": "d569451f0063df44ce8e5df12fc3b9a367bc76b08012e3858ceed21299021a5e",
+      "locator": "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC7007093/fullTextXML",
+      "validated": false,
+      "synthetic": false,
+      "parser": "europe-pmc-jats.v2",
+      "retrieved": "2026-12-17T22:33:30.180Z",
+      "published": null,
+      "rawHash": "78740340bce5f0d76e2bc816b16f429c851bf2139db1d2a04a52d7a9b7024f88",
+      "archive": {
+        "download_url": "https://pmc-oa-opendata.s3.amazonaws.com/PMC7007093.1/PMC7007093.1.xml",
+        "pmcid_version": "PMC7007093.1",
+        "metadata_url": "https://pmc-oa-opendata.s3.amazonaws.com/PMC7007093.1/PMC7007093.1.json",
+        "license_code": "CC BY",
+        "metadata_sha256": "1ffa625e9da1e984f46ada09f07a26a5bc487259d3c232edbb8acd2080d96c09"
+      }
+    },
+    {
+      "id": "74116cbd-c288-4ef9-a0fa-8970e9504e6a",
+      "version": 1,
+      "sha256": "39118b8777d18e7ddb8fcb9ed670798e63caf10d48b5de94c1918ea8c727b228",
+      "locator": "artifact:74116cbd-c288-4ef9-a0fa-8970e9504e6a",
+      "validated": false,
+      "synthetic": false
+    },
+    {
+      "id": "f51e8e0a-b01f-4c4e-a294-24811d8f2a11",
+      "version": 1,
+      "sha256": "1fa771ad63058b05d8c5a746c1e692d980bd45ab07257b5d2171b7cbda82bff5",
+      "locator": "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC11087581/fullTextXML",
+      "validated": false,
+      "synthetic": false,
+      "parser": "europe-pmc-jats.v2",
+      "retrieved": "2026-12-17T22:33:37.830Z",
+      "published": null,
+      "rawHash": "423f2a7415e079632e06541ca4212893749b0c00843444be668e400300952d9f",
+      "archive": {
+        "download_url": "https://pmc-oa-opendata.s3.amazonaws.com/PMC11087581.1/PMC11087581.1.xml",
+        "pmcid_version": "PMC11087581.1",
+        "metadata_url": "https://pmc-oa-opendata.s3.amazonaws.com/PMC11087581.1/PMC11087581.1.json",
+        "license_code": "CC BY",
+        "metadata_sha256": "69007fffae955483a097b9b82ed61662efca235354a96f11e1bfb70cf9fc8c8f"
+      }
+    },
+    {
+      "id": "87c030d5-2edb-4ddf-9166-5c9ec02d0f10",
+      "version": 1,
+      "sha256": "5fa1e679cf5b2c34b7d876329afa99823cf2437322dc387a3fb141e0e5117f7e",
+      "locator": "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC7749744/fullTextXML",
+      "validated": false,
+      "synthetic": false,
+      "parser": "europe-pmc-jats.v2",
+      "retrieved": "2026-12-17T22:33:41.273Z",
+      "published": null,
+      "rawHash": "5791c9d86877d2cf18bb08645f47bc0f79e5e64bae818574dba1148dd04360b3",
+      "archive": {
+        "download_url": "https://pmc-oa-opendata.s3.amazonaws.com/PMC7749744.1/PMC7749744.1.xml",
+        "pmcid_version": "PMC7749744.1",
+        "metadata_url": "https://pmc-oa-opendata.s3.amazonaws.com/PMC7749744.1/PMC7749744.1.json",
+        "license_code": "CC BY",
+        "metadata_sha256": "e3934b1df0b44e39acc908f0cf8e89f0125499b031da8a9259d264770483e5c3"
+      }
+    },
+    {
+      "id": "5721081d-2dd2-4985-9ba0-f838bdb7466a",
+      "version": 1,
+      "sha256": "e581858ef49ee27dcddcf6283b8654b533f953931fdfc9a2a43a8a955c6182f2",
+      "locator": "artifact:5721081d-2dd2-4985-9ba0-f838bdb7466a",
+      "validated": false,
+      "synthetic": false
+    }
+  ],
+  "gaps": [
+    "Marlier et al. (Table 1) projected Malaysian mortality for 2020–2029. Historical weather inputs cannot establish an intervention effect in 2015.",
+    "PMC11087581 · Mentions Sumatra · Check the feasibility of canal blocks. Check how long water levels take to recover and whether this affects fire risk. This study cannot establish the change in Malaysian health losses in 2015.",
+    "PMC7749744 · Mentions Kalimantan and Sumatra · Check the feasibility of canal blocks. Ask which landholders would participate and how to protect their livelihoods. This study cannot establish the change in Malaysian health losses in 2015.",
+    "PMC8639972 is the publication already used in the comparison. Its catalogue entry cannot provide independent confirmation.",
+    "Check peatland restoration against the same population and year. Obtain paired uncertainty for monetary health losses from haze in 2015 USD and verify whether the proposed change could be implemented.",
+    "Match a published estimate of monetary health losses from haze in 2015 USD to the requested attribution and usual management, or reconstruct it from reviewed inputs.",
+    "Missing local context for independent calculation — population, ambient pm25.",
+    "Verify the reference exposure, applicable response method and its independent reconstruction.",
+    "Check a matched intervention, its reach, uptake, costs and effect or paired residuals.",
+    "A current human review is required for scientific qualification."
+  ],
+  "qualified": false
+}

@@ -26,7 +26,9 @@ import {
   researchTemplates,
 } from '../../app/capabilities/research/specialists.js';
 import { assessResearch } from '../../app/capabilities/research/assessment.js';
+import { createDamageEvidenceTools } from '../../app/capabilities/damage-evidence/tools.js';
 
+const asOf = Date.parse('2026-12-17T05:00:00Z');
 const params = {
   question:
     'How could Klang have reduced workdays lost to haze in September 2019 by at least 10%?',
@@ -37,8 +39,8 @@ const params = {
   tolerancePercent: 10,
   maxIterations: 10,
   evidenceFingerprint: 'original',
-  now: 5000,
-  deadline: 305000,
+  now: asOf,
+  deadline: asOf + 300000,
   mode: 'fixture',
 };
 const research = { ...params, leads: ['prior plan'] };
@@ -72,8 +74,8 @@ it('binds a reviewed calculation to the admitted mode, settings, question and ev
     { tolerancePercent: 5 },
     { evidenceFingerprint: 'new' },
     { maxIterations: 2 },
-    { deadline: 304999 },
-    { now: 5001 },
+    { deadline: asOf + 299999 },
+    { now: asOf + 1 },
     { budgetMYR: 1 },
   ]) {
     const other = {
@@ -251,6 +253,121 @@ it('completes the registered fixture plan under runtime assignment fences with n
   }
 });
 
+it.each([
+  [
+    'Ipoh workdays lost to haze in September 2019',
+    /reference coverage requires Klang/i,
+  ],
+  [
+    params.question.replace('10%?', '10% within RM 1?'),
+    /exceeds the MYR budget/i,
+  ],
+] as const)(
+  'renders scoped limitations and never endorses held proposals for %s',
+  async (question, reason) => {
+    const directory = await mkdtemp(join(tmpdir(), 'research-limits-'));
+    const runtime = new TaskRuntime({
+      stateDirectory: directory,
+      mode: 'fixture',
+      env: {},
+      registry: createExecutionRegistry({ mode: 'fixture', env: {} }),
+    });
+    try {
+      const { task_id } = runtime.admit(
+        {
+          ...request,
+          objective: question,
+          scope: {
+            capability: 'damage-evidence-research',
+            research: { ...research, question },
+          },
+        },
+        'research-limits',
+      );
+      let task = runtime.store.read(task_id, localTaskIdentity);
+      for (
+        let i = 0;
+        i < 200 && ['queued', 'running'].includes(task.status);
+        i++
+      ) {
+        await delay(25);
+        task = runtime.store.read(task_id, localTaskIdentity);
+      }
+      expect(task.status).toBe('completed');
+      expect(task.result?.answer).toMatch(reason);
+      expect(task.result?.answer).not.toMatch(/highest potential|most robust/i);
+      expect(
+        task.result?.review.checks?.map((check) => check.verdict),
+      ).toContain('needs_review');
+    } finally {
+      await runtime.close();
+      await rm(directory, { recursive: true, force: true });
+    }
+  },
+);
+
+it.each([
+  [
+    'public_health',
+    'How could Malaysia have reduced health losses from haze in 2015?',
+  ],
+  [
+    'mortality',
+    'How could Malaysia have reduced deaths from ambient PM2.5 in 2019?',
+  ],
+])(
+  'keeps the original study review when the operator supplies a %s record',
+  (category, question) => {
+    const supplied = taskRequestSchema.parse({
+      ...request,
+      objective: question,
+      context_refs: [{ id: randomUUID(), version: 1, sha256: 'a'.repeat(64) }],
+      scope: {
+        capability: 'damage-evidence-research',
+        research: { ...research, category, question },
+      },
+    });
+    const ids = researchTemplates(supplied, 'live').map((p) => p.definition_id);
+    expect(ids).toContain('research.domain.statistics');
+    expect(ids).not.toContain('research.peatland');
+    expect(ids).not.toContain('research.ambient');
+  },
+);
+
+it.each([
+  { catalog: 'europepmc', search: { query: 'Malaysia 2015' } },
+  { episode: true, search: { query: 'Malaysia 2015' } },
+  {
+    episode: true,
+    reuse: { kind: 'discovery', investigationId: randomUUID() },
+  },
+])(
+  'keeps the dated evidence team independent of cached paper availability',
+  (extra) => {
+    const question =
+      'How could Malaysia have reduced deaths from haze in 2015?';
+    const direct = taskRequestSchema.parse({
+      ...request,
+      objective: question,
+      context_refs: [],
+      scope: {
+        capability: 'damage-evidence-research',
+        ...extra,
+        research: { ...research, category: 'mortality', question },
+      },
+    });
+    expect(
+      researchTemplates(direct, 'live')
+        .filter((p) => p.definition_id.startsWith('research.domain.'))
+        .map((p) => p.definition_id),
+    ).toEqual([
+      'research.domain.epidemiology',
+      'research.domain.statistics',
+      'research.domain.red-team',
+    ]);
+  },
+);
+
 it('gives unverified leads to live discovery only and passes the bounded numerical policy downstream', () => {
   const [discovery, ...later] = researchTemplates(request, 'live');
   expect(discovery?.input).toMatchObject({
@@ -373,18 +490,20 @@ async function execute(
   mode: ExecutionMode,
   alter?: (artifact: Artifact) => void,
   task = request,
+  evidenceTools?: ReturnType<typeof createDamageEvidenceTools>,
 ) {
   const definitions = createResearchAssignments(mode);
   const taskId = randomUUID(),
     runId = randomUUID();
-  const outputs = new Map<string, Artifact>();
+  const outputs = new Map<string, Artifact[]>();
   for (const plan of researchTemplates(task, mode)) {
     const assignmentId = randomUUID();
-    const inputs = plan.depends_on.map((key) => outputs.get(key)!);
+    const inputs = plan.depends_on.flatMap((key) => outputs.get(key)!);
     const unexpected = (): never => {
       throw new Error('Unexpected external service');
     };
-    const services: AssignmentServices = {
+    const services: AssignmentServices & { toolCards: { id: string }[] } = {
+      toolCards: evidenceTools?.map(({ id }) => ({ id })) ?? [],
       context: {
         assignmentId,
         taskId,
@@ -393,7 +512,7 @@ async function execute(
         objectiveRevision: 1,
         generation: 1,
         identity: { principal: 'test', workspace: 'local' },
-        deadline: '2026-12-17T05:00:00Z',
+        deadline: new Date(Date.now() + 300000).toISOString(),
         signal: AbortSignal.timeout(10000),
         peers: [],
         outputs: [],
@@ -425,19 +544,46 @@ async function execute(
           ...metadata,
         });
         alter?.(artifact);
-        outputs.set(plan.key, artifact);
+        outputs.set(plan.key, [...(outputs.get(plan.key) ?? []), artifact]);
         return artifact;
       },
       read: unexpected,
       inbox: unexpected,
       message: unexpected,
       question: unexpected,
-      tool: unexpected,
+      async tool(id, input) {
+        const tool = evidenceTools?.find((t) => t.id === id);
+        if (!tool) return unexpected();
+        return tool.execute(tool.inputSchema.parse(input), this.context);
+      },
     };
     if (plan.definition_id === 'damage-evidence-research.discover')
       services.save(
         'websearch.capture',
-        { results: [{ title: 'A lead' }] },
+        evidenceTools
+          ? {
+              schema_version: 'haze.websearch.capture.v1',
+              mode: 'live',
+              provider: 'tavily',
+              evidence_origin: 'external_source',
+              query: 'Klang haze 2019',
+              retrieved_at: '2026-12-17T00:00:00Z',
+              response_sha256: 'a'.repeat(64),
+              result_count: 2,
+              results: [
+                {
+                  title: 'Unsupported',
+                  url: 'https://example.com/a',
+                  snippet: 'Not a source.',
+                },
+                {
+                  title: 'Study',
+                  url: 'https://www.nature.com/articles/check',
+                  snippet: 'Unverified 99999 workdays saved.',
+                },
+              ],
+            }
+          : { results: [{ title: 'A lead' }] },
         { evidence_origin: 'external_source' },
       );
     else {
@@ -447,8 +593,90 @@ async function execute(
       await definition.execute(services);
     }
   }
-  return [...outputs.values()];
+  return [...outputs.values()].flat();
 }
+
+it('retrieves a pinned original from a permitted search lead and reports the missing matched effect', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'research-evidence-'));
+  const requested: string[] = [];
+  const tools = createDamageEvidenceTools({
+    mode: 'live',
+    archiveRoot: directory,
+    fetch: (url) => {
+      requested.push(url instanceof Request ? url.url : String(url));
+      return Promise.resolve(
+        new Response(
+          '<html><body><p>In Klang, workers used additional paid breaks to reduce exposure to haze in September 2019. No local impact evaluation was available.</p></body></html>',
+          { headers: { 'content-type': 'text/html' } },
+        ),
+      );
+    },
+  });
+  try {
+    const now = Date.now();
+    const live = taskRequestSchema.parse({
+      ...request,
+      scope: {
+        capability: 'damage-evidence-research',
+        research: { ...research, mode: 'live', now, deadline: now + 300000 },
+        search: { query: 'Klang haze September 2019' },
+      },
+    });
+    const records = await execute('live', undefined, live, tools);
+    expect(requested).toEqual(['https://www.nature.com/articles/check']);
+    const original = records.find((a) => a.kind === 'damage.evidence.capture');
+    expect(original?.content).toMatchObject({
+      capture: { source_url: requested[0] },
+    });
+    const reviewed = records.at(-1)?.content;
+    expect(reviewed).toMatchObject({
+      verified: false,
+      assessment: {
+        baseline: null,
+        highestPotential: [],
+        coverage: { discovered: 2, documents: 1 },
+        sources: expect.arrayContaining([
+          expect.objectContaining({
+            id: original?.id,
+            locator: requested[0],
+            validated: false,
+          }),
+        ]) as unknown,
+      },
+    });
+    expect(JSON.stringify(reviewed)).toMatch(/published.*lost workdays/i);
+    expect(reviewed).toMatchObject({
+      assessment: {
+        leads: [
+          {
+            sourceId: original?.id,
+            stage: 'exploratory',
+            mechanism: 'additional paid breaks',
+            question:
+              'Would additional paid breaks reduce lost workdays compared with usual management?',
+            needed: expect.arrayContaining([
+              'Local reach, participation and adverse effects.',
+            ]) as unknown,
+          },
+        ],
+      },
+    });
+    expect(
+      records.find((a) => a.kind === 'research.proposals')?.content,
+    ).toMatchObject({
+      exploratory: [
+        expect.objectContaining({
+          sourceId: original?.id,
+          stage: 'exploratory',
+        }),
+      ],
+      proposals: [],
+    });
+    expect(JSON.stringify(reviewed)).not.toContain('99999');
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
 
 it('runs fixture specialists using pinned role outputs without any model or tool calls', async () => {
   const records = await execute('fixture');

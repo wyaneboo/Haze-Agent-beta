@@ -11,6 +11,7 @@ import {
   type DamageEvidenceAcquisition,
 } from './acquisition.js';
 import { DamageEvidenceArchive, evidenceSha256 } from './archive.js';
+import type { AmbientDirectories } from './ambient-originals.js';
 import {
   acquisitionRequestSchema,
   damageEvidenceScopeSchema,
@@ -19,10 +20,19 @@ import {
 } from './contracts.js';
 import { planDamageEvidence } from './planner.js';
 import { DAMAGE_EVIDENCE_SOURCES, damageEvidenceSource } from './registry.js';
+import { malaysia2015Parser } from './malaysia-2015.js';
+import { europePmcId, pmcArchiveHost } from './europe-pmc.js';
+import { koplitzHost } from '../research/assessment/koplitz.js';
+import { europePmcResults } from '../../adapters/haze-sources/europe-pmc.js';
+import { webSearchCaptureSchema } from '../../contracts/web-search.js';
 
 export const DAMAGE_EVIDENCE_PLAN_TOOL = 'haze-damage-evidence-plan';
 export const DAMAGE_DATA_ACQUIRE_TOOL = 'haze-damage-data-acquire';
 export const DAMAGE_DOCUMENT_ACQUIRE_TOOL = 'haze-damage-document-acquire';
+export const DISCOVERED_DOCUMENT_PARSER = 'public-document-text.v2';
+export function discoveredDocumentParser(url: string) {
+  return europePmcId(url) ? 'europe-pmc-jats.v2' : DISCOVERED_DOCUMENT_PARSER;
+}
 
 export function damageEvidenceArchiveForIdentity(
   root: string,
@@ -58,20 +68,33 @@ const publicDocumentHosts = new Set([
   'www.who.int',
 ]);
 
+/** Discovery ranking and the final tool boundary share this allowlist. */
+export function approvedDocumentUrl(value: string): boolean {
+  if (europePmcId(value)) return true;
+  if (!URL.canParse(value)) return false;
+  const url = new URL(value);
+  // A registered phaseout supplement shares the bucket. Its registration
+  // cannot authorize arbitrary keys as discovered documents.
+  if (url.hostname === pmcArchiveHost || url.hostname === koplitzHost)
+    return DAMAGE_EVIDENCE_SOURCES.some(
+      (source) => source.kind === 'document' && source.endpoint === value,
+    );
+  return (
+    url.protocol === 'https:' &&
+    !url.username &&
+    !url.password &&
+    (!url.port || url.port === '443') &&
+    publicDocumentHosts.has(url.hostname)
+  );
+}
+
 function discoveredDocumentSource(
   urlString: string,
   request: AcquisitionRequest,
   context: ToolContext,
   resolveArtifact?: DamageEvidenceToolOptions['resolveArtifact'],
 ): EvidenceSourceDefinition {
-  const url = new URL(urlString);
-  if (
-    url.protocol !== 'https:' ||
-    url.username ||
-    url.password ||
-    (url.port && url.port !== '443') ||
-    !publicDocumentHosts.has(url.hostname)
-  )
+  if (!approvedDocumentUrl(urlString))
     throw new Error(
       'Discovered documents must use a registered public document host over HTTPS.',
     );
@@ -106,7 +129,45 @@ function discoveredDocumentSource(
     throw new Error(
       'The exact document URL must occur in a retained search input pinned to this assignment.',
     );
+  const eligible =
+    europePmcId(urlString) &&
+    available.some((artifact) => {
+      if (
+        artifact.kind !== 'websearch.capture' ||
+        artifact.evidence_origin !== 'external_source'
+      )
+        return false;
+      const parsed = webSearchCaptureSchema.safeParse(artifact.content);
+      if (!parsed.success) return false;
+      const lead = parsed.data;
+      if (
+        lead.mode !== 'live' ||
+        lead.provider !== 'europepmc' ||
+        lead.evidence_origin !== 'external_source' ||
+        lead.request?.catalog !== 'europepmc' ||
+        !lead.raw_response_base64
+      )
+        return false;
+      const index = lead.results.findIndex(
+        (result) => result.url === urlString,
+      );
+      const reference = lead.results[index]?.reference;
+      if (
+        !reference ||
+        reference.result_index !== index ||
+        reference.response_sha256 !== lead.response_sha256
+      )
+        return false;
+      const raw = Buffer.from(lead.raw_response_base64, 'base64');
+      if (evidenceSha256(raw) !== lead.response_sha256) return false;
+      try {
+        return europePmcResults(raw)[index]?.url === urlString;
+      } catch {
+        return false;
+      }
+    });
   return {
+    ...(eligible ? { pmc_archive_eligible: true } : {}),
     id: request.source_id,
     kind: 'document',
     title: 'Selected retained search lead',
@@ -125,7 +186,7 @@ function discoveredDocumentSource(
       resolution: 'document; observation period unverified',
     },
     units: [],
-    parser_version: 'public-document-text.v2',
+    parser_version: discoveredDocumentParser(urlString),
     access_requirements: [],
     refresh_cadence_seconds: 604_800,
     minimum_request_interval_ms: 1000,
@@ -138,8 +199,11 @@ function discoveredDocumentSource(
   };
 }
 
-export interface DamageEvidenceToolOptions {
+export interface DamageEvidenceToolOptions extends AmbientDirectories {
   archiveRoot: string;
+  koplitz2016Directory?: string;
+  malaysia2015Directory?: string;
+  malaysia2015Edition?: 2016 | 2017;
   mode?: ExecutionMode;
   fetch?: typeof fetch;
   resolveArtifact?: (ref: ArtifactRef, context: ToolContext) => Artifact;
@@ -159,7 +223,11 @@ export function createDamageEvidenceTools(
     context: ToolContext,
     source?: EvidenceSourceDefinition,
   ) => {
-    if (mode !== 'live' && !options.fetch)
+    const local =
+      options.malaysia2015Directory !== undefined &&
+      (source ?? damageEvidenceSource(input.source_id)).parser_version ===
+        malaysia2015Parser;
+    if (mode !== 'live' && !options.fetch && !local)
       throw new Error(
         'Fixture/replay acquisition requires an explicit offline source resolver.',
       );
@@ -169,6 +237,24 @@ export function createDamageEvidenceTools(
     );
     const result = await acquireDamageEvidence(archive, input, {
       signal: context.signal,
+      ...(mode === 'live' && options.koplitz2016Directory !== undefined
+        ? { koplitz2016Directory: options.koplitz2016Directory }
+        : {}),
+      ...(mode === 'live' && options.crea2019Directory !== undefined
+        ? { crea2019Directory: options.crea2019Directory }
+        : {}),
+      ...(mode === 'live' && options.bmj2019Directory !== undefined
+        ? { bmj2019Directory: options.bmj2019Directory }
+        : {}),
+      ...(mode === 'live' && source?.pmc_archive_eligible
+        ? { pmcDeadline: Date.parse(context.deadline) }
+        : {}),
+      ...(options.malaysia2015Directory !== undefined
+        ? { malaysia2015Directory: options.malaysia2015Directory }
+        : {}),
+      ...(options.malaysia2015Edition !== undefined
+        ? { malaysia2015Edition: options.malaysia2015Edition }
+        : {}),
       ...(options.fetch ? { fetch: options.fetch } : {}),
       ...(source ? { source } : {}),
       ...(mode === 'fixture'
@@ -190,6 +276,14 @@ export function createDamageEvidenceTools(
             stage: result.capture.stage,
             raw_ref: result.capture.raw_ref,
             source_url: result.capture.source_url,
+            ...(result.capture.source_version.pmc_archive
+              ? {
+                  download_url:
+                    result.capture.source_version.pmc_archive.download_url,
+                  pmcid_version:
+                    result.capture.source_version.pmc_archive.pmcid_version,
+                }
+              : {}),
             unchanged: result.unchanged,
           },
           ...result.capture.normalized_values.slice(0, 3).map((value) => ({
@@ -277,7 +371,7 @@ export function createDamageEvidenceTools(
       version: 'damage-data-acquire.v1',
       mode,
       description:
-        'Acquire original registered DOSM population CSV, deaths/wages JSON or ambient PM2.5 data. Retain bounded original bytes, hashes, exact rows and transformations; normalization does not establish health effects or scientific applicability.',
+        'Acquire original registered DOSM population CSV, Ministry of Health national population PDF, deaths/wages JSON or ambient PM2.5 data. Retain bounded original bytes, hashes, exact rows and transformations; normalization does not establish health effects or scientific applicability.',
       inputSchema: acquisitionRequestSchema,
       outputSchema: z.unknown(),
       output_artifact_kind: 'damage.evidence.capture',

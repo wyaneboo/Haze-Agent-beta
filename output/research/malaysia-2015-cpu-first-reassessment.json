@@ -1,0 +1,420 @@
+{
+  "scope": "Partial checkpoint through the first automatic reassessment. This does not establish continuous availability or scientific approval.",
+  "run": {
+    "name": "run-zz2vm4",
+    "pid": 75884,
+    "cpuOnly": true,
+    "started": "2026-12-17T23:31:59.953Z",
+    "endsBy": "2026-12-18T23:31:59.953Z",
+    "mode": "--day",
+    "manager": "ollama",
+    "model": "qwen2.5:1.5b",
+    "scope": "Isolated backend with the pinned local Ollama Manager, 2015 originals and no external retrieval. Verifies local scheduling and published comparisons only. No human approval or public search is exercised."
+  },
+  "events": [
+    {
+      "event": "started",
+      "time": "2026-12-17T23:32:00.442Z",
+      "elapsedMs": 489,
+      "completed": 0,
+      "manager": "ollama",
+      "localCalls": 0,
+      "verifiedCalls": 0,
+      "maximumGapMs": 0,
+      "externalAttempts": 0,
+      "state": "running",
+      "active": 1,
+      "next": null,
+      "reset": "2026-12-18T16:00:00.000Z",
+      "searches": {
+        "limit": 0,
+        "charged": 0,
+        "reserved": 0,
+        "available": 0
+      }
+    },
+    {
+      "event": "heartbeat",
+      "time": "2026-12-17T23:33:00.771Z",
+      "elapsedMs": 60818,
+      "completed": 0,
+      "manager": "ollama",
+      "localCalls": 1,
+      "verifiedCalls": 0,
+      "maximumGapMs": 1071,
+      "externalAttempts": 0,
+      "state": "running",
+      "active": 1,
+      "next": null,
+      "reset": "2026-12-18T16:00:00.000Z",
+      "searches": {
+        "limit": 0,
+        "charged": 0,
+        "reserved": 0,
+        "available": 0
+      }
+    },
+    {
+      "event": "heartbeat",
+      "time": "2026-12-17T23:34:01.151Z",
+      "elapsedMs": 121198,
+      "completed": 0,
+      "manager": "ollama",
+      "localCalls": 2,
+      "verifiedCalls": 0,
+      "maximumGapMs": 5218,
+      "externalAttempts": 0,
+      "state": "running",
+      "active": 1,
+      "next": null,
+      "reset": "2026-12-18T16:00:00.000Z",
+      "searches": {
+        "limit": 0,
+        "charged": 0,
+        "reserved": 0,
+        "available": 0
+      }
+    },
+    {
+      "event": "heartbeat",
+      "time": "2026-12-17T23:35:01.270Z",
+      "elapsedMs": 181317,
+      "completed": 0,
+      "manager": "ollama",
+      "localCalls": 3,
+      "verifiedCalls": 0,
+      "maximumGapMs": 5218,
+      "externalAttempts": 0,
+      "state": "running",
+      "active": 1,
+      "next": null,
+      "reset": "2026-12-18T16:00:00.000Z",
+      "searches": {
+        "limit": 0,
+        "charged": 0,
+        "reserved": 0,
+        "available": 0
+      }
+    },
+    {
+      "event": "verified",
+      "time": "2026-12-17T23:35:57.714Z",
+      "elapsedMs": 237761,
+      "completed": 1,
+      "manager": "ollama",
+      "localCalls": 3,
+      "verifiedCalls": 3,
+      "maximumGapMs": 5218,
+      "externalAttempts": 0,
+      "state": "running",
+      "active": 0,
+      "next": "2026-12-17T23:36:57.611Z",
+      "reset": "2026-12-18T16:00:00.000Z",
+      "searches": {
+        "limit": 0,
+        "charged": 0,
+        "reserved": 0,
+        "available": 0
+      },
+      "investigation": "e33ba55e-cab8-4343-ba85-a0958b1391b5",
+      "report": "e33ba55e-cab8-4343-ba85-a0958b1391b5.json",
+      "modelCalls": 3,
+      "trigger": "discovery",
+      "toolCalls": 5
+    },
+    {
+      "event": "heartbeat",
+      "time": "2026-12-17T23:36:58.085Z",
+      "elapsedMs": 298132,
+      "completed": 1,
+      "manager": "ollama",
+      "localCalls": 4,
+      "verifiedCalls": 3,
+      "maximumGapMs": 5218,
+      "externalAttempts": 0,
+      "state": "running",
+      "active": 1,
+      "next": null,
+      "reset": "2026-12-18T16:00:00.000Z",
+      "searches": {
+        "limit": 0,
+        "charged": 0,
+        "reserved": 0,
+        "available": 0
+      }
+    },
+    {
+      "event": "heartbeat",
+      "time": "2026-12-17T23:37:58.478Z",
+      "elapsedMs": 358525,
+      "completed": 1,
+      "manager": "ollama",
+      "localCalls": 4,
+      "verifiedCalls": 3,
+      "maximumGapMs": 5218,
+      "externalAttempts": 0,
+      "state": "running",
+      "active": 1,
+      "next": null,
+      "reset": "2026-12-18T16:00:00.000Z",
+      "searches": {
+        "limit": 0,
+        "charged": 0,
+        "reserved": 0,
+        "available": 0
+      }
+    },
+    {
+      "event": "heartbeat",
+      "time": "2026-12-17T23:38:59.018Z",
+      "elapsedMs": 419065,
+      "completed": 1,
+      "manager": "ollama",
+      "localCalls": 5,
+      "verifiedCalls": 3,
+      "maximumGapMs": 5603,
+      "externalAttempts": 0,
+      "state": "running",
+      "active": 1,
+      "next": null,
+      "reset": "2026-12-18T16:00:00.000Z",
+      "searches": {
+        "limit": 0,
+        "charged": 0,
+        "reserved": 0,
+        "available": 0
+      }
+    },
+    {
+      "event": "heartbeat",
+      "time": "2026-12-17T23:39:59.343Z",
+      "elapsedMs": 479390,
+      "completed": 1,
+      "manager": "ollama",
+      "localCalls": 6,
+      "verifiedCalls": 3,
+      "maximumGapMs": 5603,
+      "externalAttempts": 0,
+      "state": "running",
+      "active": 1,
+      "next": null,
+      "reset": "2026-12-18T16:00:00.000Z",
+      "searches": {
+        "limit": 0,
+        "charged": 0,
+        "reserved": 0,
+        "available": 0
+      }
+    },
+    {
+      "event": "heartbeat",
+      "time": "2026-12-17T23:40:59.750Z",
+      "elapsedMs": 539797,
+      "completed": 1,
+      "manager": "ollama",
+      "localCalls": 6,
+      "verifiedCalls": 3,
+      "maximumGapMs": 5603,
+      "externalAttempts": 0,
+      "state": "running",
+      "active": 1,
+      "next": null,
+      "reset": "2026-12-18T16:00:00.000Z",
+      "searches": {
+        "limit": 0,
+        "charged": 0,
+        "reserved": 0,
+        "available": 0
+      }
+    },
+    {
+      "event": "verified",
+      "time": "2026-12-17T23:41:13.095Z",
+      "elapsedMs": 553142,
+      "completed": 2,
+      "manager": "ollama",
+      "localCalls": 6,
+      "verifiedCalls": 6,
+      "maximumGapMs": 5603,
+      "externalAttempts": 0,
+      "state": "running",
+      "active": 0,
+      "next": "2026-12-17T23:42:12.635Z",
+      "reset": "2026-12-18T16:00:00.000Z",
+      "searches": {
+        "limit": 0,
+        "charged": 0,
+        "reserved": 0,
+        "available": 0
+      },
+      "investigation": "1919664b-464b-408d-8f80-a0e1a2d60709",
+      "report": "1919664b-464b-408d-8f80-a0e1a2d60709.json",
+      "modelCalls": 3,
+      "trigger": "reassessment",
+      "toolCalls": 5
+    },
+    {
+      "event": "hourly",
+      "time": "2026-12-17T23:41:13.106Z",
+      "elapsedMs": 553153,
+      "completed": 2,
+      "manager": "ollama",
+      "localCalls": 6,
+      "verifiedCalls": 6,
+      "maximumGapMs": 5603,
+      "externalAttempts": 0,
+      "state": "running",
+      "active": 0,
+      "next": "2026-12-18T00:41:13.101Z",
+      "reset": "2026-12-18T16:00:00.000Z",
+      "searches": {
+        "limit": 0,
+        "charged": 0,
+        "reserved": 0,
+        "available": 0
+      }
+    }
+  ],
+  "reports": [
+    {
+      "manager": "ollama",
+      "model": "qwen2.5:1.5b",
+      "scope": "Isolated backend with the pinned local Ollama Manager, 2015 originals and no external retrieval. Verifies local scheduling and published comparisons only. No human approval or public search is exercised.",
+      "task": "5d88d4c1-9f30-422e-8871-0259c610fd08",
+      "run": "a7595882-d18d-476f-9a8e-5fbba5c16912",
+      "investigation": "e33ba55e-cab8-4343-ba85-a0958b1391b5",
+      "charged": {
+        "model_calls": 3,
+        "tool_calls": 5,
+        "searches": 0
+      },
+      "qualified": false,
+      "publishedAnswer": "Malaysia · August to October 2015 haze · modeled health losses in 2015 USD\n- Kiely et al. estimated about USD 1.3 billion in losses. With 2.49 million hectares already restored in Sumatra and Kalimantan, about USD 980 million would remain.\n- The Malaysia segment of Figure 5 suggests about USD 320 million avoided. The approximate 24.6% reduction meets the 10% numerical target on the central estimate alone.\n- Varying each measured span by one pixel and the rounded baseline by USD 50 million gives about 23.2% to 26.4%. This checks chart precision only. Both ends meet the target.\n- Using the 2017 Health Facts final 2015 population, the per-resident figures are USD 41.69 before restoration, USD 31.42 with restoration and USD 10.26 avoided. Each is rounded independently.\n- The paper values lost healthy life. These amounts do not measure realized savings or deaths.\n- Independent expert assessment of this Malaysia-specific application and a paired uncertainty estimate are missing. No operational recommendation is issued.\n\nLimitations\n- Annualized fire PM2.5 exposure represents long-term health loss, including disability. The baseline includes fires outside Indonesia.\n- The 2015 USD 4,710 value per DALY was transferred from Indonesia. It may understate Malaysian losses.\n- Restoration was simulated using protected areas as a proxy. Actual fire risk could differ.\n- Figure 5 supports an approximate value only. No Malaysia-specific paired uncertainty interval was published.\n- The population release affects only the supplementary per-resident calculation. The study used gridded population.\n- Reference 97 names GPWv4 Population Count, but its DOI (10.7927/H4NP22DQ) identifies Population Density. Confirm which grid was used and how people per cell were calculated before reconstructing the effect.\n- The review checks the calculation or records a gap. It grants no human qualification or operational authority.",
+      "routeId": "route-c70bae7b6917a87f56ed5c3d586177d37bf7885d3c4e4ef09614d468253a886e",
+      "decisions": [
+        "apply_plan",
+        "inspect",
+        "finalize"
+      ],
+      "tokens": [
+        {
+          "input": 3199,
+          "output": 379
+        },
+        {
+          "input": 3885,
+          "output": 170
+        },
+        {
+          "input": 3753,
+          "output": 279
+        }
+      ],
+      "receipts": [
+        {
+          "id": "e3cf4b7a-989a-46fc-9c44-be9015120116",
+          "receipt": {
+            "response_model": "qwen2.5:1.5b",
+            "response_id": null,
+            "input_tokens": 3199,
+            "output_tokens": 379,
+            "response_status": "stop",
+            "http_status": 200
+          }
+        },
+        {
+          "id": "9e57aa28-965e-4465-baf8-6d3d3d32ed19",
+          "receipt": {
+            "response_model": "qwen2.5:1.5b",
+            "response_id": null,
+            "input_tokens": 3885,
+            "output_tokens": 170,
+            "response_status": "stop",
+            "http_status": 200
+          }
+        },
+        {
+          "id": "83d32226-efc2-49ab-a6fb-0b71ab80410f",
+          "receipt": {
+            "response_model": "qwen2.5:1.5b",
+            "response_id": null,
+            "input_tokens": 3753,
+            "output_tokens": 279,
+            "response_status": "stop",
+            "http_status": 200
+          }
+        }
+      ]
+    },
+    {
+      "manager": "ollama",
+      "model": "qwen2.5:1.5b",
+      "scope": "Isolated backend with the pinned local Ollama Manager, 2015 originals and no external retrieval. Verifies local scheduling and published comparisons only. No human approval or public search is exercised.",
+      "task": "50d8a063-cfc3-471e-ac24-608927803e43",
+      "run": "3a18b3f4-0a8b-4d7f-9a82-8fafe164a3f4",
+      "investigation": "1919664b-464b-408d-8f80-a0e1a2d60709",
+      "charged": {
+        "model_calls": 3,
+        "tool_calls": 5,
+        "searches": 0
+      },
+      "qualified": false,
+      "publishedAnswer": "Malaysia · August to October 2015 haze · modeled health losses in 2015 USD\n- Kiely et al. estimated about USD 1.3 billion in losses. With 2.49 million hectares already restored in Sumatra and Kalimantan, about USD 980 million would remain.\n- The Malaysia segment of Figure 5 suggests about USD 320 million avoided. The approximate 24.6% reduction meets the 10% numerical target on the central estimate alone.\n- Varying each measured span by one pixel and the rounded baseline by USD 50 million gives about 23.2% to 26.4%. This checks chart precision only. Both ends meet the target.\n- Using the 2017 Health Facts final 2015 population, the per-resident figures are USD 41.69 before restoration, USD 31.42 with restoration and USD 10.26 avoided. Each is rounded independently.\n- The paper values lost healthy life. These amounts do not measure realized savings or deaths.\n- Independent expert assessment of this Malaysia-specific application and a paired uncertainty estimate are missing. No operational recommendation is issued.\n\nSources\n- [E1] damage.evidence.capture\n- [E2] damage.evidence.capture\n- [E3] damage.evidence.capture\n- [E4] damage.evidence.capture\n- [E5] damage.evidence.capture\n\nLimitations\n- Annualized fire PM2.5 exposure represents long-term health loss, including disability. The baseline includes fires outside Indonesia.\n- The 2015 USD 4,710 value per DALY was transferred from Indonesia. It may understate Malaysian losses.\n- Restoration was simulated using protected areas as a proxy. Actual fire risk could differ.\n- Figure 5 supports an approximate value only. No Malaysia-specific paired uncertainty interval was published.\n- The population release affects only the supplementary per-resident calculation. The study used gridded population.\n- Reference 97 names GPWv4 Population Count, but its DOI (10.7927/H4NP22DQ) identifies Population Density. Confirm which grid was used and how people per cell were calculated before reconstructing the effect.\n- The review checks the calculation or records a gap. It grants no human qualification or operational authority.",
+      "routeId": "route-c70bae7b6917a87f56ed5c3d586177d37bf7885d3c4e4ef09614d468253a886e",
+      "decisions": [
+        "apply_plan",
+        "inspect",
+        "finalize"
+      ],
+      "tokens": [
+        {
+          "input": 3235,
+          "output": 307
+        },
+        {
+          "input": 3853,
+          "output": 170
+        },
+        {
+          "input": 3825,
+          "output": 288
+        }
+      ],
+      "receipts": [
+        {
+          "id": "3a707ced-4e85-4588-a7ee-a84587cd1cbc",
+          "receipt": {
+            "response_model": "qwen2.5:1.5b",
+            "response_id": null,
+            "input_tokens": 3235,
+            "output_tokens": 307,
+            "response_status": "stop",
+            "http_status": 200
+          }
+        },
+        {
+          "id": "e64f730e-8bd3-4f69-b3c5-9cf88ebd3a13",
+          "receipt": {
+            "response_model": "qwen2.5:1.5b",
+            "response_id": null,
+            "input_tokens": 3853,
+            "output_tokens": 170,
+            "response_status": "stop",
+            "http_status": 200
+          }
+        },
+        {
+          "id": "1ddb6e9a-5a30-43e8-9989-3821815d03ce",
+          "receipt": {
+            "response_model": "qwen2.5:1.5b",
+            "response_id": null,
+            "input_tokens": 3825,
+            "output_tokens": 288,
+            "response_status": "stop",
+            "http_status": 200
+          }
+        }
+      ]
+    }
+  ]
+}

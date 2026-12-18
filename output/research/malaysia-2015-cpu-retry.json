@@ -1,0 +1,70 @@
+{
+  "manager": "ollama",
+  "model": "qwen2.5:1.5b",
+  "scope": "Isolated backend with the pinned local Ollama Manager, 2015 originals and no external retrieval. Verifies local scheduling and published comparisons only. No human approval or public search is exercised.",
+  "task": "9c605556-937c-4de3-8b28-981dd522afde",
+  "run": "7e0e2786-ac76-49f4-9eef-683de26c5aca",
+  "investigation": "3d9cdae3-e9f2-4933-b671-b946f28fe015",
+  "charged": {
+    "model_calls": 3,
+    "tool_calls": 5,
+    "searches": 0
+  },
+  "qualified": false,
+  "publishedAnswer": "Malaysia · August to October 2015 haze · modeled health losses in 2015 USD\n- Kiely et al. estimated about USD 1.3 billion in losses. With 2.49 million hectares already restored in Sumatra and Kalimantan, about USD 980 million would remain.\n- The Malaysia segment of Figure 5 suggests about USD 320 million avoided. The approximate 24.6% reduction meets the 10% numerical target on the central estimate alone.\n- Varying each measured span by one pixel and the rounded baseline by USD 50 million gives about 23.2% to 26.4%. This checks chart precision only. Both ends meet the target.\n- Using the 2017 Health Facts final 2015 population, the per-resident figures are USD 41.69 before restoration, USD 31.42 with restoration and USD 10.26 avoided. Each is rounded independently.\n- The paper values lost healthy life. These amounts do not measure realized savings or deaths.\n- Independent expert assessment of this Malaysia-specific application and a paired uncertainty estimate are missing. No operational recommendation is issued.\n\nOriginals used for this estimate\n- Kiely et al. (2021), Assessing costs of Indonesian fires and the benefits of restoring peatland · PDF p. 2, pp. 4–5, p. 6 Figure 5 and pp. 7–8 · https://link.springer.com/content/pdf/10.1038/s41467-021-27353-x.pdf\n- Kiely et al. (2021), supplementary information · PDF pp. 4–5, sections 4–5 and Table 5 · https://static-content.springer.com/esm/art%3A10.1038%2Fs41467-021-27353-x/MediaObjects/41467_2021_27353_MOESM1_ESM.pdf\n- Nature Communications (2021), peer review file for Kiely et al. · PDF pp. 3–5, 14–15, 17–18 and 24, referees 2 and 3 · https://static-content.springer.com/esm/art%3A10.1038%2Fs41467-021-27353-x/MediaObjects/41467_2021_27353_MOESM2_ESM.pdf\n- Laura Frances Kiely (2020), Peat and vegetation fires in Equatorial Asia · PDF pp. 140, 144 and 150–151, chapter 4 · https://etheses.whiterose.ac.uk/id/eprint/28571/1/Kiely_L_SEE_PhD_2020.pdf\n- Ministry of Health Malaysia, Health Facts 2017 · PDF p. 2, Population and Vital Statistics, total population (thousands), 2015 total and footnote (a) · https://myhdw.moh.gov.my/public/documents/20186/150084/HEALTH+FACTS+2017/98041185-ce34-4877-9ea1-4d5341e43187?version=1.1&download=true\n\nSources\n- [E1] damage.evidence.capture\n- [E2] damage.evidence.capture\n- [E3] damage.evidence.capture\n- [E4] damage.evidence.capture\n- [E5] damage.evidence.capture\n\nLimitations\n- Annualized fire PM2.5 exposure represents long-term health loss, including disability. The baseline includes fires outside Indonesia.\n- The 2015 USD 4,710 value per DALY was transferred from Indonesia. It may understate Malaysian losses.\n- Restoration was simulated using protected areas as a proxy. Actual fire risk could differ.\n- Figure 5 supports an approximate value only. No Malaysia-specific paired uncertainty interval was published.\n- The population release affects only the supplementary per-resident calculation. The study used gridded population.\n- Reference 97 names GPWv4 Population Count, but its DOI (10.7927/H4NP22DQ) identifies Population Density. Confirm which grid was used and how people per cell were calculated before reconstructing the effect.\n- The review checks the calculation or records a gap. It grants no human qualification or operational authority.",
+  "routeId": "route-c70bae7b6917a87f56ed5c3d586177d37bf7885d3c4e4ef09614d468253a886e",
+  "decisions": [
+    "apply_plan",
+    "inspect",
+    "finalize"
+  ],
+  "tokens": [
+    {
+      "input": 3169,
+      "output": 398
+    },
+    {
+      "input": 3868,
+      "output": 142
+    },
+    {
+      "input": 3780,
+      "output": 336
+    }
+  ],
+  "receipts": [
+    {
+      "id": "6b4b475c-7f2b-48f2-ab62-3b634116a0fe",
+      "receipt": {
+        "response_model": "qwen2.5:1.5b",
+        "response_id": null,
+        "input_tokens": 3169,
+        "output_tokens": 398,
+        "response_status": "stop",
+        "http_status": 200
+      }
+    },
+    {
+      "id": "922f205a-808c-4bc9-b38f-eabfa3a83240",
+      "receipt": {
+        "response_model": "qwen2.5:1.5b",
+        "response_id": null,
+        "input_tokens": 3868,
+        "output_tokens": 142,
+        "response_status": "stop",
+        "http_status": 200
+      }
+    },
+    {
+      "id": "9eed867d-9ac9-45cc-aa20-3167cc8ef87c",
+      "receipt": {
+        "response_model": "qwen2.5:1.5b",
+        "response_id": null,
+        "input_tokens": 3780,
+        "output_tokens": 336,
+        "response_status": "stop",
+        "http_status": 200
+      }
+    }
+  ]
+}

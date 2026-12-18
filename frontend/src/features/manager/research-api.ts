@@ -1,6 +1,31 @@
 import { useEffect, useState } from 'react';
+import type { z } from 'zod';
+import {
+  researchControlSchema,
+  researchSettingsRequestSchema,
+  researchPromoteSchema,
+  researchReplaceSchema,
+  type ResearchReplacement,
+  type Settings,
+} from '../../../../app/contracts/research.ts';
+import type { Status } from '../../../../app/contracts/research-preview.ts';
+export type { Settings, Status };
+export type {
+  Assessment,
+  Candidate,
+  InvestigationDetail,
+  Match,
+  Objective,
+} from '../../../../app/contracts/research-preview.ts';
+export {
+  researchHistorySchema,
+  researchInvestigationSchema,
+  researchLibrarySchema,
+  researchObjectivesSchema,
+  researchStatusSchema,
+} from '../../../../app/contracts/research-preview.ts';
 
-export type Action = 'start' | 'stop' | 'pause' | 'resume';
+export type Action = z.infer<typeof researchControlSchema>['action'];
 export const activities = {
   news: 'News',
   literature: 'Scientific literature',
@@ -20,178 +45,6 @@ export const outcomes = {
   productivity: 'Productivity',
 };
 export type Resource = keyof typeof resources;
-export interface Settings {
-  categories: { id: keyof typeof outcomes; enabled: boolean; weight: number }[];
-  cadence: Record<
-    keyof typeof activities,
-    { min: number; normal: number; max: number }
-  >;
-  adaptive: boolean;
-  concurrency: number;
-  iterations: number;
-  target: number;
-  tolerance: number;
-  cases: number;
-  auto_reassess: boolean;
-  investigate_uncertainty: boolean;
-  retain_leaders: boolean;
-  daily: Record<Resource, number | null>;
-}
-export interface Status {
-  state: 'stopped' | 'running' | 'paused';
-  mode: string;
-  revision: number;
-  settings_revision: number;
-  settings: Settings;
-  defaults: Settings;
-  last_activity: string | null;
-  next_due: string | null;
-  reason: string;
-  backlog: number;
-  active: number;
-  remote_pending: string[];
-  budget: Record<
-    Resource,
-    { limit: number; reserved: number; charged: number; available: number }
-  > & {
-    reset_at: string;
-    minimum: { max_model_calls: number; max_tool_calls: number };
-  };
-  categories: Record<string, number>;
-}
-export interface Objective {
-  id: string;
-  question: string;
-  category: keyof typeof outcomes;
-  origin: 'user' | 'autonomous';
-  ongoing: boolean;
-  revision: number;
-  status: string;
-  task_id: string | null;
-  investigation_id: string | null;
-  next_due: string | null;
-  reason: string;
-  updated_at: string;
-}
-export interface Investigation {
-  id: string;
-  objective_id: string;
-  objective_revision: number;
-  task_id: string;
-  run_id: string;
-  trigger: string;
-  status: string;
-  started_at: string;
-  finished_at: string | null;
-  summary: string;
-  gaps: string[];
-  current: boolean;
-  predecessor: string | null;
-  settings_revision: number;
-}
-export interface Candidate {
-  id: string;
-  name: string;
-  action: string;
-  owner: string;
-  trigger: string;
-  uptake: string | null;
-  costMYR: string;
-  approvals: string[];
-  adverseEffects: string[];
-  constraints: string[];
-  dependencies: string[];
-  sourceIds: string[];
-  remaining: string | null;
-  avoided: string | null;
-  netBenefitMYR?: string | null;
-  breakEvenUptake?: string | null;
-  independentlyChecked: boolean;
-  claim: string;
-  assumptions: string[];
-  centralPercent: number | null;
-  worstPercent: number | null;
-  passes: number;
-  unresolved: number;
-  robust: boolean;
-  gaps: string[];
-  version: number;
-  cases: { id: string; remaining: string | null; met: boolean | null }[];
-}
-export interface Assessment {
-  synthetic: boolean;
-  status: 'gap' | 'held' | 'provisional' | 'shortfall';
-  gaps: string[];
-  baseline: string | null;
-  unit: string;
-  highestPotential: string[];
-  mostRobust: string[];
-  candidates: Candidate[];
-  account?: {
-    geography: string;
-    period: string;
-    population: string;
-    pollutant: string;
-    computed: string | null;
-    published: string | null;
-    difference: string | null;
-    method: string;
-  } | null;
-  evidence?: {
-    exposure: {
-      workers: string;
-      observed: string | null;
-      reference: string;
-      units: string;
-    };
-    method: {
-      formula: string;
-      rate: string;
-      reconciliation: string;
-      exclusions: string;
-      validRange: string;
-    };
-    publication: { method: string; uncertainty: string };
-    wage: { perDay: string; basis: string };
-  } | null;
-  manifest?: { method: string; assumption: string } | null;
-  objections?: {
-    candidate: string;
-    version: number;
-    reviewer: string;
-    reason: string;
-    state: string;
-  }[];
-  sources: { id: string; locator: string; sha256: string; version?: number }[];
-  reviews: {
-    candidate: string;
-    version: number;
-    claim: string;
-    reviewer: string;
-    verdict: 'pass' | 'hold';
-    reason: string;
-  }[];
-  history: { action: string; result: string; rationale: string }[];
-  sha256: string;
-  caseCount: number;
-  targetPercent: number;
-  tolerancePercent: number;
-}
-export interface InvestigationDetail extends Investigation {
-  assessment: Assessment | null;
-  activities: { role: string; status: string }[];
-  sources: { id: string; version: number; sha256: string }[];
-}
-export type Page<T> = { items: T[]; total: number };
-export interface Match {
-  id?: string;
-  staleReason?: string | null;
-  synthetic?: boolean;
-  kind?: string;
-  investigation_id: string;
-  summary: string;
-  reasons: string[];
-}
 
 export function when(value: string | null) {
   return value
@@ -214,7 +67,10 @@ const base =
   (typeof configuredBase === 'string'
     ? configuredBase.replace(/\/+$/, '')
     : '') + '/api/research/';
-async function request<T>(path: string, init: RequestInit): Promise<T> {
+export function researchRecordUrl(id: string) {
+  return base + 'investigations/' + encodeURIComponent(id);
+}
+async function request(path: string, init: RequestInit): Promise<unknown> {
   const response = await fetch(base + path, {
     credentials: 'same-origin',
     redirect: 'error',
@@ -240,26 +96,73 @@ async function request<T>(path: string, init: RequestInit): Promise<T> {
         : `Research request failed (${response.status}).`,
     );
   }
-  return data as T;
+  return data;
+}
+
+export type Replacement = Omit<ResearchReplacement, 'schema_version'>;
+
+/** A changed call, question or scheduler state must close the previous review. */
+export function replacementFor(status: Status, task_id: string) {
+  const attempt = status.remote_attempts?.find(
+    (row) => row.task_id === task_id,
+  );
+  if (
+    !attempt?.replacement ||
+    attempt.state !== 'unknown' ||
+    attempt.paused ||
+    attempt.replacement_authorised
+  )
+    return;
+  const { question, ...target } = attempt.replacement;
+  const payload: Replacement = {
+    expected_revision: status.revision,
+    task_id,
+    ...target,
+    confirm: true,
+  };
+  return {
+    key: JSON.stringify([payload, question, status.state]),
+    question,
+    payload,
+  };
 }
 
 type Operation = { expected_revision: number } & (
-  { settings: Settings } | { action: Action } | { objectiveId: string }
+  | { settings: Settings }
+  | { action: Action }
+  | { objectiveId: string }
+  | Replacement
 );
 /** Only an unchanged retry may reuse a receipt. */
 export class ResearchIntent {
   private previous?: { body: string; path: string; key: string };
-  async send(operation: 'settings' | 'control' | 'promote', input: Operation) {
+  async send(
+    operation: 'settings' | 'control' | 'promote' | 'replace',
+    input: Operation,
+  ) {
     const { expected_revision } = input;
     const path =
       'objectiveId' in input
         ? `objectives/${encodeURIComponent(input.objectiveId)}/promote`
         : operation;
-    const body = JSON.stringify({
+    const schema = {
+      control: researchControlSchema,
+      settings: researchSettingsRequestSchema,
+      promote: researchPromoteSchema,
+      replace: researchReplaceSchema,
+    }[operation];
+    const parsed = schema.safeParse({
       schema_version: `haze.research.${operation}.v1`,
       expected_revision,
       ...('objectiveId' in input ? {} : input),
     });
+    if (!parsed.success)
+      throw new Error(
+        'Check the research settings for ' +
+          (parsed.error.issues[0]?.path.join('.') || operation) +
+          '.',
+      );
+    const body = JSON.stringify(parsed.data);
     if (this.previous?.body !== body || this.previous.path !== path)
       this.previous = { body, path, key: crypto.randomUUID() };
     await request(path, {
@@ -276,6 +179,7 @@ export class ResearchIntent {
 
 /** Drop results from superseded queries. Poll after completion so reads never pile up. */
 export function useResearch<T>(
+  schema: z.ZodType<T>,
   path: string | null,
   refresh = 0,
   poll = false,
@@ -288,8 +192,12 @@ export function useResearch<T>(
     let timer: number | undefined;
     async function load(uri: string) {
       try {
-        const data = await request<T>(uri, { signal });
-        if (!signal.aborted) set({ path: uri, data });
+        const parsed = schema.safeParse(await request(uri, { signal }));
+        if (!parsed.success)
+          throw new Error(
+            'The research service returned an invalid response. Refresh to try again.',
+          );
+        if (!signal.aborted) set({ path: uri, data: parsed.data });
       } catch (error) {
         if (!signal.aborted)
           set((prev) => ({
@@ -306,6 +214,6 @@ export function useResearch<T>(
       controller.abort();
       window.clearTimeout(timer);
     };
-  }, [path, refresh, poll]);
+  }, [path, refresh, poll, schema]);
   return result?.path === path ? result : {};
 }

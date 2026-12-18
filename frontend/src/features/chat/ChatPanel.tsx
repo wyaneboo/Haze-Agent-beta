@@ -7,15 +7,27 @@ import {
 } from 'react';
 import { Link } from 'react-router';
 import type { ManagerChatQuestion } from '../../../../app/contracts/manager-chat.ts';
+import type { Artifact } from '../../../../app/contracts/artifacts.ts';
+import { articleReviewSchema } from '../../../../app/contracts/research-article-review.ts';
 import type { AgentRun } from '../dashboard/useAgentRun.ts';
 import { Button } from '../../shared/ui/Button.tsx';
 import { ChatActivity, TaskActivity } from './ChatActivity.tsx';
 import { TaskResult } from './TaskResult.tsx';
 import {
+  SourceImport,
+  sourceReferences,
+  taskEvidence,
+} from './SourceImport.tsx';
+import {
   reconcileTaskMessages,
   type ChatMessage,
 } from './conversationState.ts';
 import { useManagerConversation } from './useManagerConversation.ts';
+import {
+  isReviewRequest,
+  reviewIssue,
+  type ReviewEdition,
+} from './peatland-review.ts';
 import styles from './ChatPanel.module.css';
 
 const EXAMPLE_PROMPTS = [
@@ -39,6 +51,19 @@ const SOURCE_LABEL = {
 export interface ChatPrefill {
   question: string;
   focusItemId: string | null;
+  reviewEdition?: ReviewEdition;
+  articleReviewId?: string;
+}
+
+export function articleResponseIssue(
+  investigationId: string,
+  content: unknown,
+) {
+  const response = articleReviewSchema.safeParse(content);
+  if (!response.success)
+    return 'Choose a completed article response JSON. Check the reviewer fields, verdict, limitations and dates.';
+  if (response.data.subject.investigationId !== investigationId)
+    return 'This response belongs to a different investigation. Open its original preview to submit it.';
 }
 
 export function ChatPanel({
@@ -49,9 +74,40 @@ export function ChatPanel({
   prefill: ChatPrefill | null;
 }) {
   const conversation = useManagerConversation(run.task, run.observeTask);
-  const [draft, setDraft] = useState('');
+  const [draft, setDraft] = useState(prefill?.question ?? '');
+  const [reviewEdition, setReviewEdition] = useState(prefill?.reviewEdition);
+  const [articleReviewId, setArticleReviewId] = useState(
+    prefill?.articleReviewId,
+  );
+  const review = reviewEdition ?? articleReviewId;
   const [focusItemId, setFocusItemId] = useState<string | null>(null);
   const [answerTo, setAnswerTo] = useState<ManagerChatQuestion>();
+  const [sources, setSources] = useState<Artifact[]>([]);
+  const [savedRefs, setSavedRefs] = useState('');
+  const [importing, setImporting] = useState(false);
+  const evidence = taskEvidence(draft, !!answerTo, sources, savedRefs);
+  const error =
+    evidence.error ??
+    (articleReviewId && sources.length
+      ? articleResponseIssue(articleReviewId, sources[0].content)
+      : reviewIssue(
+          reviewEdition,
+          evidence.refs?.length ?? 0,
+          sources[0]?.content,
+        ));
+  const blocked =
+    !draft.trim() ||
+    conversation.sending ||
+    importing ||
+    !!error ||
+    (!!review && evidence.refs?.length !== 1);
+  const tracked = !answerTo && /^@task\s+\S/.test(draft.trim());
+  const clearSources = () => {
+    setReviewEdition(undefined);
+    setArticleReviewId(undefined);
+    setSources([]);
+    setSavedRefs('');
+  };
   const listRef = useRef<HTMLOListElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const messages =
@@ -69,6 +125,9 @@ export function ChatPanel({
 
   useEffect(() => {
     if (!prefill) return;
+    clearSources();
+    setReviewEdition(prefill.reviewEdition);
+    setArticleReviewId(prefill.articleReviewId);
     setDraft(prefill.question);
     setFocusItemId(prefill.focusItemId);
     setAnswerTo(undefined);
@@ -80,12 +139,13 @@ export function ChatPanel({
   }, [conversation.messages]);
 
   const send = () => {
-    if (!draft.trim() || conversation.sending) return;
+    if (blocked) return;
     const text = draft;
+    clearSources();
     setDraft('');
     setFocusItemId(null);
     setAnswerTo(undefined);
-    void conversation.send(text, focusItemId, answerTo);
+    void conversation.send(text, focusItemId, answerTo, evidence.refs);
   };
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
@@ -102,6 +162,7 @@ export function ChatPanel({
     }
   };
   const clear = () => {
+    clearSources();
     conversation.clear();
     run.reset();
     setDraft('');
@@ -115,7 +176,12 @@ export function ChatPanel({
       <div className={styles.header}>
         <h2 id="chat-title">Chat with the Manager</h2>
         {messages.length > 0 && (
-          <Button size="small" variant="ghost" onClick={clear}>
+          <Button
+            size="small"
+            variant="ghost"
+            onClick={clear}
+            disabled={importing}
+          >
             Clear chat
           </Button>
         )}
@@ -132,7 +198,9 @@ export function ChatPanel({
                 <button
                   type="button"
                   className={styles.prompt}
+                  disabled={importing}
                   onClick={() => {
+                    clearSources();
                     setDraft(prompt);
                     setFocusItemId(null);
                     setAnswerTo(undefined);
@@ -167,6 +235,7 @@ export function ChatPanel({
                 onRetry={() => void conversation.retry(message)}
                 retryDisabled={conversation.sending}
                 onAnswer={(question) => {
+                  clearSources();
                   setAnswerTo(question);
                   inputRef.current?.focus();
                 }}
@@ -196,6 +265,120 @@ export function ChatPanel({
           </button>
         </p>
       )}
+      {!answerTo && (
+        <details
+          className={styles.scopeInput}
+          key={review ?? (tracked ? 'tracked' : 'message')}
+          open={review ? true : undefined}
+        >
+          <summary>
+            {articleReviewId
+              ? 'Attach the completed article response'
+              : reviewEdition
+                ? 'Attach the completed decision · Health Facts ' +
+                  reviewEdition
+                : 'Attach public evidence to @task'}
+            {evidence.refs && ' (' + evidence.refs.length + ')'}
+          </summary>
+          {!tracked ? (
+            <p>
+              Start a message with @task and an objective to attach evidence.
+            </p>
+          ) : (
+            <>
+              {review ? (
+                <p>
+                  Choose one completed{' '}
+                  {articleReviewId ? 'article response' : 'decision'} JSON with
+                  the reviewer’s consent. The service saves the file when you
+                  select it. Live tasks may use model providers. Send starts a
+                  new comparison and checks the originals separately.
+                </p>
+              ) : (
+                <p>
+                  Optional. Use public originals and review records only.
+                  Imports are saved to the task service. Live tasks may use
+                  model providers. Keep private details out of the files and
+                  question.
+                </p>
+              )}
+              <SourceImport
+                idPrefix="manager-task"
+                sources={sources}
+                onChange={setSources}
+                importSource={run.importSource}
+                onPending={setImporting}
+                maxSources={review ? 1 : 32}
+                required={!!review && !savedRefs.trim()}
+                formats={review ? ['json'] : undefined}
+                defaultFilename={
+                  articleReviewId
+                    ? 'article-response.json'
+                    : reviewEdition
+                      ? 'malaysia-2015-review-decision.json'
+                      : undefined
+                }
+                disabled={conversation.sending}
+                attachmentPurpose="The next tracked task will use these exact versions."
+              />
+              {!articleReviewId && (
+                <>
+                  {sources.length > 0 && (
+                    <details>
+                      <summary>
+                        Copy imported references for review records
+                      </summary>
+                      <textarea
+                        readOnly
+                        aria-label="Imported references"
+                        rows={3}
+                        value={JSON.stringify(sourceReferences(sources))}
+                      />
+                    </details>
+                  )}
+                  <label htmlFor="manager-evidence-refs">
+                    Use existing references
+                  </label>
+                  <p>
+                    {reviewEdition
+                      ? 'Alternatively, paste the saved decision reference with id, version and sha256. Leave out the packet and original sources.'
+                      : isReviewRequest(draft)
+                        ? 'For a review, attach only the completed decision JSON or paste its saved reference with id, version and sha256. The service checks the originals separately.'
+                        : 'Paste a JSON object or list with id, version and sha256. Include each original, output and review. Up to 32 sources in total.'}
+                  </p>
+                  <textarea
+                    id="manager-evidence-refs"
+                    value={savedRefs}
+                    rows={2}
+                    disabled={conversation.sending || importing}
+                    maxLength={16000}
+                    onChange={(event) => setSavedRefs(event.target.value)}
+                  />
+                </>
+              )}
+            </>
+          )}
+        </details>
+      )}
+      {review && (
+        <button
+          type="button"
+          className={styles.linkButton}
+          disabled={importing}
+          onClick={() => {
+            clearSources();
+            setDraft('');
+            inputRef.current?.focus();
+          }}
+        >
+          Cancel review draft
+        </button>
+      )}
+      {error && (
+        <p role="alert" className={styles.cancellationError}>
+          {error}
+        </p>
+      )}
       <form className={styles.form} onSubmit={onSubmit}>
         <label htmlFor="chat-input" className="visually-hidden">
           Your message to the Manager
@@ -205,16 +388,17 @@ export function ChatPanel({
           ref={inputRef}
           rows={2}
           value={draft}
+          readOnly={importing || !!review}
           placeholder="Ask the Manager or use @task with an objective (Shift+Enter for a new line)"
-          onChange={(event) => setDraft(event.target.value)}
+          onChange={(event) => {
+            const next = event.target.value;
+            if (tracked && !/^@task\s+\S/.test(next.trim())) clearSources();
+            setDraft(next);
+          }}
           onKeyDown={onKeyDown}
           maxLength={16000}
         />
-        <Button
-          type="submit"
-          variant="primary"
-          disabled={conversation.sending || draft.trim() === ''}
-        >
+        <Button type="submit" variant="primary" disabled={blocked}>
           Send
         </Button>
       </form>

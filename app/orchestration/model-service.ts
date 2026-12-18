@@ -8,6 +8,10 @@ import type {
 /** Runtime-owned admission and dispatch interface; agents never select transports. */
 export interface ModelRouteService {
   snapshot(): ModelRouteSnapshot;
+  /** Only a scheduler-owned live research admission may request this route. */
+  scheduledResearchSnapshot?(): ModelRouteSnapshot | undefined;
+  /** Separately configured provider for one-off tracked research. */
+  interactiveResearchSnapshot?(): ModelRouteSnapshot | undefined;
   resolve(route: EffectiveModelRoute): AgentModel;
   /** Read-only negotiation before a remote operation spends its call budget. */
   prepare?(

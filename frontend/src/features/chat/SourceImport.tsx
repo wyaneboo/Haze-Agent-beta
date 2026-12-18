@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { artifactRefSchema } from '../../../../app/contracts/artifacts.ts';
 import type {
   Artifact,
   ArtifactImport,
@@ -51,6 +52,8 @@ export function SourceImport({
   defaultFilename = 'pasted-source.txt',
   required = false,
   attachmentPurpose,
+  maxSources = 64,
+  onPending,
 }: {
   idPrefix?: string;
   sources: Artifact[];
@@ -61,6 +64,8 @@ export function SourceImport({
   defaultFilename?: string;
   required?: boolean;
   attachmentPurpose?: string;
+  maxSources?: number;
+  onPending?(pending: boolean): void;
 }) {
   const [pasted, setPasted] = useState('');
   const [filename, setFilename] = useState(defaultFilename);
@@ -70,6 +75,7 @@ export function SourceImport({
   const retryRef = useRef<{ file: File; key: string } | null>(null);
   const upload = async (file: File) => {
     setPending(true);
+    onPending?.(true);
     setError(null);
     const retry = retryRef.current;
     const key = retry?.file === file ? retry.key : crypto.randomUUID();
@@ -99,6 +105,7 @@ export function SourceImport({
       return false;
     } finally {
       setPending(false);
+      onPending?.(false);
     }
   };
   return (
@@ -118,7 +125,7 @@ export function SourceImport({
             ? '.txt,.md,.markdown,.csv,.json,text/plain,text/markdown,text/csv,application/json'
             : formats.map((format) => `.${format}`).join(',')
         }
-        disabled={disabled || pending || sources.length >= 64}
+        disabled={disabled || pending || sources.length >= maxSources}
         onChange={(event) => {
           const file = event.target.files?.[0];
           if (file) void upload(file);
@@ -156,7 +163,7 @@ export function SourceImport({
               pending ||
               !pasted ||
               !filename ||
-              sources.length >= 64
+              sources.length >= maxSources
             }
             onClick={() =>
               void upload(new File([pasted], filename)).then((imported) => {
@@ -191,7 +198,7 @@ export function SourceImport({
               <button
                 type="button"
                 className={styles.linkButton}
-                disabled={disabled}
+                disabled={disabled || pending}
                 onClick={() =>
                   onChange(sources.filter((item) => item.id !== source.id))
                 }
@@ -214,6 +221,43 @@ export function SourceImport({
     </div>
   );
 }
-export function sourceReferences(sources: Artifact[]): ArtifactRef[] {
+export function sourceReferences(
+  sources: readonly ArtifactRef[],
+): ArtifactRef[] {
   return sources.map(({ id, version, sha256 }) => ({ id, version, sha256 }));
+}
+
+// Attachments belong to this explicit command. Only references enter the chat
+// request, including on retries. The server checks ownership and content hashes.
+export function taskEvidence(
+  message: string,
+  replying: boolean,
+  imports: readonly ArtifactRef[],
+  saved: string,
+): { refs?: ArtifactRef[]; error?: string } {
+  if (replying || !/^@task\s+\S/.test(message.trim())) return {};
+  const refs = sourceReferences(imports);
+  if (saved.trim()) {
+    try {
+      const value: unknown = JSON.parse(saved);
+      refs.push(
+        ...artifactRefSchema
+          .array()
+          .max(32)
+          .parse(Array.isArray(value) ? value : [value]),
+      );
+    } catch {
+      return {
+        error:
+          'Use a saved reference or a list of up to 32 references with id, version and sha256.',
+      };
+    }
+  }
+  if (refs.length > 32) return { error: 'Attach at most 32 task sources.' };
+  if (new Set(refs.map((ref) => ref.id)).size !== refs.length)
+    return {
+      error:
+        'Choose one version of each source and remove duplicate references.',
+    };
+  return refs.length ? { refs } : {};
 }

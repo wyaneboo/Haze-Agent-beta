@@ -1,0 +1,434 @@
+{
+  "question": "How could Malaysia have reduced health losses from haze in 2015 by at least 10%?",
+  "mode": "Offline replay of original PDFs through the live research workflow with a scripted Manager",
+  "expertDecision": null,
+  "results": [
+    {
+      "current": false,
+      "investigation": "96330ec1-ca8a-43c0-b8c6-ffc5b10690d0",
+      "objectiveRevision": 2,
+      "revisionComparison": {
+        "previous_id": "c7bf8c1c-2d37-46ea-ba46-be3831493154",
+        "rows": []
+      },
+      "comparison": {
+        "baselineUSD": 1300000000,
+        "remainingUSD": 980000000,
+        "avoidedUSD": 320000000,
+        "reductionPercent": 24.615384615384617,
+        "precision": {
+          "method": "chart-resolution.v1",
+          "study": {
+            "segment": 40,
+            "scale": 498
+          },
+          "thesis": {
+            "segment": 18,
+            "scale": 219
+          },
+          "rangeOverlap": true,
+          "lowerPercent": 23.157425963037184,
+          "upperPercent": 26.398390342052313,
+          "outcome": "above"
+        },
+        "population": 30485200,
+        "edition": 2016,
+        "perResidentUSD": {
+          "baseline": "42.64",
+          "remaining": "32.15",
+          "avoided": "10.50"
+        },
+        "sourceIds": {
+          "study": "21c01d16-0b44-4dc1-b4a0-6e348f7d1c4d",
+          "supplement": "81e0b65b-125f-4527-a1eb-ff0bd57d3352",
+          "review": "32aa8cd6-91e9-4834-b291-2d13abd6f480",
+          "thesis": "f073725c-8ef6-4f34-8c2c-96e8a7ba2e9e",
+          "population": "51a4120d-e5f6-4217-a642-16b61c59746d"
+        },
+        "scientificallyQualified": false,
+        "limitations": [
+          "Annualized fire PM2.5 exposure represents long-term health loss, including disability. The baseline includes fires outside Indonesia.",
+          "The 2015 USD 4,710 value per DALY was transferred from Indonesia. It may understate Malaysian losses.",
+          "Restoration was simulated using protected areas as a proxy. Actual fire risk could differ.",
+          "Figure 5 supports an approximate value only. No Malaysia-specific paired uncertainty interval was published.",
+          "The population release affects only the supplementary per-resident calculation. The study used gridded population.",
+          "Reference 97 names GPWv4 Population Count, but its DOI (10.7927/H4NP22DQ) identifies Population Density. Confirm which grid was used and how people per cell were calculated before reconstructing the effect."
+        ]
+      },
+      "history": [
+        {
+          "action": "Locate the Malaysian baseline and the restoration scenario",
+          "rationale": "Only Malaysia’s health segment of Figure 5 belongs in the comparison.",
+          "result": "PDF p. 2, pp. 4–5, p. 6 Figure 5 and pp. 7–8",
+          "sources": [
+            "21c01d16-0b44-4dc1-b4a0-6e348f7d1c4d"
+          ]
+        },
+        {
+          "action": "Check the population and country allocation",
+          "rationale": "Regional DALYs cannot be assigned to Malaysia.",
+          "result": "PDF pp. 4–5, sections 4–5 and Table 5",
+          "sources": [
+            "81e0b65b-125f-4527-a1eb-ff0bd57d3352"
+          ]
+        },
+        {
+          "action": "Check the peer review decisions",
+          "rationale": "A recommendation for publication leaves application-specific approval open.",
+          "result": "PDF pp. 3–5, 14–15, 17–18 and 24, referees 2 and 3",
+          "sources": [
+            "32aa8cd6-91e9-4834-b291-2d13abd6f480"
+          ]
+        },
+        {
+          "action": "Compare the earlier analysis with the publication",
+          "rationale": "Changes to total regional losses do not revise the Malaysian health baseline.",
+          "result": "PDF pp. 140, 144 and 150–151, chapter 4",
+          "sources": [
+            "f073725c-8ef6-4f34-8c2c-96e8a7ba2e9e"
+          ]
+        },
+        {
+          "action": "Identify the 2015 resident denominator",
+          "rationale": "Only per-resident values use this auxiliary series.",
+          "result": "PDF p. 2, Population and Vital Statistics, total population (thousands), 2015 total and footnote (a)",
+          "sources": [
+            "51a4120d-e5f6-4217-a642-16b61c59746d"
+          ]
+        },
+        {
+          "action": "Check evidence coverage",
+          "result": "0 discovery links, 4 retained documents and 1 matched context fields.",
+          "rationale": "Numerical methods are gated pending historical validation.",
+          "sources": [
+            "21c01d16-0b44-4dc1-b4a0-6e348f7d1c4d",
+            "81e0b65b-125f-4527-a1eb-ff0bd57d3352",
+            "32aa8cd6-91e9-4834-b291-2d13abd6f480",
+            "f073725c-8ef6-4f34-8c2c-96e8a7ba2e9e",
+            "51a4120d-e5f6-4217-a642-16b61c59746d",
+            "3d3d2e8e-608b-479f-881b-e69763323bd2"
+          ]
+        },
+        {
+          "action": "Compare prior restoration of 2.49 million hectares in Sumatra and Kalimantan with historical fires",
+          "rationale": "Use the p. 2 baseline and only the Malaysian health segment in Figure 5. The regional cost change between publications is outside this outcome.",
+          "result": "40 pixels over a 498-pixel scale of USD 4 billion, rounded to the nearest USD 10 million. About USD 320 million avoided.",
+          "sources": [
+            "21c01d16-0b44-4dc1-b4a0-6e348f7d1c4d",
+            "81e0b65b-125f-4527-a1eb-ff0bd57d3352",
+            "f073725c-8ef6-4f34-8c2c-96e8a7ba2e9e"
+          ]
+        },
+        {
+          "action": "Recalculate each per-resident amount from the national totals",
+          "rationale": "Only the denominator depends on the Ministry of Health population release.",
+          "result": "Health Facts 2016 · 30485200 residents · USD 10.50 avoided per resident.",
+          "sources": [
+            "21c01d16-0b44-4dc1-b4a0-6e348f7d1c4d",
+            "51a4120d-e5f6-4217-a642-16b61c59746d"
+          ]
+        },
+        {
+          "action": "Check the scope of the independent review",
+          "rationale": "Journal referees assessed the manuscript. The chart extraction and valuation transfer require a separate decision.",
+          "result": "Application-specific review is pending.",
+          "sources": [
+            "32aa8cd6-91e9-4834-b291-2d13abd6f480"
+          ]
+        }
+      ],
+      "sources": [
+        {
+          "id": "21c01d16-0b44-4dc1-b4a0-6e348f7d1c4d",
+          "version": 1,
+          "sha256": "67606e03adfc221edc7c8fe06b687553d17e3add66e9f59f8fa93349322d1cb3",
+          "locator": "https://link.springer.com/content/pdf/10.1038/s41467-021-27353-x.pdf",
+          "validated": false,
+          "synthetic": false,
+          "parser": "my-2015.v1",
+          "retrieved": "2026-12-17T19:27:42.135Z",
+          "published": null,
+          "rawHash": "7fb5580161a45f9a4759a8876081dc0405d4ed0daa66bb8793b8844a5dc53f86"
+        },
+        {
+          "id": "81e0b65b-125f-4527-a1eb-ff0bd57d3352",
+          "version": 1,
+          "sha256": "dab2aa8477b6bb9132dd990f83f3d04d992653a18b82bbed593faebf88844ca3",
+          "locator": "https://static-content.springer.com/esm/art%3A10.1038%2Fs41467-021-27353-x/MediaObjects/41467_2021_27353_MOESM1_ESM.pdf",
+          "validated": false,
+          "synthetic": false,
+          "parser": "my-2015.v1",
+          "retrieved": "2026-12-17T19:27:42.460Z",
+          "published": null,
+          "rawHash": "de149dc1293cace945bd02cc91caf76000e1539e705405f855a662a7c106f48e"
+        },
+        {
+          "id": "32aa8cd6-91e9-4834-b291-2d13abd6f480",
+          "version": 1,
+          "sha256": "2c1751b23dc9557344fd4ec98c4b3226a05e8626c84bfec4d67b0481b8b9d600",
+          "locator": "https://static-content.springer.com/esm/art%3A10.1038%2Fs41467-021-27353-x/MediaObjects/41467_2021_27353_MOESM2_ESM.pdf",
+          "validated": false,
+          "synthetic": false,
+          "parser": "my-2015.v1",
+          "retrieved": "2026-12-17T19:27:42.803Z",
+          "published": null,
+          "rawHash": "1950776743f63b6c0e5cafe8c3a76160c36128424844a96c0749dfae133f3c36"
+        },
+        {
+          "id": "f073725c-8ef6-4f34-8c2c-96e8a7ba2e9e",
+          "version": 1,
+          "sha256": "24a5c01a284d245e754c0c5a3085733b465de02c1b09562ad68ca745bc6671a3",
+          "locator": "https://etheses.whiterose.ac.uk/id/eprint/28571/1/Kiely_L_SEE_PhD_2020.pdf",
+          "validated": false,
+          "synthetic": false,
+          "parser": "my-2015.v1",
+          "retrieved": "2026-12-17T19:27:43.131Z",
+          "published": null,
+          "rawHash": "0b4d45780fab4f9f566c9228e8164e9bef2361ee7771f5d34fc4266fa1286b2f"
+        },
+        {
+          "id": "51a4120d-e5f6-4217-a642-16b61c59746d",
+          "version": 1,
+          "sha256": "466a84e83bcfc1e5e304c19f30d96461f772241807e549817f65b98b690f2aa4",
+          "locator": "https://www.moh.gov.my/images/04-penerbitan/health-facts/KKM%20HEALTH%20FACTS%202016.pdf",
+          "validated": false,
+          "synthetic": false,
+          "parser": "my-2015.v1",
+          "retrieved": "2026-12-17T19:27:43.609Z",
+          "published": null,
+          "rawHash": "2f51a68bc0167c80a43d0b64cd57c6af3322acf5d959aad5e91d8a7446a5b71a"
+        },
+        {
+          "id": "3d3d2e8e-608b-479f-881b-e69763323bd2",
+          "version": 1,
+          "sha256": "5321adf8f939c3ffa262b0ad98ce4a01f771de265460a295a03cccf475424f7e",
+          "locator": "artifact:3d3d2e8e-608b-479f-881b-e69763323bd2",
+          "validated": false,
+          "synthetic": false
+        }
+      ]
+    },
+    {
+      "current": true,
+      "investigation": "9adb48a2-b281-4b98-aa87-1909d061c991",
+      "objectiveRevision": 3,
+      "revisionComparison": {
+        "previous_id": "96330ec1-ca8a-43c0-b8c6-ffc5b10690d0",
+        "rows": [
+          {
+            "label": "Health Facts edition",
+            "before": "2016",
+            "after": "2017"
+          },
+          {
+            "label": "Residents",
+            "before": "30,485,200",
+            "after": "31,186,100"
+          },
+          {
+            "label": "Avoided loss per resident (2015 USD)",
+            "before": "10.50",
+            "after": "10.26"
+          }
+        ],
+        "note": "The population release changed the per-resident calculation. The national loss estimates are unchanged."
+      },
+      "comparison": {
+        "baselineUSD": 1300000000,
+        "remainingUSD": 980000000,
+        "avoidedUSD": 320000000,
+        "reductionPercent": 24.615384615384617,
+        "precision": {
+          "method": "chart-resolution.v1",
+          "study": {
+            "segment": 40,
+            "scale": 498
+          },
+          "thesis": {
+            "segment": 18,
+            "scale": 219
+          },
+          "rangeOverlap": true,
+          "lowerPercent": 23.157425963037184,
+          "upperPercent": 26.398390342052313,
+          "outcome": "above"
+        },
+        "population": 31186100,
+        "edition": 2017,
+        "perResidentUSD": {
+          "baseline": "41.69",
+          "remaining": "31.42",
+          "avoided": "10.26"
+        },
+        "sourceIds": {
+          "study": "c62a8e07-bf30-4285-9c1a-ab541faa8b8c",
+          "supplement": "2d0b7461-58fb-4ec7-a109-94d8d7a0fcc9",
+          "review": "9926a76a-88d6-4dc9-8cc4-97149f30cca0",
+          "thesis": "2ffc366f-db72-4ce2-a97d-0a53c306d122",
+          "population": "3cc05070-6132-4af2-a946-134a98739e51"
+        },
+        "scientificallyQualified": false,
+        "limitations": [
+          "Annualized fire PM2.5 exposure represents long-term health loss, including disability. The baseline includes fires outside Indonesia.",
+          "The 2015 USD 4,710 value per DALY was transferred from Indonesia. It may understate Malaysian losses.",
+          "Restoration was simulated using protected areas as a proxy. Actual fire risk could differ.",
+          "Figure 5 supports an approximate value only. No Malaysia-specific paired uncertainty interval was published.",
+          "The population release affects only the supplementary per-resident calculation. The study used gridded population.",
+          "Reference 97 names GPWv4 Population Count, but its DOI (10.7927/H4NP22DQ) identifies Population Density. Confirm which grid was used and how people per cell were calculated before reconstructing the effect."
+        ]
+      },
+      "history": [
+        {
+          "action": "Locate the Malaysian baseline and the restoration scenario",
+          "rationale": "Only Malaysia’s health segment of Figure 5 belongs in the comparison.",
+          "result": "PDF p. 2, pp. 4–5, p. 6 Figure 5 and pp. 7–8",
+          "sources": [
+            "c62a8e07-bf30-4285-9c1a-ab541faa8b8c"
+          ]
+        },
+        {
+          "action": "Check the population and country allocation",
+          "rationale": "Regional DALYs cannot be assigned to Malaysia.",
+          "result": "PDF pp. 4–5, sections 4–5 and Table 5",
+          "sources": [
+            "2d0b7461-58fb-4ec7-a109-94d8d7a0fcc9"
+          ]
+        },
+        {
+          "action": "Check the peer review decisions",
+          "rationale": "A recommendation for publication leaves application-specific approval open.",
+          "result": "PDF pp. 3–5, 14–15, 17–18 and 24, referees 2 and 3",
+          "sources": [
+            "9926a76a-88d6-4dc9-8cc4-97149f30cca0"
+          ]
+        },
+        {
+          "action": "Compare the earlier analysis with the publication",
+          "rationale": "Changes to total regional losses do not revise the Malaysian health baseline.",
+          "result": "PDF pp. 140, 144 and 150–151, chapter 4",
+          "sources": [
+            "2ffc366f-db72-4ce2-a97d-0a53c306d122"
+          ]
+        },
+        {
+          "action": "Identify the 2015 resident denominator",
+          "rationale": "Only per-resident values use this auxiliary series.",
+          "result": "PDF p. 2, Population and Vital Statistics, total population (thousands), 2015 total and footnote (a)",
+          "sources": [
+            "3cc05070-6132-4af2-a946-134a98739e51"
+          ]
+        },
+        {
+          "action": "Check evidence coverage",
+          "result": "0 discovery links, 4 retained documents and 1 matched context fields.",
+          "rationale": "Numerical methods are gated pending historical validation.",
+          "sources": [
+            "3cc05070-6132-4af2-a946-134a98739e51",
+            "c62a8e07-bf30-4285-9c1a-ab541faa8b8c",
+            "2d0b7461-58fb-4ec7-a109-94d8d7a0fcc9",
+            "9926a76a-88d6-4dc9-8cc4-97149f30cca0",
+            "2ffc366f-db72-4ce2-a97d-0a53c306d122",
+            "91e2b38e-70fc-4994-821b-a267b023fd71"
+          ]
+        },
+        {
+          "action": "Compare prior restoration of 2.49 million hectares in Sumatra and Kalimantan with historical fires",
+          "rationale": "Use the p. 2 baseline and only the Malaysian health segment in Figure 5. The regional cost change between publications is outside this outcome.",
+          "result": "40 pixels over a 498-pixel scale of USD 4 billion, rounded to the nearest USD 10 million. About USD 320 million avoided.",
+          "sources": [
+            "c62a8e07-bf30-4285-9c1a-ab541faa8b8c",
+            "2d0b7461-58fb-4ec7-a109-94d8d7a0fcc9",
+            "2ffc366f-db72-4ce2-a97d-0a53c306d122"
+          ]
+        },
+        {
+          "action": "Recalculate each per-resident amount from the national totals",
+          "rationale": "Only the denominator depends on the Ministry of Health population release.",
+          "result": "Health Facts 2017 · 31186100 residents · USD 10.26 avoided per resident.",
+          "sources": [
+            "c62a8e07-bf30-4285-9c1a-ab541faa8b8c",
+            "3cc05070-6132-4af2-a946-134a98739e51"
+          ]
+        },
+        {
+          "action": "Check the scope of the independent review",
+          "rationale": "Journal referees assessed the manuscript. The chart extraction and valuation transfer require a separate decision.",
+          "result": "Application-specific review is pending.",
+          "sources": [
+            "9926a76a-88d6-4dc9-8cc4-97149f30cca0"
+          ]
+        }
+      ],
+      "sources": [
+        {
+          "id": "3cc05070-6132-4af2-a946-134a98739e51",
+          "version": 1,
+          "sha256": "94eb1e7ceda3acb06103421ef00d99a4d7840b7b00728ac932da06baa19e6516",
+          "locator": "https://myhdw.moh.gov.my/public/documents/20186/150084/HEALTH+FACTS+2017/98041185-ce34-4877-9ea1-4d5341e43187?version=1.1&download=true",
+          "validated": false,
+          "synthetic": false,
+          "parser": "my-2015.v1",
+          "retrieved": "2026-12-17T19:27:54.161Z",
+          "published": null,
+          "rawHash": "bc3ab272cb44bd51c58ee91c0b7e6b2528e7a592408d082cd28d5cebc0346f77"
+        },
+        {
+          "id": "c62a8e07-bf30-4285-9c1a-ab541faa8b8c",
+          "version": 1,
+          "sha256": "e43fd3272590a8dbcca2b28803118ba7cf4f9ed36300fb64bc9e96b88c394797",
+          "locator": "https://link.springer.com/content/pdf/10.1038/s41467-021-27353-x.pdf",
+          "validated": false,
+          "synthetic": false,
+          "parser": "my-2015.v1",
+          "retrieved": "2026-12-17T19:27:42.135Z",
+          "published": null,
+          "rawHash": "7fb5580161a45f9a4759a8876081dc0405d4ed0daa66bb8793b8844a5dc53f86"
+        },
+        {
+          "id": "2d0b7461-58fb-4ec7-a109-94d8d7a0fcc9",
+          "version": 1,
+          "sha256": "a087d44a7c8d8dc6bc2d6cd6d63fef7311816bd5a338ede8d11d6d0f94bf0712",
+          "locator": "https://static-content.springer.com/esm/art%3A10.1038%2Fs41467-021-27353-x/MediaObjects/41467_2021_27353_MOESM1_ESM.pdf",
+          "validated": false,
+          "synthetic": false,
+          "parser": "my-2015.v1",
+          "retrieved": "2026-12-17T19:27:42.460Z",
+          "published": null,
+          "rawHash": "de149dc1293cace945bd02cc91caf76000e1539e705405f855a662a7c106f48e"
+        },
+        {
+          "id": "9926a76a-88d6-4dc9-8cc4-97149f30cca0",
+          "version": 1,
+          "sha256": "02632b007f5fc066c40c1e2ab0c3a53dfcfee91e1d245036e23fa423906b7c96",
+          "locator": "https://static-content.springer.com/esm/art%3A10.1038%2Fs41467-021-27353-x/MediaObjects/41467_2021_27353_MOESM2_ESM.pdf",
+          "validated": false,
+          "synthetic": false,
+          "parser": "my-2015.v1",
+          "retrieved": "2026-12-17T19:27:42.803Z",
+          "published": null,
+          "rawHash": "1950776743f63b6c0e5cafe8c3a76160c36128424844a96c0749dfae133f3c36"
+        },
+        {
+          "id": "2ffc366f-db72-4ce2-a97d-0a53c306d122",
+          "version": 1,
+          "sha256": "75ce7d012fc515a617ced2abdb7d576c2fb06a6d477b14c4ec2afd92413b2690",
+          "locator": "https://etheses.whiterose.ac.uk/id/eprint/28571/1/Kiely_L_SEE_PhD_2020.pdf",
+          "validated": false,
+          "synthetic": false,
+          "parser": "my-2015.v1",
+          "retrieved": "2026-12-17T19:27:43.131Z",
+          "published": null,
+          "rawHash": "0b4d45780fab4f9f566c9228e8164e9bef2361ee7771f5d34fc4266fa1286b2f"
+        },
+        {
+          "id": "91e2b38e-70fc-4994-821b-a267b023fd71",
+          "version": 1,
+          "sha256": "fa9178f8da9162a4d37f3b369d3d54e643156c1e490b1da7c2d7fbcfd016a3ff",
+          "locator": "artifact:91e2b38e-70fc-4994-821b-a267b023fd71",
+          "validated": false,
+          "synthetic": false
+        }
+      ]
+    }
+  ]
+}

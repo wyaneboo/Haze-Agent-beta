@@ -5,16 +5,125 @@ import {
   MANAGER_REFERENCE_CONTRACT_VERSION,
 } from '../../app/agents/manager/reference-contract.js';
 import { managerDecisionSchema } from '../../app/contracts/manager.js';
+import { managerPromptCatalogue } from '../../app/orchestration/manager-reference-contract.js';
 
 const ref = {
   id: '11111111-1111-4111-8111-111111111111',
   version: 1,
   sha256: 'a'.repeat(64),
 };
+
+it('offers clarification in chat and excludes it from scheduled research output', () => {
+  const ask = /"const":"question"/;
+  for (const unattendedResearch of [true, false]) {
+    const scope = {
+      capability: 'damage-evidence-research',
+      research: {},
+      unattendedResearch,
+    };
+    const contract = createManagerReferenceContract({
+      ...context(),
+      request: { context_refs: [], scope },
+    });
+    expect(
+      ask.test(JSON.stringify(contract.outputSchema.properties?.action)),
+    ).toBe(!unattendedResearch);
+  }
+});
 const context = () => ({
   artifacts: [],
   request: { context_refs: [] },
   corrections: [],
+});
+
+it('asks scheduled reporting to include the current checked calculation only with unambiguous support', () => {
+  const older = { ...ref, version: 2, sha256: '6'.repeat(64) };
+  const article = { ...ref, id: '66666666-6666-4666-8666-666666666666' };
+  const scope = {
+    capability: 'damage-evidence-research',
+    research: {},
+    unattendedResearch: true,
+  };
+  const schedule = {
+    ...context(),
+    request: { context_refs: [], scope },
+    artifacts: [
+      { kind: 'research.calculation', ref, current: true },
+      { kind: 'websearch.capture', ref: article, current: true },
+    ],
+  };
+  const supported = { artifact: { id: ref.id }, verdict: 'supported' };
+  const min = (updates: object = {}) => {
+    const contract = createManagerReferenceContract({
+      ...schedule,
+      reviews: [supported],
+      ...updates,
+    });
+    const action = contract.outputSchema.properties?.action;
+    if (!action || action === true || !action.oneOf)
+      throw new Error('Expected action union');
+    for (const branch of action.oneOf) {
+      const field =
+        typeof branch === 'object' && branch.properties?.work_products;
+      if (field && field !== true) return field.minItems;
+    }
+    throw new Error('No final report choice');
+  };
+  expect(min()).toBe(1);
+  expect(min({ reviews: [{ artifact: ref, verdict: 'supported' }] })).toBe(1);
+  expect(
+    min({ reviews: [{ artifact: older, verdict: 'supported' }] }),
+  ).toBeUndefined();
+  expect(
+    min({ reviews: [{ artifact: ref, verdict: 'needs_review' }] }),
+  ).toBeUndefined();
+  expect(
+    min({
+      artifacts: [
+        ...schedule.artifacts,
+        { ref: older, kind: 'research.calculation', current: true },
+      ],
+    }),
+  ).toBeUndefined();
+  expect(min({ request: context().request })).toBeUndefined();
+});
+
+it('offers an unattended Manager only unread editions for inspection, keeping every citation available', () => {
+  const next = { ...ref, version: 2, sha256: 'b'.repeat(64) };
+  function actionsFor(refs: (typeof ref)[], revision = 1) {
+    const contract = createManagerReferenceContract({
+      ...context(),
+      objective_revision: revision,
+      request: {
+        context_refs: refs,
+        scope: {
+          capability: 'damage-evidence-research',
+          unattendedResearch: true,
+        },
+      },
+      inspections: [{ objective_revision: 1, artifact: ref }],
+    });
+    const actions = contract.outputSchema.properties?.action;
+    if (!actions || actions === true || !actions.oneOf)
+      throw new Error('Expected a Manager action union.');
+    return (kind: string) =>
+      actions.oneOf?.find((a) => {
+        const type = typeof a === 'object' && a.properties?.type;
+        return type && type !== true && type.const === kind;
+      });
+  }
+  const inspect = (handle: string) => ({
+    properties: { artifacts: { items: { enum: [handle] } } },
+  });
+  expect(actionsFor([ref])('inspect')).toBeUndefined();
+  expect(actionsFor([ref, next])('inspect')).toMatchObject(inspect('ref:2'));
+  expect(actionsFor([ref, next])('finalize')).toMatchObject({
+    properties: { sources: { items: { enum: ['ref:1', 'ref:2'] } } },
+  });
+  expect(actionsFor([ref], 2)('inspect')).toMatchObject(inspect('ref:1'));
+  expect(
+    actionsFor([{ ...ref, sha256: 'c'.repeat(64) }])('inspect'),
+  ).toMatchObject(inspect('ref:1'));
 });
 const decision = () => ({
   id: 'decision',
@@ -33,6 +142,39 @@ const decision = () => ({
     uncertainty: [],
     unfinished: [],
   },
+});
+
+it('compacts only exact research references while retaining review restrictions and canonical handle bindings', () => {
+  const prior = { ...ref, version: 2, sha256: 'b'.repeat(64) };
+  const ctx = {
+    ...context(),
+    context_status: { truncated: true },
+    request: {
+      scope: { capability: 'damage-evidence-research', research: {} },
+      context_refs: [prior],
+    },
+    artifacts: [{ ref, kind: 'research.assessment' }],
+    reviews: [{ review_artifact: ref }],
+  };
+  const contract = createManagerReferenceContract(ctx);
+  const before = structuredClone(contract.referenceCatalog);
+  expect(managerPromptCatalogue(ctx, contract.referenceCatalog)).toEqual([
+    { handle: 'ref:1', ref: prior, support_only: true },
+    { handle: 'ref:2', artifact_index: 0, support_only: true },
+  ]);
+  expect(contract.referenceCatalog).toEqual(before);
+  expect(
+    managerPromptCatalogue(
+      { ...ctx, context_status: { truncated: false } },
+      contract.referenceCatalog,
+    ),
+  ).toEqual(before);
+  expect(
+    managerPromptCatalogue(
+      { ...ctx, request: { context_refs: [prior] } },
+      contract.referenceCatalog,
+    ),
+  ).toEqual(before);
 });
 
 describe('Manager empty-reference authority boundary', () => {
@@ -350,6 +492,57 @@ describe('Manager empty-reference authority boundary', () => {
 });
 
 describe('Manager pinned reference wire handles', () => {
+  it.each(['needs_review', 'rejected'])(
+    'keeps a %s artifact inspectable but excludes it from both final arrays',
+    (verdict) => {
+      const prior = { ...ref, version: 1 };
+      const latest = { ...ref, version: 2, sha256: 'c'.repeat(64) };
+      for (const target of [latest, { id: latest.id }]) {
+        const ctx = {
+          ...context(),
+          artifacts: [
+            { ref: prior, kind: 'analysis', current: false },
+            { ref: latest, kind: 'analysis', current: true },
+          ],
+          reviews: [{ artifact: target, verdict }],
+        };
+        const contract = createManagerReferenceContract(ctx);
+        expect(contract.referenceCatalog[0]).not.toHaveProperty('review_hold');
+        expect(contract.referenceCatalog[1]).toMatchObject({
+          review_hold: verdict,
+        });
+        const output = z.fromJSONSchema(contract.outputSchema);
+        const value = decision();
+        expect(
+          output.safeParse({
+            ...value,
+            action: { type: 'inspect', artifacts: ['ref:2'] },
+          }).success,
+        ).toBe(true);
+        for (const key of ['work_products', 'sources']) {
+          expect(
+            output.safeParse({
+              ...value,
+              action: { ...value.action, [key]: ['ref:2'] },
+            }).success,
+          ).toBe(false);
+        }
+      }
+    },
+  );
+  it('does not attribute an ambiguous compact hold to either of two current versions', () => {
+    const other = { ...ref, version: 2, sha256: 'b'.repeat(64) };
+    const contract = createManagerReferenceContract({
+      ...context(),
+      artifacts: [
+        { ref, current: true },
+        { ref: other, current: true },
+      ],
+      reviews: [{ artifact: { id: ref.id }, verdict: 'rejected' }],
+    });
+    for (const entry of contract.referenceCatalog)
+      expect(entry).not.toHaveProperty('review_hold');
+  });
   it('advertises registered review refs for inspection and support but excludes them from final factual selections', () => {
     const product = {
       ...ref,

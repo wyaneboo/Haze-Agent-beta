@@ -79,9 +79,23 @@ const active = (status: string) =>
 const fail = (code: string, message: string, status = 409): never => {
   throw new TaskError(status, code, message);
 };
+// Consumed waits can still receive optional results. Fenced waits retain
+// late deliveries even when no run is active.
+const pendingWaitsFrom = `FROM external_waits w WHERE
+  (json_extract(w.body,'$.state')<>'consumed' AND
+    (json_extract(w.body,'$.state')<>'fenced' OR
+      EXISTS(SELECT 1 FROM json_each(w.body,'$.dependencies') dep
+        WHERE NOT EXISTS(SELECT 1 FROM external_result_deliveries d
+          WHERE d.wait_id=w.id AND d.job_id=json_extract(dep.value,'$.job_id')))))
+  OR (json_extract(w.body,'$.state')='consumed' AND
+    EXISTS(SELECT 1 FROM json_each(w.body,'$.dependencies') dep
+      WHERE json_extract(dep.value,'$.required')=0 AND
+        NOT EXISTS(SELECT 1 FROM external_result_deliveries d
+          WHERE d.wait_id=w.id AND d.job_id=json_extract(dep.value,'$.job_id'))))`;
 
 /** Application records own capacity and delivery. This class never executes a graph or provider. */
 export class ExternalWaitStore {
+  private readonly pumpWork;
   constructor(
     private readonly db: DatabaseSync,
     private readonly access: ExternalWaitAccess,
@@ -148,6 +162,14 @@ export class ExternalWaitStore {
           );
       }
     });
+    this.pumpWork = db.prepare(`
+      SELECT 1 FROM runs WHERE json_extract(body,'$.status') IN ('queued','running','waiting')
+      UNION ALL SELECT 1 FROM external_ready_queue WHERE status IN ('eligible','suspended')
+      UNION ALL SELECT 1 ${pendingWaitsFrom}
+      LIMIT 1`);
+  }
+  needsPump(): boolean {
+    return !!this.pumpWork.get();
   }
   private task(taskId: string, identity?: TaskIdentity): TaskRecord {
     if (identity) return this.access.read(taskId, identity);
@@ -237,20 +259,7 @@ export class ExternalWaitStore {
   private pendingWaits(): ExternalWait[] {
     return (
       this.db
-        .prepare(
-          `SELECT w.body FROM external_waits w WHERE
-            (json_extract(w.body,'$.state')<>'consumed' AND
-              (json_extract(w.body,'$.state')<>'fenced' OR
-                EXISTS(SELECT 1 FROM json_each(w.body,'$.dependencies') dep
-                  WHERE NOT EXISTS(SELECT 1 FROM external_result_deliveries d
-                    WHERE d.wait_id=w.id AND d.job_id=json_extract(dep.value,'$.job_id')))))
-            OR (json_extract(w.body,'$.state')='consumed' AND
-              EXISTS(SELECT 1 FROM json_each(w.body,'$.dependencies') dep
-                WHERE json_extract(dep.value,'$.required')=0 AND
-                  NOT EXISTS(SELECT 1 FROM external_result_deliveries d
-                    WHERE d.wait_id=w.id AND d.job_id=json_extract(dep.value,'$.job_id'))))
-            ORDER BY w.rowid`,
-        )
+        .prepare(`SELECT w.body ${pendingWaitsFrom} ORDER BY w.rowid`)
         .all() as Body[]
     ).map((row) => externalWaitSchema.parse(parse(row)));
   }

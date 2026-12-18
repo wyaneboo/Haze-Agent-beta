@@ -211,8 +211,10 @@ export function createExecutionRegistry(options: {
       work_products: [
         ...research.card.work_products,
         'research.scope',
+        'research.acquisition',
         'research.calculation',
         'research.proposals',
+        'research.domain-review',
         'research.assessment',
       ],
     },

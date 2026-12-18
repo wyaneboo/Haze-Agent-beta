@@ -125,6 +125,137 @@ function response(context: ManagerContext) {
   });
 }
 describe('registered Manager decision layer', () => {
+  it.each([
+    ['empty selection', true],
+    ['different product', true],
+    ['wrong edition selected', true],
+    ['prior review', false],
+    ['conflicting review', false],
+    ['direct chat', false],
+  ] as const)(
+    'preserves supported scheduled calculations with %s',
+    async (scenario, correct) => {
+      const { context } = await setup();
+      const ref = { id: randomUUID(), version: 2, sha256: 'a'.repeat(64) };
+      const prior = { ...ref, version: 1, sha256: 'b'.repeat(64) };
+      const proposal = { ...ref, id: randomUUID() };
+      context.request.scope = {
+        capability: 'damage-evidence-research',
+        unattendedResearch: scenario !== 'direct chat',
+      };
+      context.artifacts = [
+        { ref, kind: 'research.calculation', current: true },
+        { ref: prior, kind: 'research.calculation', current: false },
+        { ref: proposal, kind: 'research.proposals', current: true },
+      ];
+      context.reviews = [
+        {
+          artifact: scenario === 'prior review' ? prior : { id: ref.id },
+          verdict: 'supported',
+          limitations: [],
+        },
+      ];
+      if (scenario === 'conflicting review')
+        context.reviews.push({
+          artifact: ref,
+          verdict: 'needs_review',
+          limitations: [],
+        });
+      const inputs: unknown[] = [];
+      const result = await decide({
+        context,
+        model(input) {
+          inputs.push(input);
+          const selected =
+            inputs.length > 1
+              ? [ref]
+              : scenario === 'different product'
+                ? [proposal]
+                : scenario === 'wrong edition selected'
+                  ? [prior]
+                  : [];
+          return Promise.resolve({
+            text: JSON.stringify({
+              ...response(context),
+              action: {
+                type: 'finalize',
+                answer: 'Applicability remains unresolved.',
+                work_products: selected,
+                sources: [],
+                uncertainty: [],
+                unfinished: [],
+              },
+            }),
+            receipt: {
+              response_model: null,
+              response_id: null,
+              input_tokens: null,
+              output_tokens: null,
+            },
+          });
+        },
+      });
+      expect(inputs).toHaveLength(correct ? 2 : 1);
+      if (correct)
+        expect(inputs[1]).toMatchObject({
+          decision_feedback: { code: 'missing_reviewed_calculation' },
+        });
+      expect(result.action).toMatchObject({
+        type: 'finalize',
+        work_products: correct ? [ref] : [],
+      });
+    },
+  );
+  it('requests a new decision if unattended research tries to inspect only an unchanged original', async () => {
+    const { context } = await setup();
+    const ref = {
+      id: '11111111-1111-4111-8111-111111111111',
+      version: 1,
+      sha256: 'a'.repeat(64),
+    };
+    const next = { ...ref, version: 2, sha256: 'b'.repeat(64) };
+    context.request.scope = {
+      capability: 'damage-evidence-research',
+      unattendedResearch: true,
+    };
+    context.request.context_refs = [ref, next];
+    context.inspections = [
+      {
+        artifact: ref,
+        run_id: context.run_id,
+        objective_revision: context.objective_revision,
+        plan_revision: context.plan_revision,
+        inspected_at: new Date().toISOString(),
+        excerpt: 'Original edition.',
+      },
+    ];
+    const inputs: unknown[] = [];
+    const result = await decide({
+      context,
+      model(input) {
+        inputs.push(input);
+        return Promise.resolve({
+          text: JSON.stringify({
+            ...response(context),
+            action: {
+              type: 'inspect',
+              artifacts: [inputs.length === 1 ? ref : next],
+            },
+          }),
+          receipt: {
+            response_model: null,
+            response_id: null,
+            input_tokens: null,
+            output_tokens: null,
+          },
+        });
+      },
+    });
+    expect(result.action).toEqual({ type: 'inspect', artifacts: [next] });
+    expect(inputs[1]).toMatchObject({
+      decision_feedback: { code: 'repeated_inspection' },
+    });
+  });
   it('corrects a premature completion claim rather than finalizing unexecuted requested work', async () => {
     const { context } = await setup(
       'Build a damage account from the supplied quantities.',
@@ -919,6 +1050,89 @@ describe('registered Manager decision layer', () => {
           code: 'invalid_source_citation',
           message: expect.stringContaining('[S1]') as unknown,
         },
+      });
+    },
+  );
+  it.each([
+    ['work_products', 'needs_review', 'compact', true],
+    ['sources', 'rejected', 'exact', true],
+    ['sources', 'needs_review', 'compact', true],
+    ['work_products', 'rejected', 'exact', true],
+    ['work_products', 'needs_review', 'older version', false],
+    ['sources', 'rejected', 'different hash', false],
+  ] as const)(
+    'checks final %s against %s verdicts on %s references',
+    async (field, verdict, form, blocked) => {
+      const { context } = await setup();
+      const calculation = {
+        id: randomUUID(),
+        version: 1,
+        sha256: 'a'.repeat(64),
+      };
+      const proposal = { id: randomUUID(), version: 2, sha256: 'b'.repeat(64) };
+      context.artifacts = [
+        { ref: calculation, kind: 'research.calculation', current: true },
+        { ref: proposal, kind: 'research.proposals', current: true },
+      ];
+      context.reviews = [
+        { artifact: calculation, verdict: 'supported', limitations: [] },
+        {
+          artifact:
+            form === 'compact'
+              ? { id: proposal.id }
+              : form === 'older version'
+                ? { ...proposal, version: 1 }
+                : form === 'different hash'
+                  ? { ...proposal, sha256: 'c'.repeat(64) }
+                  : proposal,
+          verdict,
+          limitations: [],
+        },
+      ];
+      const inputs: unknown[] = [];
+      const result = await decide({
+        context,
+        model(input) {
+          inputs.push(input);
+          const include = inputs.length === 1;
+          const first = form === 'compact' ? 'ref:1' : calculation;
+          const second = form === 'compact' ? 'ref:2' : proposal;
+          return Promise.resolve({
+            text: JSON.stringify({
+              ...response(context),
+              action: {
+                type: 'finalize',
+                answer: 'The study reports a conditional estimate [E1].',
+                work_products:
+                  include && field === 'work_products'
+                    ? [first, second]
+                    : [first],
+                sources: include && field === 'sources' ? [second] : [first],
+                uncertainty: [],
+                unfinished: [],
+              },
+            }),
+            receipt: {
+              response_model: null,
+              response_id: null,
+              input_tokens: null,
+              output_tokens: null,
+            },
+          });
+        },
+      });
+      expect(inputs).toHaveLength(blocked ? 2 : 1);
+      if (blocked)
+        expect(inputs[1]).toMatchObject({
+          decision_feedback: { code: 'independent_review_required' },
+        });
+      expect(result.action).toMatchObject({
+        type: 'finalize',
+        [field]: blocked
+          ? [calculation]
+          : field === 'sources'
+            ? [proposal]
+            : [calculation, proposal],
       });
     },
   );

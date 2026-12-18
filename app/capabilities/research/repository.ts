@@ -4,6 +4,7 @@ import type { ArtifactRef } from '../../contracts/artifacts.js';
 import { contractHash } from '../../contracts/json.js';
 import type { ExecutionMode } from '../../orchestration/ports.js';
 import {
+  allocation,
   conflict,
   defaults,
   missing,
@@ -13,9 +14,23 @@ import {
   type Activity,
 } from './policy.js';
 import type { ResearchAssessment } from './assessment.js';
+import type { Resolution } from './resolution.js';
 
 export type Scope = TaskIdentity & { mode: ExecutionMode };
+export type Trigger =
+  | Activity
+  | 'explicit'
+  | 'evidence'
+  | 'settings'
+  | 'promotion'
+  | 'scope'
+  | 'resolution';
 export interface Researcher {
+  provider_wait?: {
+    route: string;
+    failures: number;
+    until: number;
+  };
   revision: number;
   generation: number;
   settings_revision: number;
@@ -35,13 +50,43 @@ export interface Objective {
   task_id: string | null;
   investigation_id: string | null;
   next_due: string | null;
+  trigger_code?: Trigger;
+  interrupted?: boolean;
+  resolution?: Resolution;
   reason: string;
   updated_at: string;
   grants: string[];
   schedule: Partial<Record<Activity, string>>;
   unchanged: number;
+  /** Most recent public topic digests first. Scheduling only, never evidence. */
+  recentTopics?: string[];
+  /** Digests of papers included in a completed episode review. Scheduling only. */
+  episodeDigests?: string[];
+  /** At most one original is awaiting the episode's literature check. */
+  pendingEpisode?: string;
+  /** Bounded search progress, not reusable scientific evidence. */
+  cataloguePages?: {
+    key: string;
+    investigationId: string;
+    source: ArtifactRef;
+    depth: number;
+    total: number;
+    refresh: boolean;
+  }[];
+  /** Digest of a sanctioned follow-up after a verified empty catalogue response. */
+  regionalRetry?: string;
+  /** Only the approved intervention selector survives a deferred search. */
+  deferredTopic?: string;
+  /** Separate literature review so a search never displaces a local comparison. */
+  literatureFor?: string;
   fingerprint: string | null;
   inputs: ArtifactRef[];
+  discovery?: {
+    objective_id: string;
+    investigation_id: string;
+    source: ArtifactRef;
+    result_index?: number;
+  };
 }
 export interface Investigation {
   id: string;
@@ -54,6 +99,8 @@ export interface Investigation {
   owned: boolean;
   category: Category;
   trigger: string;
+  trigger_code?: Trigger;
+  resolution?: Resolution;
   status: string;
   started_at: string;
   finished_at: string | null;
@@ -62,10 +109,21 @@ export interface Investigation {
   predecessor: string | null;
   settings_revision: number;
   reserved: Spend;
+  valid_until?: string;
   charged: Spend;
   current: boolean;
   parked: boolean;
   remote_pending: boolean;
+  /** Explicit task Resume can authorize replacement without confirming a remote cancellation. */
+  remote_recovery?: {
+    generation: number;
+    blocked: boolean;
+    replacement?: {
+      attempt_ids: string[];
+      approved_at: string;
+      objective_revision: number;
+    };
+  };
   sources: ArtifactRef[];
   activities: { role: string; status: string; id: string; revision: number }[];
   assessment: ResearchAssessment | null;
@@ -96,6 +154,11 @@ export function migrate(db: DatabaseSync) {
  CREATE TABLE IF NOT EXISTS research_investigations(scope TEXT NOT NULL,id TEXT NOT NULL,objective TEXT NOT NULL,task TEXT NOT NULL,work_key TEXT NOT NULL,body TEXT NOT NULL,PRIMARY KEY(scope,id),UNIQUE(scope,task),UNIQUE(scope,work_key));
  CREATE INDEX IF NOT EXISTS research_history ON research_investigations(scope,objective);
  CREATE INDEX IF NOT EXISTS research_settlement ON research_investigations(scope,json_extract(body,'$.finished_at'));
+ CREATE INDEX IF NOT EXISTS research_pending_remote ON research_investigations(scope,objective) WHERE json_extract(body,'$.remote_pending')=1;
+ CREATE TABLE IF NOT EXISTS research_capture_support(
+   scope TEXT NOT NULL,capture TEXT NOT NULL,investigation TEXT NOT NULL,
+   id TEXT NOT NULL,version INTEGER NOT NULL,sha256 TEXT NOT NULL,
+   PRIMARY KEY(scope,capture,investigation,id,version));
  CREATE TABLE IF NOT EXISTS research_receipts(scope TEXT NOT NULL,key TEXT NOT NULL,digest TEXT NOT NULL,body TEXT NOT NULL,PRIMARY KEY(scope,key));
  INSERT OR IGNORE INTO research_migrations VALUES(1);
  `);
@@ -116,7 +179,10 @@ export class ResearchRepository {
     const row = this.db
       .prepare('SELECT body FROM research_state WHERE scope=?')
       .get(this.key);
-    return row ? decode(row) : initial();
+    if (!row) return initial();
+    const state = decode<Researcher>(row);
+    state.settings = { ...defaults, ...state.settings };
+    return state;
   }
   saveState(state: Researcher) {
     this.db
@@ -128,13 +194,16 @@ export class ResearchRepository {
   }
   settings(revision: number): Settings {
     if (revision === 1) return defaults;
-    return decode(
-      this.db
-        .prepare(
-          'SELECT body FROM research_settings WHERE scope=? AND revision=?',
-        )
-        .get(this.key, revision) ?? missing(),
-    );
+    return {
+      ...defaults,
+      ...decode<Settings>(
+        this.db
+          .prepare(
+            'SELECT body FROM research_settings WHERE scope=? AND revision=?',
+          )
+          .get(this.key, revision) ?? missing(),
+      ),
+    };
   }
   receipt<T>(key: string, request: unknown, mutate: () => T): T {
     const digest = contractHash(request);
@@ -241,6 +310,24 @@ export class ResearchRepository {
       .all(this.key, id)
       .map(decode<Investigation>);
   }
+  recordSupport(investigation: string, capture: string, ref: ArtifactRef) {
+    this.db
+      .prepare(
+        'INSERT OR IGNORE INTO research_capture_support VALUES(?,?,?,?,?,?)',
+      )
+      .run(this.key, capture, investigation, ref.id, ref.version, ref.sha256);
+  }
+  // Different acquisition attempts can hold the same immutable release.
+  currentSupport(capture: string): ArtifactRef[] {
+    return this.db
+      .prepare(
+        `SELECT DISTINCT c.id,c.version,c.sha256
+      FROM research_capture_support c JOIN research_investigations i
+        ON c.scope=i.scope AND c.investigation=i.id
+      WHERE c.scope=? AND c.capture=? AND json_extract(i.body,'$.current')=1`,
+      )
+      .all(this.key, capture) as ArtifactRef[];
+  }
   history(id: string, page: Page) {
     this.objective(id);
     const rows = this.db
@@ -276,6 +363,19 @@ export class ResearchRepository {
       .all(this.key)
       .map((row) => String(row.task));
   }
+  pendingObjectives() {
+    return new Set(
+      this.db
+        .prepare(
+          `SELECT DISTINCT objective FROM research_investigations
+           WHERE scope=? AND json_extract(body,'$.owned')=1
+             AND json_extract(body,'$.remote_pending')=1
+             AND json_extract(body,'$.remote_recovery.blocked') IS NOT 0`,
+        )
+        .all(this.key)
+        .map((row) => String(row.objective)),
+    );
+  }
   spend(since: string) {
     const rows = this.db
       .prepare(
@@ -298,14 +398,38 @@ export class ResearchRepository {
     return { charged, reserved };
   }
   fairness() {
+    // A change of shares starts a new scheduling period. Count a job under
+    // the settings it was admitted with, even if it settled after an edit.
+    const state = this.state();
+    const shares = allocation(state.settings);
+    const previous = this.db
+      .prepare(
+        'SELECT revision,body FROM research_settings WHERE scope=? AND revision<? ORDER BY revision DESC',
+      )
+      .iterate(this.key, state.settings_revision);
+    let since = 1;
+    for (const row of previous) {
+      const prior = allocation(decode<Settings>(row));
+      // Normalizing proportional decimal weights can differ by a few ulps.
+      const changed = state.settings.categories.some(
+        ({ id }) =>
+          Math.abs(prior[id] - shares[id]) >
+          8 * Number.EPSILON * Math.max(prior[id], shares[id]),
+      );
+      if (changed) {
+        since = Number(row.revision) + 1;
+        break;
+      }
+    }
     const rows = this.db
       .prepare(
         `SELECT json_extract(body,'$.category') AS category,
  sum(max(1,json_extract(body,'$.charged.model_calls'))) AS spent
  FROM research_investigations WHERE scope=? AND json_extract(body,'$.owned')=1
+ AND json_extract(body,'$.settings_revision')>=?
  GROUP BY category`,
       )
-      .all(this.key);
+      .all(this.key, since);
     return Object.fromEntries(
       rows.map((r) => [String(r.category), Number(r.spent)]),
     ) as Partial<Record<Category, number>>;

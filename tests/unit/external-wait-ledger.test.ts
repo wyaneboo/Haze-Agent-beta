@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { afterEach, describe, expect, it } from 'vitest';
+import { GraphDispatcher } from '../../app/tasks/graph-dispatcher.js';
 import {
   GraphLedger,
   graphThreadId,
@@ -17,9 +18,13 @@ function fixture() {
   db.exec(
     'CREATE TABLE events(cursor INTEGER PRIMARY KEY AUTOINCREMENT,task_id TEXT NOT NULL,body TEXT NOT NULL)',
   );
+  let transactions = 0;
   const ledger = new GraphLedger(
     db,
-    (work) => work(),
+    (work) => {
+      transactions++;
+      return work();
+    },
     () => {},
   );
   const authority: GraphAuthority = {
@@ -77,10 +82,46 @@ function fixture() {
     ledger.wake(authority.task_id, cursor, type);
     return cursor;
   }
-  return { db, ledger, authority, target, other, manager, event };
+  return {
+    db,
+    ledger,
+    authority,
+    target,
+    other,
+    manager,
+    event,
+    transactions: () => transactions,
+  };
 }
 
 describe('targeted external readiness graph delivery', () => {
+  it('avoids idle claim transactions and delivers the first ready event without waiting for a timer', async () => {
+    const f = fixture();
+    const delivered: string[] = [];
+    const dispatcher = new GraphDispatcher(
+      f.ledger,
+      (job) => {
+        delivered.push(job.thread_id);
+        return Promise.resolve();
+      },
+      (_job, error) => {
+        throw error;
+      },
+    );
+    try {
+      const before = f.transactions();
+      for (let i = 0; i < 60; i++) dispatcher.kick();
+      expect(f.transactions() - before).toBe(0);
+      f.event('external_result_ready');
+      const queued = f.transactions();
+      dispatcher.kick();
+      expect(f.transactions()).toBeGreaterThan(queued);
+      await Promise.resolve();
+      expect(delivered).toEqual([f.target]);
+    } finally {
+      await dispatcher.close();
+    }
+  });
   it('retains terminal observations without waking execution, then coalesces ready events into one pending target job', () => {
     const f = fixture();
     f.event('external_result', {}, { retained_only: false });

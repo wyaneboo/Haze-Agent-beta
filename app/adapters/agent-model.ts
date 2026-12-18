@@ -36,6 +36,8 @@ export interface AgentModelReceipt {
   /** Optional for historical receipts; values come from this response only. */
   response_status?: string | null;
   http_status?: number;
+  /** Earliest new attempt allowed by this provider, in Unix milliseconds. */
+  retry_at?: number;
   /** A recorded reply was reused; this is not a fresh provider response. */
   cache?: {
     version: 1;
@@ -122,7 +124,7 @@ function completionUrl(value: string | undefined): URL {
   return url;
 }
 
-async function readCompletion(
+export async function readCompletion(
   response: Response,
   signal: AbortSignal,
 ): Promise<unknown> {

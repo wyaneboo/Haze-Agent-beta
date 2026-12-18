@@ -40,6 +40,7 @@ export function simulate(
   grid: ReturnType<typeof manifest>,
   uptake = study.uptake,
   version = 1,
+  reviewed?: { sourceIds: string[] },
 ) {
   const gaps: string[] = [];
   const {
@@ -66,7 +67,7 @@ export function simulate(
     (input.budgetMYR === undefined || (budget !== null && cost <= budget));
   if (!feasible)
     gaps.push('Incremental cost is unknown or exceeds the MYR budget.');
-  const compatible = matchesScope(study);
+  const compatible = reviewed ? input.mode === 'live' : matchesScope(study);
   if (!compatible)
     gaps.push(
       'Mismatch in the population, timing, endpoint, units, exposure or comparator.',
@@ -167,7 +168,7 @@ export function simulate(
     input.category === 'financial_losses' && avoided !== null && cost !== null
       ? decimal(exact(avoided)! - cost)
       : null;
-  const sourceIds = [
+  const sourceIds = reviewed?.sourceIds ?? [
     'study-' + id,
     'publication',
     'method',

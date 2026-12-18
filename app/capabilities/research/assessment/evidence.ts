@@ -1,4 +1,5 @@
 import { contractHash } from '../../../contracts/json.js';
+import type { Disputes } from './review.ts';
 import { exact, product } from './exact.ts';
 import { unresolvedScope } from './constraints.ts';
 import { renderExactDecimal as decimal } from '../../damage-reduction-planning/exact-comparison.ts';
@@ -13,8 +14,15 @@ export interface AssessmentInput {
   tolerancePercent: number;
   caseCount: number;
   maxIterations: number;
+  objectionMinutes?: number;
+  objectionRounds?: number;
+  dispute?: Disputes;
+  iterationsUsed?: number;
   settingsRevision: number;
   evidenceFingerprint: string;
+  articleReviewHash?: string;
+  chartMethod?: 'chart-resolution.v1';
+  fieldReview?: 'peatland-implementation.v1' | undefined;
   budgetMYR?: number;
   evidence?: readonly {
     id: string;

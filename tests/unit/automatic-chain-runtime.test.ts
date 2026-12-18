@@ -498,8 +498,7 @@ it('admits one automatic successor for a late required result and inspects it th
     (task) => task.status === 'timed_out',
   );
   await f.finish();
-  for (let index = 0; index < 3; index++)
-    await f.instance.automaticChains.tick();
+  // The real supervisor must wake even with no active task after expiry.
   const complete = await until(
     () => f.instance.store.read(f.taskId, localTaskIdentity),
     (task) =>

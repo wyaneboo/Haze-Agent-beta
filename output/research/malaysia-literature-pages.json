@@ -1,0 +1,73 @@
+{
+  "scope": "Two public Europe PMC search pages using local tool with isolated test context. Discovery leads only.",
+  "rows": [
+    {
+      "page": 1,
+      "retrievedAt": "2026-12-17T19:09:13.546Z",
+      "hash": "f73dc3b495b31477c097cca241ed72a4246320502a7d1fbecd2e66951b156af2",
+      "hitCount": 7,
+      "query": "OPEN_ACCESS:Y AND IN_EPMC:Y AND ((TITLE_ABS:(Malaysia OR Malaysian) AND TITLE_ABS:(haze OR \"wildfire smoke\" OR \"biomass burning\") AND TITLE_ABS:(mortality OR deaths) AND (intervention OR prevention OR mitigation OR policy OR trial)) OR ((Malaysia OR Malaysian) AND ((TITLE_ABS:(Malaysia OR Malaysian) AND TITLE_ABS:\"air pollution\" AND INTRO:haze AND INTRO:deaths) OR (TITLE:fires AND TITLE:peatland AND ABSTRACT:restoration AND ABSTRACT:(deaths OR mortality OR mortalities)))))",
+      "received": 5,
+      "accepted": [
+        "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC12847821/fullTextXML",
+        "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC13431170/fullTextXML",
+        "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC13272751/fullTextXML",
+        "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC6417846/fullTextXML",
+        "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC8639972/fullTextXML"
+      ],
+      "papers": [
+        {
+          "pmcid": "PMC12847821",
+          "title": "Machine learning-based prediction of mortality risk from air pollution-induced acute coronary syndrome in the Western Pacific region.",
+          "doi": "10.1038/s41598-025-15410-0"
+        },
+        {
+          "pmcid": "PMC13431170",
+          "title": "A participatory qualitative study exploring prioritization of climate change and health research among women in Indonesia and Malaysia.",
+          "doi": "10.3389/fpubh.2026.1789137"
+        },
+        {
+          "pmcid": "PMC13272751",
+          "title": "Prediction of the respiratory disease incidence based on environmental factors using machine learning techniques in Penang, Malaysia.",
+          "doi": "10.1038/s41598-026-48762-2"
+        },
+        {
+          "pmcid": "PMC6417846",
+          "title": "Public awareness and support for environmental protection-A focus on air pollution in peninsular Malaysia.",
+          "doi": "10.1371/journal.pone.0212206"
+        },
+        {
+          "pmcid": "PMC8639972",
+          "title": "Assessing costs of Indonesian fires and the benefits of restoring peatland.",
+          "doi": "10.1038/s41467-021-27353-x"
+        }
+      ]
+    },
+    {
+      "page": 2,
+      "retrievedAt": "2026-12-17T19:09:13.943Z",
+      "hash": "587eacc90ea19521d0a9f205444e8aa5aeb57d7ae9ed9b524f2c1e26cb78ca1a",
+      "hitCount": 7,
+      "query": "OPEN_ACCESS:Y AND IN_EPMC:Y AND ((TITLE_ABS:(Malaysia OR Malaysian) AND TITLE_ABS:(haze OR \"wildfire smoke\" OR \"biomass burning\") AND TITLE_ABS:(mortality OR deaths) AND (intervention OR prevention OR mitigation OR policy OR trial)) OR ((Malaysia OR Malaysian) AND ((TITLE_ABS:(Malaysia OR Malaysian) AND TITLE_ABS:\"air pollution\" AND INTRO:haze AND INTRO:deaths) OR (TITLE:fires AND TITLE:peatland AND ABSTRACT:restoration AND ABSTRACT:(deaths OR mortality OR mortalities)))))",
+      "received": 2,
+      "accepted": [
+        "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC9614245/fullTextXML",
+        "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC7007093/fullTextXML"
+      ],
+      "papers": [
+        {
+          "pmcid": "PMC9614245",
+          "title": "Impacts of climate change and environmental degradation on children in Malaysia.",
+          "doi": "10.3389/fpubh.2022.909779"
+        },
+        {
+          "pmcid": "PMC7007093",
+          "title": "Fires, Smoke Exposure, and Public Health: An Integrative Framework to Maximize Health Benefits From Peatland Restoration.",
+          "doi": "10.1029/2019gh000191"
+        }
+      ]
+    }
+  ],
+  "continuationChecked": true,
+  "distinctPapers": 7
+}

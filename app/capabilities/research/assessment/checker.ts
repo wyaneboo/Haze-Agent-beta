@@ -1,4 +1,5 @@
 import type { AssessmentInput, ReferenceEvidence, Study } from './evidence.ts';
+import type { PairedResiduals } from '../../../contracts/research-evidence.js';
 
 // Independent rational reconstruction. No producer decimal scale, simulation
 // functions or target/comparison helpers are imported here.
@@ -41,6 +42,81 @@ export interface ReplayCandidate {
   worstRemaining: string | null;
 }
 
+export function replayContrast(
+  observed: string,
+  counterfactual: string,
+  expected: string,
+) {
+  try {
+    return equal(minus(read(observed), read(counterfactual)), read(expected));
+  } catch {
+    return false;
+  }
+}
+
+/** Reconstruct the paired comparison from original decimal strings. */
+export function replayPairs(
+  input: AssessmentInput,
+  base: string,
+  study: PairedResiduals,
+  result: ReplayCandidate,
+) {
+  try {
+    const usual = read(base);
+    const met = (remaining: string) =>
+      minus(
+        times(minus(usual, read(remaining)), hundred),
+        times(usual, read(String(input.targetPercent))),
+      ).n >= 0n;
+    if (
+      usual.n <= 0n ||
+      study.cases.length !== input.caseCount ||
+      result.cases.length !== input.caseCount ||
+      result.remaining !== study.remaining ||
+      result.centralMet !== met(study.remaining) ||
+      !equal(read(result.avoided), minus(usual, read(study.remaining)))
+    )
+      return false;
+    let passes = 0,
+      worst = read('0');
+    for (let i = 0; i < input.caseCount; i++) {
+      const row = study.cases.find((r) => r.id === 'grid-' + (i + 1));
+      const claim = result.cases[i]!;
+      if (
+        !row ||
+        !row.remaining ||
+        row.id !== claim.id ||
+        row.remaining !== claim.remaining ||
+        !equal(read(row.usual), usual) ||
+        claim.met !== met(row.remaining) ||
+        !equal(read(row.readiness), {
+          n: (BigInt(i) * 10000n) / BigInt(input.caseCount),
+          d: 10000n,
+        })
+      )
+        return false;
+      if (claim.met) passes++;
+      if (minus(read(row.remaining), worst).n > 0n) worst = read(row.remaining);
+    }
+    const robust =
+      minus(
+        times(
+          read(String(input.tolerancePercent)),
+          read(String(input.caseCount)),
+        ),
+        read(String(100 * (input.caseCount - passes))),
+      ).n >= 0n;
+    return (
+      result.passes === passes &&
+      result.unresolved === 0 &&
+      result.robust === robust &&
+      equal(worst, read(result.worstRemaining))
+    );
+  } catch {
+    return false;
+  }
+}
+
 export function replayBaseline(
   evidence: ReferenceEvidence,
   money: boolean,
@@ -77,13 +153,30 @@ export function replayCandidate(
       output.id !== study.id
     )
       return false;
-    const base = read(baseline),
-      target = times(base, read(String(input.targetPercent)));
     const uptake =
       study.uptake ??
       (evidence.participation?.id === study.id
         ? evidence.participation.uptake
         : null);
+    return replayUptake(input, baseline, study, output, uptake);
+  } catch {
+    return false;
+  }
+}
+
+export function replayUptake(
+  input: AssessmentInput,
+  baseline: string,
+  study: Study,
+  output: ReplayCandidate,
+  uptake = study.uptake,
+): boolean {
+  try {
+    if (output.cases.length !== input.caseCount || output.id !== study.id)
+      return false;
+    const money = input.category === 'financial_losses';
+    const base = read(baseline),
+      target = times(base, read(String(input.targetPercent)));
     if (
       output.uptake !== uptake ||
       output.version !== (study.uptake === null && uptake !== null ? 2 : 1)

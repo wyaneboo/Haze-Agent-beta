@@ -71,7 +71,11 @@ export function setNextTaskNightshiftPermission(enabled: boolean): void {
 }
 
 /** Call after admission, never after a reply, clarification, or failed request. */
-export function consumeNextTaskNightshiftPermission(token?: string): boolean {
+export function consumeNextTaskNightshiftPermission(
+  token?: string,
+  consumed = true,
+): boolean {
+  if (!consumed) return false;
   const setting = readSetting();
   if (
     !setting.nightshift ||

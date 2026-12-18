@@ -73,6 +73,14 @@ describe('next task permissions', () => {
     expect(consumeNextTaskNightshiftPermission(current)).toBe(true);
   });
 
+  it('retains a pending grant when the server reused an existing investigation', () => {
+    setNextTaskNightshiftPermission(true);
+    const token = getNextTaskNightshiftPermissionId();
+    expect(consumeNextTaskNightshiftPermission(token, false)).toBe(false);
+    expect(getNextTaskNightshiftPermissionId()).toBe(token);
+    expect(consumeNextTaskNightshiftPermission(token, true)).toBe(true);
+  });
+
   it('keeps one-use behavior when browser storage is blocked or full', () => {
     vi.stubGlobal('sessionStorage', {
       getItem: () => null,

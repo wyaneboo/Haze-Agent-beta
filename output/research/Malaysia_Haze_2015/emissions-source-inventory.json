@@ -1,0 +1,43 @@
+{
+  "source_doi": "10.5285/fdae44ed-8b22-4935-b889-b4b271138385",
+  "metadata_url": "https://data-package.ceh.ac.uk/sd/fdae44ed-8b22-4935-b889-b4b271138385.zip",
+  "data_url": "https://data-package.ceh.ac.uk/data/fdae44ed-8b22-4935-b889-b4b271138385.zip",
+  "total_manifest_bytes": 2413194222,
+  "relationship": "Baseline and restoration are scenarios in one release. Neither supersedes the other.",
+  "metadata_verified": true,
+  "data_verified": false,
+  "sources": [
+    {
+      "@id": "data/finnpeatsm_seas_2015_moz4.txt",
+      "name": "finnpeatsm_seas_2015_moz4.txt",
+      "@type": "File",
+      "encodingFormat": "text/plain",
+      "sha256": "e396fe4b1e947eafc1958a9f32d90f0256157bdee2506f4afb93badc310ff132",
+      "lastModified": "2021-10-22T08:28:15",
+      "bytes": 233515622,
+      "contentUrl": "data/finnpeatsm_seas_2015_moz4.txt"
+    },
+    {
+      "@id": "data/finnpeatsm_seas_after_restoration_2015_moz4.txt",
+      "name": "finnpeatsm_seas_after_restoration_2015_moz4.txt",
+      "@type": "File",
+      "encodingFormat": "text/plain",
+      "sha256": "7b32a751eb1fea0e196ee7fba2281f6951ea9e0e3ba8b43f04a37357072bfca2",
+      "lastModified": "2021-10-22T08:35:13",
+      "bytes": 233599307,
+      "contentUrl": "data/finnpeatsm_seas_after_restoration_2015_moz4.txt"
+    },
+    {
+      "@id": "supporting-documents/file_descriptions_for_finnpeatsm.docx",
+      "name": "file_descriptions_for_finnpeatsm.docx",
+      "@type": "File",
+      "sha256": "8f0dfcc60f22dfd554397a4949523a884850fd95e537552b84dbaa70f3929ab4",
+      "lastModified": "2021-10-22T08:28:36",
+      "bytes": 33585,
+      "contentUrl": "supporting-documents/file_descriptions_for_finnpeatsm.docx"
+    }
+  ],
+  "scope": "All archived locations, 2015 days 213-304 inclusive, PM25 kg/day, 1 Tg = 1e9 kg.",
+  "limits": "Emissions only. Geographic equivalence to the paper needs checking before comparing totals. No Malaysian health effect follows.",
+  "checked": "Supporting document and manifest only. No emissions totals calculated."
+}

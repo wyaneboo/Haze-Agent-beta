@@ -1,4 +1,14 @@
 import { randomUUID } from 'node:crypto';
+import type { ResearchReplacement } from '../../contracts/research.js';
+import { revisionComparison } from './changes.js';
+import { observeManager, providerWait } from './provider-wait.js';
+import { publicationFor } from './publications.js';
+import { historicalScopeGap } from './assessment/calendar.js';
+import { currentReviewRequest, reopenSources } from './library/reuse.js';
+import { regionalMortalityCheck } from './assessment/peatland.js';
+import { captureId } from './capture.js';
+import { isDeepStrictEqual } from 'node:util';
+import { expireResolution, resolutionExpired } from './resolution.js';
 import type { DamageEvidenceMaintenance } from '../damage-evidence-maintenance/index.js';
 import { sampleModeEnabled } from '../../adapters/sample-mode.js';
 import {
@@ -23,25 +33,43 @@ import {
 } from './repository.js';
 import {
   allocation,
-  categoryFor,
+  authorisesResearch,
+  categoriesFor,
+  clarifyOutcome,
   conflict,
   defaults,
+  hasResearchPermission,
   invalid,
   isResearchQuestion,
   isSourceRestricted,
   iso,
+  type Activity,
   type Settings,
   type Category,
 } from './policy.js';
 import {
   budget,
+  minimumSearches,
+  configuredQuestions,
+  searchLimit,
   createAdmission,
+  currentSources,
+  hasPublicationSupport,
   objectiveFor,
   ordered,
+  researchEnabled,
   scheduleNext,
   seed,
+  triggerCode,
 } from './scheduler.js';
-import { attemptsFor, finalise, refreshActivities, spent } from './finalise.js';
+import {
+  attemptsFor,
+  finalise,
+  refreshRemote,
+  refreshActivities,
+  spent,
+  withdrawCurrent,
+} from './finalise.js';
 
 const terminal = (task: TaskRecord) =>
   ['completed', 'failed', 'timed_out', 'cancelled'].includes(task.status);
@@ -49,6 +77,43 @@ const identityOf = (repo: ResearchRepository) => ({
   principal: repo.scope.principal,
   workspace: repo.scope.workspace,
 });
+function allowance(
+  balance: ReturnType<typeof budget>,
+  required: number,
+  server: number,
+) {
+  const min = balance.minimum;
+  const needs = [
+    ['model_calls', min.max_model_calls, 'model calls'],
+    ['tool_calls', min.max_tool_calls, 'tool calls'],
+    ['searches', required, 'searches'],
+  ] as const;
+  if (server < required)
+    return {
+      permanent: true,
+      reason:
+        'The server limits web searches to zero. Local comparisons can still run.',
+    };
+  const tooSmall = needs.filter(([key, count]) => balance[key].limit < count);
+  const short = tooSmall.length
+    ? tooSmall
+    : needs.filter(([key, count]) => balance[key].available < count);
+  if (!short.length) return;
+  const resources = short
+    .map(
+      ([, count, name]) =>
+        count + ' ' + (count === 1 && name === 'searches' ? 'search' : name),
+    )
+    .join(', ');
+  return {
+    permanent: !!tooSmall.length,
+    reason: tooSmall.length
+      ? 'Daily budget too small. Raise the limit or restore defaults. This investigation needs ' +
+        resources +
+        '.'
+      : 'Waiting for budget. This investigation needs ' + resources + '.',
+  };
+}
 type Action = 'start' | 'pause' | 'resume' | 'stop';
 export class ResearchCoordinator {
   readonly library: ResearchLibrary;
@@ -93,7 +158,11 @@ export class ResearchCoordinator {
     private readonly clock: () => number = Date.now,
   ) {
     host.atomic(() => migrate(host.store.db));
-    this.library = new ResearchLibrary(host.store.db, host.store.world);
+    this.library = new ResearchLibrary(
+      host.store.db,
+      host.store.world,
+      this.clock,
+    );
     this.unsubscribe = host.store.onTraceCommitted(() => this.wake(75));
   }
   repository(identity: TaskIdentity) {
@@ -115,6 +184,12 @@ export class ResearchCoordinator {
     )
       return 'Unattended research is disabled by the local server.';
     return '';
+  }
+  private get literatureOnly() {
+    return (
+      this.host.mode === 'live' &&
+      this.env.HAZE_RESEARCH_LITERATURE === 'europepmc'
+    );
   }
   private wake(delay: number) {
     if (this.closed || !this.local || this.nextWake <= this.clock() + delay)
@@ -234,7 +309,6 @@ export class ResearchCoordinator {
     if (state.state !== 'running' || this.blocked()) return allowed;
     const balance = budget(this.host, repo, state.settings, this.clock());
     const pools = ['model_calls', 'tool_calls', 'searches'] as const;
-    const categories = allocation(state.settings);
     const candidates = repo
       .open()
       .filter((i) => i.owned)
@@ -264,12 +338,14 @@ export class ResearchCoordinator {
         task.current_run_id !== item.run_id ||
         task.objective_revision !== item.task_revision ||
         Date.parse(task.limits.deadline) <= this.clock() ||
+        resolutionExpired(item.resolution, this.clock()) ||
         objective.revision !== item.objective_revision ||
         objective.investigation_id !== item.id ||
-        !objective.grants.length ||
+        historicalScopeGap(objective.question, this.clock()) ||
+        !hasResearchPermission(objective) ||
         !objective.grants.every((t) => task.permissions.tools.includes(t)) ||
-        (objective.origin === 'autonomous' &&
-          !categories[objective.category]) ||
+        !researchEnabled(objective, state.settings, this.env) ||
+        !hasPublicationSupport(repo, objective, this.clock()) ||
         pools.some((k) => balance[k].charged + remaining[k] > balance[k].limit)
       )
         continue;
@@ -279,36 +355,67 @@ export class ResearchCoordinator {
     return allowed;
   }
   private reconcile(repo: ResearchRepository, resume = false) {
-    if (!repo.open().length && !repo.pendingRemote().length) return;
-    this.host.atomic(() => {
+    const now = this.clock();
+    const expired = repo
+      .ongoing()
+      .filter(
+        (o) =>
+          (o.next_due || o.interrupted) && resolutionExpired(o.resolution, now),
+      );
+    if (!expired.length && !repo.open().length && !repo.pendingRemote().length)
+      return Infinity;
+    return this.host.atomic(() => {
+      let nextTaskDeadline = Infinity;
       const state = repo.state();
       const identity = identityOf(repo);
+      for (const objective of expired) {
+        if (objective.investigation_id && objective.resolution) {
+          const prior = repo.attempt(objective.investigation_id);
+          prior.resolution = expireResolution(objective.resolution);
+          prior.gaps.push(
+            'The objection deadline elapsed before the next task could run.',
+          );
+          repo.saveAttempt(prior);
+        }
+        delete objective.resolution;
+        objective.interrupted = false;
+        scheduleNext(
+          objective,
+          state.settings,
+          now,
+          false,
+          null,
+          this.literatureOnly,
+        );
+        repo.saveObjective(objective);
+      }
       for (const id of repo.pendingRemote()) {
         const pending = repo.byTask(id)!;
+        if (!pending.finished_at) continue;
+        const blocked = pending.remote_recovery?.blocked;
+        const attempts = this.host.store
+          .attempts(id, identity)
+          .filter((a) => a.run_id === pending.run_id);
+        refreshRemote(pending, attempts, true);
         if (
-          pending.finished_at &&
-          !this.host.store
-            .attempts(id, identity)
-            .some(
-              (a) =>
-                a.run_id === pending.run_id &&
-                (a.status === 'unknown' || a.status === 'started'),
-            )
-        ) {
-          pending.remote_pending = false;
+          !pending.remote_pending ||
+          pending.remote_recovery?.blocked !== blocked
+        )
           repo.saveAttempt(pending);
-        }
       }
       const allowed = this.authorised(repo);
       for (const item of repo.open()) {
         let task = this.host.readTask(item.task_id, identity);
         if (!terminal(task) && item.owned) {
-          const expired = Date.parse(task.limits.deadline) <= this.clock();
+          const objective = repo.objective(item.objective_id);
+          const expired =
+            Date.parse(task.limits.deadline) <= this.clock() ||
+            resolutionExpired(item.resolution, this.clock());
           if (
             expired ||
             item.generation !== state.generation ||
-            repo.objective(item.objective_id).revision !==
-              item.objective_revision ||
+            objective.revision !== item.objective_revision ||
+            !hasPublicationSupport(repo, objective, now) ||
             state.state === 'stopped'
           ) {
             this.changeTask(task, 'cancel');
@@ -324,15 +431,22 @@ export class ResearchCoordinator {
             resume &&
             allowed.has(item.id) &&
             item.parked &&
-            task.status === 'paused'
+            task.status === 'paused' &&
+            !providerWait(this.host, state, now)
           ) {
-            const uncertain = attemptsFor(this.host, task).some(
-              (r) => r.status === 'unknown' || r.status === 'started',
-            );
-            item.remote_pending = uncertain;
-            if (uncertain) {
+            const attempts = attemptsFor(this.host, task);
+            if (
+              attempts.some(
+                (r) =>
+                  r.status === 'unknown' &&
+                  r.generation >= (item.remote_recovery?.generation ?? 0),
+              )
+            ) {
               state.reason =
-                'A dispatched attempt has an unknown outcome. Resolve it in the task.';
+                'A remote outcome is unknown. Review the paused task before resuming it.';
+            } else if (attempts.some((r) => r.status === 'started')) {
+              state.reason =
+                'Waiting for a remote receipt before resuming the task.';
             } else {
               try {
                 this.host.atomic(() => this.changeTask(task, 'resume'));
@@ -345,6 +459,8 @@ export class ResearchCoordinator {
             }
           }
         }
+        const attempts = attemptsFor(this.host, task);
+        observeManager(this.host, state, item, task, attempts, now);
         if (terminal(task)) {
           finalise(
             this.host,
@@ -354,18 +470,22 @@ export class ResearchCoordinator {
             item,
             task,
             this.clock(),
+            this.literatureOnly,
           );
           this.host.afterCommit(() => {
             if (item.owned) this.retryAt = 0;
             this.reindex(repo);
           });
         } else {
+          // A paused task still holds its reservation. No worker event is
+          // guaranteed to wake the researcher when that reservation expires.
+          if (item.owned)
+            nextTaskDeadline = Math.min(
+              nextTaskDeadline,
+              Date.parse(task.limits.deadline),
+            );
           refreshActivities(item, task);
-          item.remote_pending = attemptsFor(this.host, task).some(
-            (a) =>
-              a.status === 'unknown' ||
-              (task.status === 'paused' && a.status === 'started'),
-          );
+          refreshRemote(item, attempts, task.status === 'paused');
           repo.saveAttempt(item);
           const objective = repo.objective(item.objective_id);
           if (
@@ -378,62 +498,340 @@ export class ResearchCoordinator {
         }
       }
       repo.saveState(state);
+      return nextTaskDeadline;
     });
+  }
+  private replacementTarget(
+    repo: ResearchRepository,
+    item: Investigation,
+    attempts: ReturnType<typeof attemptsFor>,
+  ) {
+    if (
+      !item.owned ||
+      !item.finished_at ||
+      !item.remote_pending ||
+      item.remote_recovery?.blocked === false ||
+      item.remote_recovery?.replacement ||
+      !['cancelled', 'failed', 'timed_out'].includes(item.status) ||
+      attempts.some((a) => a.status === 'started')
+    )
+      return;
+    const unknown = attempts.filter((a) => a.status === 'unknown');
+    if (
+      !unknown.length ||
+      unknown.some(
+        (a) =>
+          a.kind !== 'model' ||
+          a.accepted ||
+          a.task_id !== item.task_id ||
+          a.run_id !== item.run_id ||
+          a.objective_revision !== item.task_revision,
+      )
+    )
+      return;
+    const objective = repo.objective(item.objective_id);
+    if (
+      !objective.ongoing ||
+      objective.investigation_id !== item.id ||
+      objective.task_id !== item.task_id ||
+      !hasResearchPermission(objective) ||
+      !hasPublicationSupport(repo, objective, this.clock()) ||
+      historicalScopeGap(objective.question, this.clock())
+    )
+      return;
+    const task = this.host.readTask(item.task_id, identityOf(repo));
+    if (
+      task.status !== item.status ||
+      task.current_run_id !== item.run_id ||
+      task.objective_revision !== item.task_revision ||
+      task.mode !== repo.scope.mode ||
+      task.original_request.objective !== objective.question
+    )
+      return;
+    return {
+      investigation_id: item.id,
+      run_id: item.run_id,
+      objective_id: objective.id,
+      objective_revision: objective.revision,
+      attempt_ids: unknown.map((a) => a.id).sort(),
+      question: objective.question,
+    };
+  }
+  replace(repo: ResearchRepository, input: ResearchReplacement) {
+    const state = repo.state();
+    const item = repo.byTask(input.task_id);
+    const stale =
+      'This replacement is no longer available. Refresh the research workspace.';
+    if (
+      !item ||
+      state.revision !== input.expected_revision ||
+      input.confirm !== true
+    )
+      conflict(stale);
+    const attempts = this.host.store
+      .attempts(item.task_id, identityOf(repo))
+      .filter((a) => a.run_id === item.run_id);
+    const target = this.replacementTarget(repo, item, attempts);
+    if (
+      !target ||
+      input.investigation_id !== target.investigation_id ||
+      input.run_id !== target.run_id ||
+      input.objective_id !== target.objective_id ||
+      input.objective_revision !== target.objective_revision ||
+      !isDeepStrictEqual(input.attempt_ids, target.attempt_ids)
+    )
+      conflict(stale);
+    const now = iso(this.clock());
+    const objective = repo.objective(item.objective_id);
+    // This releases the scheduler hold for the exact unknown model calls.
+    // Do not alter their receipts, the task, the charges or the researcher state.
+    item.remote_recovery = {
+      generation:
+        Math.max(
+          ...attempts
+            .filter((a) => a.status === 'unknown')
+            .map((a) => a.generation),
+        ) + 1,
+      blocked: false,
+      replacement: {
+        attempt_ids: target.attempt_ids,
+        approved_at: now,
+        objective_revision: objective.revision,
+      },
+    };
+    repo.saveAttempt(item);
+    objective.interrupted = false;
+    // A timed-out run may have advanced the calendar to another activity.
+    // Use its original lookup unless superseded. Never reopen a closed dispute.
+    if (
+      objective.revision === item.objective_revision &&
+      !objective.resolution &&
+      item.trigger_code &&
+      item.trigger_code !== 'resolution' &&
+      triggerCode(objective) in state.settings.cadence
+    )
+      objective.trigger_code = item.trigger_code;
+    const trigger = triggerCode(objective);
+    if (trigger in state.settings.cadence)
+      objective.schedule[trigger as Activity] = now;
+    objective.next_due = now;
+    objective.updated_at = now;
+    objective.reason =
+      'A new investigation was authorised. The earlier model outcome is still unknown.';
+    repo.saveObjective(objective);
+    state.last_activity = now;
+    state.revision++;
+    repo.saveState(state);
+    this.refreshAfterCommit(repo);
+    return {
+      revision: state.revision,
+      state: state.state,
+      predecessor: item.id,
+      objective_id: objective.id,
+    };
   }
   status(repo: ResearchRepository) {
     const state = repo.state();
     const now = this.clock();
-    const due = ordered(repo, state.settings)
-      .map((o) => o.next_due!)
-      .sort();
-    const active = repo
-      .open()
-      .filter(
-        (i) => i.owned && ['queued', 'running'].includes(i.status),
-      ).length;
-    const next = due[0];
+    const retry = providerWait(this.host, state, now);
+    // The route fingerprint and failure history stay private to the scheduler.
+    delete state.provider_wait;
+    // An overdue item without grants must not keep the timer waking every
+    // second. The idle check and permission changes still trigger a tick.
+    const due = ordered(repo, state.settings, this.env, now).filter(
+      hasResearchPermission,
+    );
+    const localCases =
+      this.host.mode === 'live'
+        ? configuredQuestions(state.settings, this.env)
+        : [];
+    const balance = budget(
+      this.host,
+      repo,
+      state.settings,
+      now,
+      due.find((o) => Date.parse(o.next_due!) <= now) ?? due[0],
+    );
+    // Start has not seeded a fresh workspace yet. Mirror its first eligible
+    // local question without creating work or reserving anything on a GET.
+    if (
+      state.state === 'stopped' &&
+      !due.length &&
+      localCases.length &&
+      !repo.ongoing().length &&
+      (localCases[0]!.category ===
+        state.settings.categories.find((c) => c.enabled && c.weight > 0)?.id ||
+        !balance.searches.available ||
+        !searchLimit(this.host))
+    ) {
+      balance.minimum.max_searches = 0;
+    }
+    const owned = repo.open().filter((i) => i.owned);
+    const active = owned.filter((i) =>
+      ['queued', 'running'].includes(i.status),
+    ).length;
+    // Recheck future work at its own deadline until a due item actually
+    // runs into a shared limit. A search-only hold leaves local checks free.
+    const poolHold = due.some((o) => Date.parse(o.next_due!) <= now)
+      ? allowance(balance, 0, searchLimit(this.host))
+      : undefined;
+    const next = poolHold
+      ? poolHold.permanent
+        ? Infinity
+        : Date.parse(balance.reset_at)
+      : due.reduce((earliest, objective) => {
+          const scheduled = Date.parse(objective.next_due!);
+          if (scheduled > now) return Math.min(earliest, scheduled);
+          const hold = allowance(
+            balance,
+            minimumSearches(this.host, repo, objective),
+            searchLimit(this.host),
+          );
+          if (hold?.permanent) return earliest;
+          return Math.min(
+            earliest,
+            hold ? Date.parse(balance.reset_at) : scheduled,
+          );
+        }, Infinity);
+    const waiting = owned.find(
+      (i) => !['queued', 'running'].includes(i.status),
+    );
+    const waitingReason =
+      state.state === 'running' && active && !due.length
+        ? 'Research in progress.'
+        : state.state === 'running' &&
+            !active &&
+            waiting &&
+            !waiting.remote_pending &&
+            !due.length
+          ? waiting.status === 'paused'
+            ? waiting.parked
+              ? 'A task is paused by the scheduler pending capacity, permissions or budget.'
+              : 'A task was paused manually. Open the task to resume it.'
+            : 'A task is waiting. Open the task to check what it needs.'
+          : undefined;
+    let remoteHold = '';
+    const remote_attempts = repo.pendingRemote().flatMap((task_id) => {
+      const item = repo.byTask(task_id)!;
+      const attempts = this.host.store
+        .attempts(task_id, identityOf(repo))
+        .filter((a) => a.run_id === item.run_id);
+      const unknown = attempts.some((a) => a.status === 'unknown');
+      if (!unknown && !attempts.some((a) => a.status === 'started')) return [];
+      const replacement = this.replacementTarget(repo, item, attempts);
+      if (
+        state.state === 'running' &&
+        !active &&
+        !due.length &&
+        item.owned &&
+        item.remote_recovery?.blocked !== false
+      )
+        remoteHold =
+          'A remote call is unresolved. Automatic work on the affected objective is on hold.';
+      return [
+        {
+          task_id,
+          state: unknown ? ('unknown' as const) : ('pending' as const),
+          paused: item.status === 'paused',
+          ...(replacement ? { replacement } : {}),
+          ...(item.remote_recovery?.replacement && !item.remote_recovery.blocked
+            ? { replacement_authorised: true as const }
+            : {}),
+        },
+      ];
+    });
     return {
       ...state,
       mode: this.host.mode,
+      ...(this.host.managerModel
+        ? {
+            manager_models: {
+              scheduled: this.host.managerModel(true),
+              one_off: this.host.managerModel(false),
+              ...(this.host.ordinaryManagerModel
+                ? { ordinary: this.host.ordinaryManagerModel() }
+                : {}),
+            },
+          }
+        : {}),
+      ...(this.host.mode === 'live'
+        ? {
+            local_cases: localCases,
+            discovery_provider: this.literatureOnly
+              ? 'europepmc'
+              : this.env.TAVILY_API_KEY?.trim()
+                ? 'tavily'
+                : 'unconfigured',
+          }
+        : {}),
       defaults,
       categories: allocation(state.settings),
       active,
-      backlog: due.filter((d) => Date.parse(d) <= now).length,
+      owned_work: owned
+        .slice(0, 20)
+        .map(({ task_id, category, status, parked }) => ({
+          task_id,
+          category,
+          status,
+          parked,
+        })),
+      backlog: due.filter((d) => Date.parse(d.next_due!) <= now).length,
       next_due:
-        state.state === 'running' && next
-          ? iso(Math.max(this.retryAt, Date.parse(next)))
+        state.state === 'running' && Number.isFinite(next)
+          ? iso(Math.max(this.retryAt, retry, next))
           : null,
-      reason: this.lastError || this.blocked() || state.reason,
-      remote_pending: repo.pendingRemote(),
-      budget: budget(this.host, repo, state.settings, now),
+      reason:
+        this.lastError ||
+        this.blocked() ||
+        (state.state === 'running' && retry && next <= retry
+          ? 'The scheduled model is unavailable. New investigations will wait until the next check.'
+          : '') ||
+        waitingReason ||
+        remoteHold ||
+        state.reason,
+      remote_pending: remote_attempts.map((a) => a.task_id),
+      remote_attempts,
+      budget: balance,
     };
   }
   tick(identity: TaskIdentity) {
     if (this.closed) return;
     const repo = this.repository(identity);
-    this.reconcile(repo, true);
+    const nextTaskDeadline = this.reconcile(repo, true);
     const now = this.clock();
-    if (
-      repo.state().state !== 'running' ||
-      this.blocked() ||
-      now < this.retryAt
-    ) {
+    const current = repo.state();
+    const retryAt = Math.max(
+      this.retryAt,
+      providerWait(this.host, current, now),
+    );
+    const idle = repo
+      .ongoing()
+      .reduce(
+        (delay, o) =>
+          o.resolution?.dispute.deadline
+            ? Math.min(delay, Math.max(1, o.resolution.dispute.deadline - now))
+            : delay,
+        Math.min(
+          repo.state().settings.idleMinutes * 60000,
+          Math.max(1, nextTaskDeadline - now),
+        ),
+      );
+    if (current.state !== 'running' || this.blocked() || now < retryAt) {
       if (this.running)
         this.wake(
-          Math.max(
-            1000,
-            Math.min(
-              1800000,
-              this.retryAt > now ? this.retryAt - now : 1800000,
-            ),
-          ),
+          retryAt > now && current.state === 'running'
+            ? Math.min(idle, Math.max(1, retryAt - now))
+            : idle,
         );
       return;
     }
     const prepared = new Map(
-      ordered(repo, repo.state().settings)
+      ordered(repo, repo.state().settings, this.env, now)
         .filter(
-          (o) => o.next_due && Date.parse(o.next_due) <= now && o.grants.length,
+          (o) =>
+            o.next_due &&
+            Date.parse(o.next_due) <= now &&
+            hasResearchPermission(o),
         )
         .slice(0, 2)
         .map((o) => [o.id, this.library.prepareQuery(repo.scope, o.question)]),
@@ -441,14 +839,14 @@ export class ResearchCoordinator {
     this.host.atomic(() => {
       const state = repo.state();
       if (state.state !== 'running' || this.blocked()) return;
-      seed(repo, state, now);
+      seed(repo, state, now, this.env);
       let capacity =
         state.settings.concurrency -
         repo
           .open()
           .filter((i) => i.owned && ['queued', 'running'].includes(i.status))
           .length;
-      const ready = ordered(repo, state.settings);
+      const ready = ordered(repo, state.settings, this.env, now);
       state.reason = ready.length
         ? 'Waiting for scheduled work.'
         : 'No enabled categories or due objectives.';
@@ -460,24 +858,34 @@ export class ResearchCoordinator {
         if (!objective.next_due || Date.parse(objective.next_due) > now)
           continue;
         if (repo.open().some((i) => i.objective_id === objective.id)) continue;
-        if (!objective.grants.length) {
+        // A saved objective can predate the historical period check. Retain
+        // its history without spending reservations or repeatedly waking it.
+        const gap = historicalScopeGap(objective.question, now);
+        if (gap) {
+          this.withdraw(repo, objective, gap);
+          objective.ongoing = false;
+          objective.status = 'held';
+          objective.next_due = null;
+          objective.reason = gap;
+          objective.updated_at = iso(now);
+          repo.saveObjective(objective);
+          continue;
+        }
+        if (!hasResearchPermission(objective)) {
           state.reason = 'Waiting for evidence permissions.';
           continue;
         }
         const balance = budget(this.host, repo, state.settings, now);
-        if (
-          balance.model_calls.available < balance.minimum.max_model_calls ||
-          balance.tool_calls.available < balance.minimum.max_tool_calls ||
-          balance.searches.available < balance.minimum.max_tool_calls
-        ) {
-          state.reason =
-            'Waiting for budget. One investigation requires ' +
-            balance.minimum.max_model_calls +
-            ' model and ' +
-            balance.minimum.max_tool_calls +
-            ' tool and search slots.';
-          this.retryAt = Date.parse(balance.reset_at);
-          break;
+        const hold = allowance(
+          balance,
+          minimumSearches(this.host, repo, objective),
+          searchLimit(this.host),
+        );
+        if (hold) {
+          state.reason = hold.reason;
+          // A depleted search pool must not stall a registered comparison.
+          if (allowance(balance, 0, searchLimit(this.host))) break;
+          continue;
         }
         try {
           this.dispatching = true;
@@ -491,11 +899,8 @@ export class ResearchCoordinator {
                 objective,
                 now,
                 prepared.get(objective.id),
-              );
-              this.withdraw(
-                repo,
-                objective,
-                'A successor investigation has started.',
+                undefined,
+                this.literatureOnly,
               );
             });
           } finally {
@@ -507,6 +912,26 @@ export class ResearchCoordinator {
         } catch (error) {
           if (!(error instanceof TaskError)) throw error;
           state.reason = error.message;
+          // An exact input can lose its producer's grant after promotion.
+          // Keep the pins and objection deadline, and retry only this
+          // objective at the idle check. Other work can use the free slot.
+          if (
+            objective.inputs.length &&
+            [
+              'permission_denied',
+              'artifact_not_found',
+              'artifact_integrity',
+            ].includes(error.code)
+          ) {
+            withdrawCurrent(this.library, repo, objective.id, error.message);
+            objective.trigger_code = triggerCode(objective);
+            objective.status = 'held';
+            objective.reason = error.message;
+            objective.updated_at = iso(now);
+            objective.next_due = iso(now + state.settings.idleMinutes * 60000);
+            repo.saveObjective(objective);
+            continue;
+          }
           this.retryAt = now + 60000;
           break;
         }
@@ -515,8 +940,10 @@ export class ResearchCoordinator {
     });
     if (this.running) {
       const status = this.status(repo);
-      const due = status.next_due ? Date.parse(status.next_due) - now : 1800000;
-      this.wake(status.active ? 5000 : Math.min(1800000, Math.max(1000, due)));
+      const due = status.next_due ? Date.parse(status.next_due) - now : idle;
+      this.wake(
+        Math.min(idle, status.active ? 5000 : Infinity, Math.max(1000, due)),
+      );
     }
   }
   private refreshAfterCommit(repo: ResearchRepository) {
@@ -573,6 +1000,8 @@ export class ResearchCoordinator {
         if (action === 'stop') {
           if (!terminal(task)) this.changeTask(task, 'cancel');
           const objective = repo.objective(item.objective_id);
+          objective.trigger_code = triggerCode(objective);
+          objective.interrupted = true;
           objective.next_due = null;
           objective.reason = 'Stopped by operator.';
           repo.saveObjective(objective);
@@ -584,10 +1013,16 @@ export class ResearchCoordinator {
       }
     }
     if (action === 'start') {
-      seed(repo, state, this.clock());
+      seed(repo, state, this.clock(), this.env);
       for (const objective of repo
         .ongoing()
-        .filter((o) => !o.next_due && o.reason === 'Stopped by operator.')) {
+        .filter(
+          (o) =>
+            !o.next_due &&
+            (o.interrupted ??
+              (!o.trigger_code && o.reason === 'Stopped by operator.')),
+        )) {
+        objective.interrupted = false;
         objective.next_due = iso(this.clock());
         objective.reason = 'Restarted by operator.';
         repo.saveObjective(objective);
@@ -605,18 +1040,41 @@ export class ResearchCoordinator {
       (k) => settings[k] !== state.settings[k],
     );
     const now = this.clock();
+    const previous = state.settings;
     state.revision++;
     state.settings_revision++;
     state.settings = settings;
     for (const objective of repo.ongoing()) {
       if (revised) {
         objective.revision++;
+        objective.trigger_code = 'settings';
         objective.reason = 'Assessment settings changed';
         objective.next_due = iso(now);
         this.withdraw(repo, objective);
       } else if (objective.next_due && Object.keys(objective.schedule).length) {
-        objective.schedule = {};
-        scheduleNext(objective, settings, now, false);
+        let reschedule = false;
+        for (const activity of Object.keys(objective.schedule) as Activity[]) {
+          if (
+            Date.parse(objective.schedule[activity]!) > now &&
+            (previous.adaptive !== settings.adaptive ||
+              !isDeepStrictEqual(
+                previous.cadence[activity],
+                settings.cadence[activity],
+              ))
+          ) {
+            delete objective.schedule[activity];
+            reschedule = true;
+          }
+        }
+        if (reschedule && triggerCode(objective) in settings.cadence)
+          scheduleNext(
+            objective,
+            settings,
+            now,
+            false,
+            null,
+            this.literatureOnly,
+          );
       }
       repo.saveObjective(objective);
     }
@@ -632,19 +1090,29 @@ export class ResearchCoordinator {
     objective: Objective,
     reason = objective.reason,
   ) {
-    for (const item of repo.currentForObjective(objective.id)) {
-      this.library.withdraw(repo.scope, item.id, reason);
-      item.current = false;
-      item.gaps = [...new Set([...item.gaps, reason])];
-      repo.saveAttempt(item);
-    }
+    withdrawCurrent(this.library, repo, objective.id, reason);
+    delete objective.resolution;
+    if (['provisional', 'shortfall', 'held', 'gap'].includes(objective.status))
+      objective.status = 'superseded';
   }
   promote(repo: ResearchRepository, id: string, expected: number) {
     const objective = repo.objective(id);
     if (objective.revision !== expected || objective.ongoing)
       conflict('Refresh the objective before adding it to ongoing research.');
+    const gap = historicalScopeGap(objective.question, this.clock());
+    if (gap) invalid(gap);
     objective.ongoing = true;
+    // A response is specific to the original assessment. Keep it in its
+    // immutable history and reopen the question without carrying its verdict
+    // into future studies.
+    if (objective.investigation_id && objective.inputs.length === 1) {
+      const reviewed = repo.attempt(objective.investigation_id).assessment
+        ?.coverage?.articleComparison;
+      if (reviewed && reviewed.reviewId === objective.inputs[0]!.id)
+        objective.inputs = [];
+    }
     objective.revision++;
+    objective.trigger_code = 'promotion';
     objective.reason = 'Recheck promoted evidence';
     this.withdraw(repo, objective);
     objective.next_due = iso(this.clock());
@@ -659,19 +1127,21 @@ export class ResearchCoordinator {
       this.host.mode === 'replay'
     )
       return undefined;
+    const outcomes = categoriesFor(request.objective);
+    if (outcomes.length > 1) return { clarification: clarifyOutcome(outcomes) };
+    const gap = historicalScopeGap(request.objective, this.clock());
+    if (gap) return { clarification: gap };
+    if (!authorisesResearch(request.objective)) return undefined;
     const prepared = this.library.prepareQuery(
       this.repository(identity).scope,
       request.objective,
     );
     return (tracked: TaskRequest, key: string) =>
       this.mutation(identity, key, tracked, (repo) =>
-        this.investigate(
-          repo,
-          request.objective,
-          categoryFor(request.objective)!,
-          prepared,
-          tracked,
-        ),
+        this.investigate(repo, request.objective, outcomes[0]!, prepared, {
+          request: tracked,
+          context_refs: tracked.context_refs,
+        }),
       );
   }
   investigate(
@@ -679,33 +1149,39 @@ export class ResearchCoordinator {
     question: string,
     category: Category,
     prepared: PreparedLibraryQuery | undefined,
-    request?: TaskRequest,
+    {
+      request,
+      context_refs,
+    }: { request?: TaskRequest; context_refs: ArtifactRef[] } = {
+      context_refs: [],
+    },
   ) {
     if (sampleModeEnabled(this.env) || this.host.mode === 'replay')
       invalid('Research admission requires a historical task environment.');
+    const outcomes = categoriesFor(question);
+    if (outcomes.length > 1) invalid(clarifyOutcome(outcomes));
     if (
       isSourceRestricted(question) ||
+      (request && !authorisesResearch(question)) ||
       request?.constraints.some(isSourceRestricted)
     )
       invalid(
         'This question restricts external sources. Use a local task instead.',
       );
     const now = this.clock();
-    const existing = repo
-      .open()
-      .find(
-        (a) =>
-          repo.objective(a.objective_id).question.toLowerCase() ===
-          question.toLowerCase(),
-      );
-    if (existing)
-      return {
-        task_id: existing.task_id,
-        status_url: '/api/tasks/' + existing.task_id,
-        events_url: '/api/tasks/' + existing.task_id + '/events',
-        reused: true,
-      };
+    const gap = historicalScopeGap(question, now);
+    if (gap) invalid(gap);
     const objective = objectiveFor(question, category, now);
+    for (const ref of context_refs) {
+      const source = this.host.readArtifact(ref, identityOf(repo));
+      if (
+        source.task_id &&
+        this.host.readTask(source.task_id, identityOf(repo)).mode !==
+          repo.scope.mode
+      )
+        invalid('Evidence must come from the same execution mode.');
+    }
+    objective.inputs = context_refs;
     const state = repo.state();
     const result = createAdmission(
       this.host,
@@ -718,10 +1194,11 @@ export class ResearchCoordinator {
       request ?? {
         schema_version: 'haze.task.request.v3',
         objective: question,
-        context_refs: [],
+        context_refs,
         constraints: [],
         desired_deliverables: [],
       },
+      this.literatureOnly,
     );
     repo.saveState(state);
     return result;
@@ -775,9 +1252,13 @@ export class ResearchCoordinator {
       conflict('Use the research controls for this background task.');
     const receipt = perform();
     const objective = repo.objective(item.objective_id);
-    if (objective.investigation_id !== item.id) return receipt;
+    if (objective.investigation_id !== item.id && !item.current) return receipt;
     if (action === 'resume' && item.owned) {
       item.parked = false;
+      // Only an explicit per-task Resume reaches this branch. Automatic
+      // scheduler controls use changeTask and cannot grant recovery.
+      item.remote_recovery = { generation: receipt.generation, blocked: false };
+      refreshRemote(item, attemptsFor(this.host, context.before), true);
       repo.saveAttempt(item);
     } else if (action === 'revoke') {
       objective.grants = [];
@@ -787,11 +1268,23 @@ export class ResearchCoordinator {
         this.library.sourceChanged(repo.scope, source, null);
       this.withdraw(repo, objective);
       repo.saveObjective(objective);
+      // Close the dispatch window before returning the revocation receipt.
+      // Already completed work settles through the normal publication check.
+      for (const child of repo.open()) {
+        if (
+          !child.owned ||
+          repo.objective(child.objective_id).literatureFor !== objective.id
+        )
+          continue;
+        const task = this.host.readTask(child.task_id, identityOf(repo));
+        if (!terminal(task)) this.changeTask(task, 'cancel');
+      }
     } else if (item.owned && clarification) {
       item.task_revision = receipt.objective_revision;
       repo.saveAttempt(item);
     } else if (action === 'update' || action === 'continue') {
       objective.revision++;
+      objective.trigger_code = 'scope';
       objective.reason = 'Task scope changed. Recheck the evidence.';
       this.withdraw(repo, objective);
       if (objective.ongoing) objective.next_due = iso(this.clock());
@@ -813,27 +1306,49 @@ export class ResearchCoordinator {
     const item = repo.byTask(taskId);
     if (!item) return false;
     const owner = repo.objective(item.objective_id);
-    const impacted = new Set<string>([owner.id]);
-    for (const source of [...item.sources, ...owner.inputs]) {
-      const { kind, content: body } = this.host.readArtifact(source, identity);
+    const impacted = new Set<string>();
+    const superseded = new Set<string>();
+    const supports = new Map<string, ArtifactRef>();
+    const activeSources = item.finished_at
+      ? []
+      : this.host
+          .readTask(taskId, identity)
+          .artifacts.filter((entry) => entry.current)
+          .map((entry) => entry.artifact);
+    for (const source of [...item.sources, ...owner.inputs, ...activeSources]) {
+      if (source.sha256 === replacement.sha256) continue;
+      const evidence = this.host.readArtifact(source, identity);
       if (
-        kind === 'damage.evidence.capture' &&
-        body &&
-        typeof body === 'object' &&
-        !Array.isArray(body) &&
-        body.capture_id === previousCapture
+        evidence.kind === 'damage.evidence.capture' &&
+        captureId(evidence) === previousCapture
       ) {
-        for (const link of this.library.sourceChanged(
-          repo.scope,
-          source,
-          replacement,
-        )) {
-          if (
-            repo.objective(link.objectiveId).investigation_id ===
-            link.investigationId
-          )
-            impacted.add(link.objectiveId);
-        }
+        supports.set(source.id, source);
+        if (
+          owner.investigation_id === item.id ||
+          item.current ||
+          owner.inputs.some((ref) => ref.sha256 === source.sha256)
+        )
+          impacted.add(owner.id);
+      }
+    }
+    if (supports.size)
+      for (const source of repo.currentSupport(previousCapture))
+        supports.set(source.id, source);
+    for (const source of supports.values()) {
+      superseded.add(source.sha256);
+      for (const link of this.library.sourceChanged(
+        repo.scope,
+        source,
+        replacement,
+      )) {
+        if (
+          repo.objective(link.objectiveId).investigation_id ===
+            link.investigationId ||
+          repo
+            .currentForObjective(link.objectiveId)
+            .some((review) => review.id === link.investigationId)
+        )
+          impacted.add(link.objectiveId);
       }
     }
     const { settings } = repo.state();
@@ -841,14 +1356,30 @@ export class ResearchCoordinator {
       const objective = repo.objective(id);
       if (objective.inputs.some((ref) => ref.sha256 === replacement.sha256))
         continue;
-      objective.inputs = [...objective.inputs, replacement].slice(-32);
+      // The 32-reference submission limit reserves room for source refreshes
+      // within the 64-reference task limit. Never evict an unrelated operator
+      // input. If every slot is occupied, reacquire the unpinned source.
+      objective.inputs = objective.inputs.filter(
+        (ref) => !superseded.has(ref.sha256),
+      );
+      if (objective.inputs.length < 64) objective.inputs.push(replacement);
       objective.revision++;
+      const prior = triggerCode(objective);
       objective.reason = 'Evidence changed';
+      objective.trigger_code = 'evidence';
       this.withdraw(repo, objective);
       if (objective.ongoing) {
         if (settings.auto_reassess) objective.next_due = iso(this.clock());
-        else if (!objective.next_due)
-          scheduleNext(objective, settings, this.clock(), false);
+        else if (objective.next_due) objective.trigger_code = prior;
+        else
+          scheduleNext(
+            objective,
+            settings,
+            this.clock(),
+            false,
+            null,
+            this.literatureOnly,
+          );
       }
       repo.saveObjective(objective);
     }
@@ -860,11 +1391,16 @@ export class ResearchCoordinator {
     const item = repo.byTask(taskId);
     if (!item) return true;
     const objective = repo.objective(item.objective_id);
+    const state = repo.state();
     return (
       objective.ongoing &&
-      repo.state().state === 'running' &&
+      state.state === 'running' &&
+      !repo.pendingObjectives().has(objective.id) &&
+      researchEnabled(objective, state.settings, this.env) &&
+      hasPublicationSupport(repo, objective, this.clock()) &&
       !this.blocked() &&
-      !!objective.grants.length
+      !historicalScopeGap(objective.question, this.clock()) &&
+      hasResearchPermission(objective)
     );
   }
   history(repo: ResearchRepository, id: string, page: Page) {
@@ -873,7 +1409,72 @@ export class ResearchCoordinator {
     return result;
   }
   detail(repo: ResearchRepository, id: string) {
-    return this.revalidate(repo, repo.attempt(id));
+    const item = this.revalidate(repo, repo.attempt(id));
+    const health = item.assessment?.peatland;
+    const pinned =
+      health &&
+      item.current &&
+      !item.assessment?.synthetic &&
+      repo.scope.mode === 'live'
+        ? reopenSources(this.host, repo, item)
+        : undefined;
+    const regional =
+      pinned && health
+        ? regionalMortalityCheck(pinned.artifacts, health.sourceIds)
+        : undefined;
+    const related = this.relatedInvestigation(repo, item);
+    const revision_comparison =
+      item.predecessor && item.finished_at && item.assessment
+        ? revisionComparison(repo.attempt(item.predecessor), item)
+        : undefined;
+    const article_review = currentReviewRequest(
+      this.host,
+      repo,
+      item,
+      this.clock(),
+    );
+    return {
+      ...item,
+      ...(regional ? { regional_model_check: regional } : {}),
+      ...(related ? { related_investigation: related } : {}),
+      ...(revision_comparison ? { revision_comparison } : {}),
+      ...(article_review ? { article_review } : {}),
+    };
+  }
+  // Resolve the latest related investigation inside the same workspace.
+  // A navigation link does not add evidentiary support to either review.
+  private relatedInvestigation(repo: ResearchRepository, item: Investigation) {
+    if (!item.owned || repo.scope.mode !== 'live') return;
+    const objective = repo.objective(item.objective_id);
+    const registered = publicationFor(objective);
+    if (!registered || objective.origin !== 'autonomous') return;
+    const related = repo
+      .ongoing()
+      .find(
+        (o) =>
+          o.origin === 'autonomous' &&
+          (objective.literatureFor
+            ? o.id === objective.literatureFor && !o.literatureFor
+            : o.literatureFor === objective.id) &&
+          publicationFor(o) === registered,
+      );
+    if (!related?.investigation_id) return;
+    const peer = repo.attempt(related.investigation_id);
+    if (
+      !peer.owned ||
+      peer.objective_id !== related.id ||
+      peer.category !== item.category
+    )
+      return;
+    return {
+      id: peer.id,
+      task_id: peer.task_id,
+      kind: related.literatureFor
+        ? ('literature' as const)
+        : ('comparison' as const),
+      status: peer.status,
+      current: this.revalidate(repo, peer).current,
+    };
   }
   private revalidate<T extends Omit<Investigation, 'assessment'>>(
     repo: ResearchRepository,
@@ -883,41 +1484,10 @@ export class ResearchCoordinator {
     const objective = repo.objective(item.objective_id);
     if (
       objective.revision !== item.objective_revision ||
-      objective.investigation_id !== item.id ||
       !this.library.isCurrent(repo.scope, item.id) ||
-      !this.currentSources(repo, item)
+      !currentSources(this.host, repo, item, this.clock())
     )
       item.current = false;
     return item;
-  }
-  private currentSources(
-    repo: ResearchRepository,
-    item: Omit<Investigation, 'assessment'>,
-  ) {
-    try {
-      const task = this.host.readTask(item.task_id, identityOf(repo));
-      return (
-        task.current_run_id === item.run_id &&
-        task.objective_revision === item.task_revision &&
-        task.result?.currency !== 'stale' &&
-        item.sources.every((ref) => {
-          const original = this.host.readArtifact(ref, task.identity);
-          return (
-            original.required_tools.every((tool) =>
-              task.permissions.tools.includes(tool),
-            ) &&
-            task.artifacts.some(
-              (a) =>
-                a.current &&
-                a.artifact.id === ref.id &&
-                a.artifact.sha256 === ref.sha256 &&
-                a.artifact.version === ref.version,
-            )
-          );
-        })
-      );
-    } catch {
-      return false;
-    }
   }
 }

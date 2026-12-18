@@ -122,8 +122,41 @@ async function inputContext(unavailable = false, materialBrief?: string) {
       maxBytes: 6000,
     },
   );
-  return { context, task, refs };
+  return {
+    context,
+    task,
+    refs,
+    artifacts,
+    registry,
+    state: store.managerState(task.id, identity)!,
+  };
 }
+
+it('keeps imported research passages and inspection excerpts out of the Manager prompt while retaining exact references', async () => {
+  const { task, refs, artifacts, registry, state } = await inputContext();
+  state.inspections.push({
+    artifact: refs[0]!,
+    run_id: task.current_run_id,
+    objective_revision: task.objective_revision,
+    plan_revision: state.plan_revision,
+    excerpt: 'Confidential inspection passage',
+    inspected_at: new Date().toISOString(),
+  });
+  const options = { artifacts, events: [], maxBytes: 80000 };
+  expect(
+    JSON.stringify(assembleManagerContext(task, registry, state, options)),
+  ).toContain('Synthetic context evidence');
+  task.original_request.scope = {
+    capability: 'damage-evidence-research',
+    research: { category: 'productivity' },
+  };
+  const result = assembleManagerContext(task, registry, state, options);
+  expect(result.artifacts.map((a) => a.ref)).toEqual(refs);
+  expect(JSON.stringify(result)).not.toMatch(
+    /Synthetic context evidence|Confidential inspection passage/,
+  );
+  expect(result.inspections[0]?.artifact).toEqual(refs[0]);
+});
 
 it('round-trips compact current import references across request and correction sources without changing instructions', async () => {
   const { context, task, refs } = await inputContext();

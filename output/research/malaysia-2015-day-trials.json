@@ -1,0 +1,51 @@
+{
+  "purpose": "Both isolated runs stopped when the operator excluded timed validation. Results cover the completed comparisons only. No external searches, scientific approval or full-day uptime claim.",
+  "runs": [
+    {
+      "name": "run-xnZItX",
+      "mode": "--day",
+      "manager": "ollama",
+      "model": "qwen2.5:1.5b",
+      "cpuOnly": true,
+      "startedUtc": "2026-12-18T02:24:33.978Z",
+      "endsByUtc": "2026-12-19T02:24:33.978Z",
+      "elapsedMs": 912823,
+      "lastEventUtc": "2026-12-18T02:39:46.801Z",
+      "lastHeartbeatUtc": "2026-12-18T02:39:16.732Z",
+      "nextDueUtc": null,
+      "state": "stopped",
+      "status": "stopped",
+      "active": 0,
+      "completed": 2,
+      "localCalls": 6,
+      "verifiedCalls": 6,
+      "maximumGapMs": 15054,
+      "externalAttempts": 0,
+      "resetWindows": 1,
+      "dayChecksMet": false,
+      "dayProof": null
+    },
+    {
+      "name": "run-BV59ih",
+      "mode": "--day",
+      "manager": "scripted",
+      "startedUtc": "2026-12-17T18:41:15.633Z",
+      "endsByUtc": "2026-12-18T18:41:15.633Z",
+      "elapsedMs": 28715513,
+      "lastEventUtc": "2026-12-18T02:39:51.146Z",
+      "lastHeartbeatUtc": "2026-12-18T02:38:51.041Z",
+      "nextDueUtc": null,
+      "state": "stopped",
+      "status": "stopped",
+      "active": 0,
+      "completed": 9,
+      "localCalls": 0,
+      "verifiedCalls": 0,
+      "maximumGapMs": 22758,
+      "externalAttempts": 0,
+      "resetWindows": 1,
+      "dayChecksMet": false,
+      "dayProof": null
+    }
+  ]
+}

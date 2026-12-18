@@ -1,0 +1,97 @@
+{
+  "case": "MY-2015-haze-peat-restoration",
+  "year": 2015,
+  "scope": "regional",
+  "endpoint": "Modeled premature deaths from PM2.5 over the study region, using annualized exposure.",
+  "weather_sensitivity": {
+    "monthly": {
+      "with_fires": 369294,
+      "without_fires": 325253,
+      "fire_attributable": 44041
+    },
+    "every_15_16_days": {
+      "with_fires": 329178,
+      "without_fires": 273359,
+      "fire_attributable": 55819
+    },
+    "change_in_fire_attributable": 11778
+  },
+  "intervention": "Restoration of 2.49 million hectares of Indonesian peatland using the National Parks proxy.",
+  "restoration": {
+    "simulation": {
+      "baseline": 55819,
+      "after": 43905,
+      "avoided": 11914
+    },
+    "emissions_approximation": {
+      "baseline": 55819,
+      "after": 43530,
+      "avoided": 12289,
+      "deaths_per_tg": 4110,
+      "reduction_tg": 2.99
+    }
+  },
+  "sources": {
+    "thesis": {
+      "file": "sources/thesis.pdf",
+      "bytes": 5913900,
+      "sha256": "0b4d45780fab4f9f566c9228e8164e9bef2361ee7771f5d34fc4266fa1286b2f",
+      "url": "https://etheses.whiterose.ac.uk/id/eprint/28571/1/Kiely_L_SEE_PhD_2020.pdf",
+      "pages": [
+        202,
+        203,
+        204
+      ],
+      "locator": "Kiely, Appendix A.7. Table A.2 on PDF p. 203 compares simulations 1 and 2."
+    },
+    "study": {
+      "file": "sources/study.pdf",
+      "bytes": 1285040,
+      "sha256": "7fb5580161a45f9a4759a8876081dc0405d4ed0daa66bb8793b8844a5dc53f86",
+      "url": "https://link.springer.com/content/pdf/10.1038/s41467-021-27353-x.pdf",
+      "pages": [
+        5,
+        7,
+        10
+      ],
+      "locator": "Kiely et al. (2021), regional excess deaths p. 5, methods p. 7, reference 97 p. 10."
+    },
+    "supplement": {
+      "file": "sources/supplement.pdf",
+      "bytes": 411631,
+      "sha256": "de149dc1293cace945bd02cc91caf76000e1539e705405f855a662a7c106f48e",
+      "url": "https://static-content.springer.com/esm/art%3A10.1038%2Fs41467-021-27353-x/MediaObjects/41467_2021_27353_MOESM1_ESM.pdf",
+      "pages": [
+        4,
+        5
+      ],
+      "locator": "Kiely et al. (2021), section 5 p. 4, Table S5 caption and 2015 mortality columns p. 5."
+    }
+  },
+  "study_population_doi": "10.7927/H4NP22DQ",
+  "earlier_paper": {
+    "source": {
+      "bytes": 1572446,
+      "sha256": "49b066e52056f2ab92c9849e03c875065b18685da017d821203b551279d01be3",
+      "url": "https://eprints.whiterose.ac.uk/id/eprint/168411/1/Kiely_2020_Environ._Res._Lett._15_094054.pdf",
+      "pages": [
+        8,
+        12
+      ],
+      "locator": "Kiely et al. (2020), Table 2, 2015 GEMM mortality p. 8, GPWv4 reference p. 12."
+    },
+    "fire_attributable": 44041,
+    "population_doi": "10.7927/H4JW8BX5",
+    "finding": "Table 2 agrees with the monthly run. Both articles name GPWv4 Population Count but cite different DOIs. Whether the underlying raster changed remains unknown."
+  },
+  "malaysia_input_revision_verified": false,
+  "eligible_for_ranking": false,
+  "approved": false,
+  "limits": [
+    "The meteorology comparison isolates a modeling choice. It cannot estimate the effect of restoration.",
+    "Both restoration calculations use the baseline with meteorology reset every 15\u201316 days. Keep the simulation and the Table S5 emissions approximation separate. Their difference supplies no uncertainty interval.",
+    "Regional results cannot establish Malaysia's mortality, avoided deaths or financial losses.",
+    "A GPWv4 citation cannot identify the exact raster used. No revised Malaysian input is verified.",
+    "The checks reproduce published arithmetic. They supply neither a new simulation nor independent expert approval."
+  ]
+}

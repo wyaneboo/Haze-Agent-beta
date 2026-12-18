@@ -93,6 +93,10 @@ In Manager chat, start a tracked task by sending `@task` followed by your object
 
 While the Manager works, chat shows the elapsed time and each step. Expand a lookup to see its source and result count when available. Use **Worked for** to collapse the history above the reply. The task currently being watched shows specialist calls under **Task tools**.
 
+For a historical research example, see the [Malaysia 2015 peatland comparison](docs/reports/malaysia-2015-peatland-replay.md). It follows a question through both damage previews and shows which estimates change after a population revision. The [research workflow guide](docs/reports/research-workflow-verification.md) covers evidence requirements, local scheduling and Stop Research.
+
+For a case-specific expert assessment, the [offline reviewer form](output/research/Malaysia_Haze_2015/review-form.html) exports a decision file for the 2017 population release. Use the [evidence notes](output/research/Malaysia_Haze_2015/README.md) alongside the original sources. The researcher can run while that assessment is pending.
+
 Clients can request progress from `POST /api/manager/chat` with `Accept: application/x-ndjson`. Each `progress` line contains a `step` whose ID stays the same from start to finish. The final `result` line contains the usual `response`. If the stream ends early, retry the identical turn with its original idempotency key. Clients that omit this header receive the standard JSON response.
 
 **API request** to the dev server (POSIX shell):

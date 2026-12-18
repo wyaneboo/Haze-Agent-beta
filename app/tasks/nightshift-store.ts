@@ -134,6 +134,7 @@ const unknownOutcome = (): NightshiftRemoteOutcome => ({
 
 /** Task-owned durable grants and job inbox; it never invokes a provider or wakes a graph. */
 export class NightshiftStore {
+  private readonly openAutomaticChain;
   private maximumJobs = 2;
   private maximumChains = 8;
   private automaticPolicy = {
@@ -283,6 +284,14 @@ export class NightshiftStore {
       db.exec('ROLLBACK');
       throw error;
     }
+    this.openAutomaticChain = db.prepare(`
+      SELECT 1 FROM ns_chains
+      WHERE json_extract(body,'$.schema_version')='haze.nightshift.chain.v2'
+        AND json_extract(body,'$.status') IN ('active','paused')
+      LIMIT 1`);
+  }
+  hasOpenAutomaticChain(): boolean {
+    return !!this.openAutomaticChain.get();
   }
   configure(limits: { maxNonterminalJobs?: number; maxOpenChains?: number }) {
     for (const value of Object.values(limits))

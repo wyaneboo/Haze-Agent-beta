@@ -1,0 +1,456 @@
+{
+  "purpose": "Two research investigations with public online sources, isolated state and a scripted Manager. No scientific approval.",
+  "primarySourceTransport": "Locally retained Columbia repository PDFs with exact SHA-256 checks.",
+  "discovery": {
+    "investigation": "193ccdcf-1f8e-461e-90a6-9146228a4ea4",
+    "task": "7cb807de-d7e1-41db-a1da-c14323d2c8b9",
+    "question": "How could Malaysia have reduced deaths attributable to haze during historical haze episodes? Identify an episode supported by original evidence and compare feasible interventions.",
+    "sources": [
+      {
+        "id": "abfe54b4-eb70-4a9a-bc1d-461827506c23",
+        "version": 1,
+        "sha256": "3dda3c080b058938f08032349ccef98ba9c7999ec45269f9e80f96c249ec8536",
+        "source": "Malaysia deaths attributable to haze interventions feasibility field trials alternative interventions",
+        "hash": "68222b0d14affd75dedff7b4afcb05dd9e953fc285d78c4fcd96ffd2ff6eb3ab"
+      },
+      {
+        "id": "ad8d73f9-07c9-4540-a684-56b7678d5e3c",
+        "version": 1,
+        "sha256": "e9d4740d1fc34ae20d7a7fc8ab267a3680ddfcf611c7c9f522c81d25778e30e6",
+        "source": "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC13431170/fullTextXML",
+        "hash": "823b705dd8cdbaba3ecc85e1df50715e83e7fe930fdbbb56e6b51a20be19b352"
+      },
+      {
+        "id": "25e94e2b-c100-49e8-83c2-623b672047ef",
+        "version": 1,
+        "sha256": "c0b7ac6cf96642274c855670ffecf511587db062aba50d853b22b4825a52bad4",
+        "source": "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC6417846/fullTextXML",
+        "hash": "7ad50c7d915919891c3f6225b6041afe24d1efa3dabbc292d15d2be85c35b1b4",
+        "archive": {
+          "download_url": "https://pmc-oa-opendata.s3.amazonaws.com/PMC6417846.1/PMC6417846.1.xml",
+          "pmcid_version": "PMC6417846.1",
+          "metadata_url": "https://pmc-oa-opendata.s3.amazonaws.com/PMC6417846.1/PMC6417846.1.json",
+          "license_code": "CC BY",
+          "metadata_sha256": "430b019b8ded2f89665ee3efb65c6a4346b49dc2f2f28f9c825f9d37e053cdc2"
+        }
+      },
+      {
+        "id": "7d42c8e2-e8d6-4eac-a700-45b7f27bc1f0",
+        "version": 1,
+        "sha256": "b9239e74f847aee20b182ecf85cefe5b5b59fcaadc7191cdd9f6a84d32bb874e",
+        "source": "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC8639972/fullTextXML",
+        "hash": "a7d21c63bc72830c7d9ca0f4d23b11506845bef81efa88971d3e5993472f248c",
+        "archive": {
+          "download_url": "https://pmc-oa-opendata.s3.amazonaws.com/PMC8639972.1/PMC8639972.1.xml",
+          "pmcid_version": "PMC8639972.1",
+          "metadata_url": "https://pmc-oa-opendata.s3.amazonaws.com/PMC8639972.1/PMC8639972.1.json",
+          "license_code": "CC BY",
+          "metadata_sha256": "96388240ea9de7e0076839563510649bcfbb1145218baed576bd29af0131b911"
+        }
+      }
+    ],
+    "coverage": {
+      "discovered": 5,
+      "documents": 3,
+      "endpointDocuments": 1,
+      "context": [],
+      "readings": [
+        {
+          "sourceId": "25e94e2b-c100-49e8-83c2-623b672047ef",
+          "locator": "NCBI PMC Open Data PMC6417846.1 JATS v2, article title and abstract when available, body paragraph numbers 3, 7, 4, 8, 27, 9, 12, 15, 33, 34, 36, 40 (bounded passages) · excerpt sentence 30",
+          "rawSha256": "7ad50c7d915919891c3f6225b6041afe24d1efa3dabbc292d15d2be85c35b1b4",
+          "method": "reported-quantity.v1",
+          "geography": "Malaysia",
+          "year": 2015,
+          "state": "needs_review",
+          "measure": "deaths",
+          "scenario": "unspecified",
+          "excess": true,
+          "citation": "[23]",
+          "value": 6500
+        }
+      ]
+    },
+    "checks": [
+      {
+        "action": "Check the original publication for PMC12847821",
+        "rationale": "Check the requested outcome in an original passage before matching an estimate.",
+        "result": "Original unavailable in this attempt. Keep this evidence gap open.",
+        "sources": [
+          "abfe54b4-eb70-4a9a-bc1d-461827506c23"
+        ]
+      },
+      {
+        "action": "Check the original publication for PMC13431170",
+        "rationale": "Look for a feasible intervention in an original study.",
+        "result": "The retrieved material did not fill the selected evidence gap.",
+        "sources": [
+          "abfe54b4-eb70-4a9a-bc1d-461827506c23",
+          "ad8d73f9-07c9-4540-a684-56b7678d5e3c"
+        ]
+      },
+      {
+        "action": "Check the original publication for PMC6417846",
+        "rationale": "Look for a feasible intervention in an original study.",
+        "result": "1 reported quantity awaiting verification. Found a passage mentioning deaths. A matched estimate still requires review.",
+        "sources": [
+          "abfe54b4-eb70-4a9a-bc1d-461827506c23",
+          "25e94e2b-c100-49e8-83c2-623b672047ef"
+        ]
+      },
+      {
+        "action": "Check the original publication for PMC13272751",
+        "rationale": "A discovery link needs a readable original passage.",
+        "result": "Original unavailable in this attempt. Keep this evidence gap open.",
+        "sources": [
+          "abfe54b4-eb70-4a9a-bc1d-461827506c23"
+        ]
+      },
+      {
+        "action": "Check the original publication for PMC8639972",
+        "rationale": "A discovery link needs a readable original passage.",
+        "result": "Retained an exploratory intervention. Its effect remains unverified.",
+        "sources": [
+          "abfe54b4-eb70-4a9a-bc1d-461827506c23",
+          "7d42c8e2-e8d6-4eac-a700-45b7f27bc1f0"
+        ]
+      },
+      {
+        "action": "Check evidence coverage",
+        "result": "5 discovery links, 3 retained documents and 0 matched context fields.",
+        "rationale": "Numerical methods are gated pending historical validation.",
+        "sources": [
+          "abfe54b4-eb70-4a9a-bc1d-461827506c23",
+          "ad8d73f9-07c9-4540-a684-56b7678d5e3c",
+          "25e94e2b-c100-49e8-83c2-623b672047ef",
+          "7d42c8e2-e8d6-4eac-a700-45b7f27bc1f0",
+          "0272b2a6-b807-4691-8f62-53150a665dab"
+        ]
+      }
+    ],
+    "questions": [
+      "Would peatland restoration reduce deaths compared with usual management?"
+    ],
+    "baseline": null,
+    "qualified": false,
+    "gaps": [
+      "Check the reported quantities against the primary study, population, attribution and comparator. Obtain paired uncertainty before scoring a difference.",
+      "Specify the occurrence period for deaths as a single year, month and year, or exact date in YYYY-MM-DD format. Keep a daily comparison on that day.",
+      "Match a published estimate of deaths to the requested attribution and usual management, or reconstruct it from reviewed inputs.",
+      "Missing local context for independent calculation — population, ambient pm25, mortality baseline.",
+      "Verify the reference exposure, applicable response method and its independent reconstruction.",
+      "Check a matched intervention, its reach, uptake, costs and effect or paired residuals.",
+      "A current human review is required for scientific qualification."
+    ]
+  },
+  "link": {
+    "objective_id": "f32d6111-13a6-45c2-b243-e715e20c8938",
+    "investigation_id": "193ccdcf-1f8e-461e-90a6-9146228a4ea4",
+    "source": {
+      "id": "25e94e2b-c100-49e8-83c2-623b672047ef",
+      "version": 1,
+      "sha256": "c0b7ac6cf96642274c855670ffecf511587db062aba50d853b22b4825a52bad4"
+    }
+  },
+  "reopened": [
+    {
+      "id": "abfe54b4-eb70-4a9a-bc1d-461827506c23",
+      "version": 1,
+      "sha256": "3dda3c080b058938f08032349ccef98ba9c7999ec45269f9e80f96c249ec8536"
+    },
+    {
+      "id": "25e94e2b-c100-49e8-83c2-623b672047ef",
+      "version": 1,
+      "sha256": "c0b7ac6cf96642274c855670ffecf511587db062aba50d853b22b4825a52bad4"
+    },
+    {
+      "id": "7d42c8e2-e8d6-4eac-a700-45b7f27bc1f0",
+      "version": 1,
+      "sha256": "b9239e74f847aee20b182ecf85cefe5b5b59fcaadc7191cdd9f6a84d32bb874e"
+    }
+  ],
+  "followUp": {
+    "investigation": "899aac49-9527-4109-abfc-45586e1164e3",
+    "task": "dd28f838-03c1-4b0d-8199-4317f9b95332",
+    "question": "How could Malaysia have reduced deaths attributable to haze in 2015? Verify the historical episode and assess feasible interventions.",
+    "sources": [
+      {
+        "id": "abfe54b4-eb70-4a9a-bc1d-461827506c23",
+        "version": 1,
+        "sha256": "3dda3c080b058938f08032349ccef98ba9c7999ec45269f9e80f96c249ec8536",
+        "source": "Malaysia deaths attributable to haze interventions feasibility field trials alternative interventions",
+        "hash": "68222b0d14affd75dedff7b4afcb05dd9e953fc285d78c4fcd96ffd2ff6eb3ab"
+      },
+      {
+        "id": "25e94e2b-c100-49e8-83c2-623b672047ef",
+        "version": 1,
+        "sha256": "c0b7ac6cf96642274c855670ffecf511587db062aba50d853b22b4825a52bad4",
+        "source": "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC6417846/fullTextXML",
+        "hash": "7ad50c7d915919891c3f6225b6041afe24d1efa3dabbc292d15d2be85c35b1b4",
+        "archive": {
+          "download_url": "https://pmc-oa-opendata.s3.amazonaws.com/PMC6417846.1/PMC6417846.1.xml",
+          "pmcid_version": "PMC6417846.1",
+          "metadata_url": "https://pmc-oa-opendata.s3.amazonaws.com/PMC6417846.1/PMC6417846.1.json",
+          "license_code": "CC BY",
+          "metadata_sha256": "430b019b8ded2f89665ee3efb65c6a4346b49dc2f2f28f9c825f9d37e053cdc2"
+        }
+      },
+      {
+        "id": "7d42c8e2-e8d6-4eac-a700-45b7f27bc1f0",
+        "version": 1,
+        "sha256": "b9239e74f847aee20b182ecf85cefe5b5b59fcaadc7191cdd9f6a84d32bb874e",
+        "source": "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC8639972/fullTextXML",
+        "hash": "a7d21c63bc72830c7d9ca0f4d23b11506845bef81efa88971d3e5993472f248c",
+        "archive": {
+          "download_url": "https://pmc-oa-opendata.s3.amazonaws.com/PMC8639972.1/PMC8639972.1.xml",
+          "pmcid_version": "PMC8639972.1",
+          "metadata_url": "https://pmc-oa-opendata.s3.amazonaws.com/PMC8639972.1/PMC8639972.1.json",
+          "license_code": "CC BY",
+          "metadata_sha256": "96388240ea9de7e0076839563510649bcfbb1145218baed576bd29af0131b911"
+        }
+      },
+      {
+        "id": "99345877-458c-4b5d-a8a2-4094c14c3ed9",
+        "version": 1,
+        "sha256": "cb4f19ab58ef5ab228412c74dc7684719b619bf9ed9d2d50635dcb43e9b1ba0a",
+        "source": "Malaysia 2015 deaths attributable to haze interventions peer reviewed studies exposure response",
+        "hash": "71157e63ff2a12b0d237a3ec9b47310d63914c417255438ad7bfe796caa3934f"
+      },
+      {
+        "id": "18740202-4ec0-4276-9cc6-8455f4aac136",
+        "version": 1,
+        "sha256": "81b3e55772f1be83df0c3d43e7a6f7f2ce556e29440330dbe045aed9710e8220",
+        "source": "https://academiccommons.columbia.edu/doi/10.7916/D84T6WDZ/download",
+        "hash": "0cd22c1b99a635dd5887646217ae18ae6c6dfadc05e3b3941dbbbf0d4d8373aa"
+      },
+      {
+        "id": "ff025175-eeeb-445d-900d-487bc3be650f",
+        "version": 1,
+        "sha256": "bd7be7567d624dfb1c8cee2a11f10db4e6147394a9c93d4e30930ddfcedc9d42",
+        "source": "https://academiccommons.columbia.edu/doi/10.7916/D81264QC/download",
+        "hash": "65aa447d194da24f0f2e1c09eb4d00fcca42a3dfa453d902d7b2d4c0641391f4"
+      },
+      {
+        "id": "20be7bec-b12d-420c-bb5d-c745bcbbee0c",
+        "version": 1,
+        "sha256": "909b14ed303f30d4da5bb331404e0199c8dd9e58363ec4d0215807d645945468",
+        "source": "Malaysia 2015 deaths attributable to haze interventions peatland restoration effectiveness uptake costs adverse effects null results",
+        "hash": "f88f3f2f80e9c4b56abc9bdae3c1e54b157ea24a8bc7f1d26e0428747d4ae22e"
+      },
+      {
+        "id": "ab365d54-d620-45f7-9fd5-d47a1fbde5b1",
+        "version": 1,
+        "sha256": "dd50e1c605bd0d47ce8a468c423726e78f7f868c1b5ba6411697230768c91fbe",
+        "source": "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC13524647/fullTextXML",
+        "hash": "02f752d53c6dbd9cd37b0eb87b2d74bdec98188c0dad34e82ef3f5c727d57308",
+        "archive": {
+          "download_url": "https://pmc-oa-opendata.s3.amazonaws.com/PMC13524647.1/PMC13524647.1.xml",
+          "pmcid_version": "PMC13524647.1",
+          "metadata_url": "https://pmc-oa-opendata.s3.amazonaws.com/PMC13524647.1/PMC13524647.1.json",
+          "license_code": "CC BY",
+          "metadata_sha256": "70c7209d5f52493e0c512c96ae23f9a7489194518c351e25210d5dde0c2c88a0"
+        }
+      },
+      {
+        "id": "d68655de-68f6-4b44-9565-b0a2655e4e90",
+        "version": 1,
+        "sha256": "0a260ad3256c431c5d6533223343c81a993950314c01625010c1db5ce9b37f3e",
+        "source": "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC9477317/fullTextXML",
+        "hash": "cbbbeffa5643074b4ee0465b2a2f530b9513e17ede37016ec2ef6da546d8e720",
+        "archive": {
+          "download_url": "https://pmc-oa-opendata.s3.amazonaws.com/PMC9477317.1/PMC9477317.1.xml",
+          "pmcid_version": "PMC9477317.1",
+          "metadata_url": "https://pmc-oa-opendata.s3.amazonaws.com/PMC9477317.1/PMC9477317.1.json",
+          "license_code": "CC BY",
+          "metadata_sha256": "5664c14357388a19d90fd3374ded88b74768a4f983a7b883d7d1f7d7b43e60c6"
+        }
+      }
+    ],
+    "coverage": {
+      "discovered": 5,
+      "documents": 6,
+      "endpointDocuments": 0,
+      "context": [],
+      "readings": [
+        {
+          "sourceId": "25e94e2b-c100-49e8-83c2-623b672047ef",
+          "locator": "NCBI PMC Open Data PMC6417846.1 JATS v2, article title and abstract when available, body paragraph numbers 3, 7, 4, 8, 27, 9, 12, 15, 33, 34, 36, 40 (bounded passages) · excerpt sentence 30",
+          "rawSha256": "7ad50c7d915919891c3f6225b6041afe24d1efa3dabbc292d15d2be85c35b1b4",
+          "method": "reported-quantity.v1",
+          "geography": "Malaysia",
+          "year": 2015,
+          "state": "needs_review",
+          "measure": "deaths",
+          "scenario": "unspecified",
+          "excess": true,
+          "citation": "[23]",
+          "value": 6500
+        }
+      ],
+      "primaryStudy": {
+        "sourceId": "18740202-4ec0-4276-9cc6-8455f4aac136",
+        "supplementId": "ff025175-eeeb-445d-900d-487bc3be650f",
+        "year": 2015,
+        "value": 6500,
+        "lower": 1700,
+        "upper": 11300,
+        "locator": "Koplitz et al., Environmental Research Letters 11 (2016) 094023, PDF page 6, section 3.4, Malaysia 2015 and 95% confidence interval. Publication date on page 1.",
+        "supplementLocator": "Koplitz et al. (2016), supplement PDF page 3, section 2, lines 43–70. Exposure window and annualization, population and mortality model.",
+        "population": "Malaysia, adults over 25 years of age, all-cause mortality.",
+        "exposure": "July–October 2015 population-weighted fire smoke PM2.5, converted to annual average exposure.",
+        "doi": "10.1088/1748-9326/11/9/094023",
+        "state": "needs_review",
+        "citationSourceId": "25e94e2b-c100-49e8-83c2-623b672047ef"
+      }
+    },
+    "checks": [
+      {
+        "action": "Check the cited Koplitz et al. Malaysia estimate and confidence interval",
+        "rationale": "Trace the mortality citation to the primary study and its methods before assessing whether it applies.",
+        "result": "Retained the original PDF. The article and supplement must be checked together before reporting the estimate.",
+        "sources": [
+          "25e94e2b-c100-49e8-83c2-623b672047ef",
+          "18740202-4ec0-4276-9cc6-8455f4aac136"
+        ]
+      },
+      {
+        "action": "Check the Koplitz et al. supplement for population and exposure",
+        "rationale": "Trace the mortality citation to the primary study and its methods before assessing whether it applies.",
+        "result": "The primary study and supplement confirm the cited estimate and identify its uncertainty and scope. Applicability remains unreviewed.",
+        "sources": [
+          "25e94e2b-c100-49e8-83c2-623b672047ef",
+          "ff025175-eeeb-445d-900d-487bc3be650f"
+        ]
+      },
+      {
+        "action": "Look for independent evaluations of peatland restoration",
+        "rationale": "An original describes this approach. Check feasibility, adverse effects and studies showing no benefit before comparing outcomes.",
+        "result": "0 search results. Check original sources before drawing conclusions.",
+        "sources": [
+          "7d42c8e2-e8d6-4eac-a700-45b7f27bc1f0",
+          "20be7bec-b12d-420c-bb5d-c745bcbbee0c"
+        ]
+      },
+      {
+        "action": "Check the original publication for PMC13524647",
+        "rationale": "Read the original evaluation and check its scope. A search result alone cannot establish an effect.",
+        "result": "The retrieved material did not fill the selected evidence gap.",
+        "sources": [
+          "99345877-458c-4b5d-a8a2-4094c14c3ed9",
+          "ab365d54-d620-45f7-9fd5-d47a1fbde5b1"
+        ]
+      },
+      {
+        "action": "Check the original publication for PMC9477317",
+        "rationale": "Read the original evaluation and check its scope. A search result alone cannot establish an effect.",
+        "result": "The retrieved material did not fill the selected evidence gap.",
+        "sources": [
+          "99345877-458c-4b5d-a8a2-4094c14c3ed9",
+          "d68655de-68f6-4b44-9565-b0a2655e4e90"
+        ]
+      },
+      {
+        "action": "Check the original publication for PMC11217989",
+        "rationale": "Read the original evaluation and check its scope. A search result alone cannot establish an effect.",
+        "result": "Original unavailable in this attempt. Keep this evidence gap open.",
+        "sources": [
+          "99345877-458c-4b5d-a8a2-4094c14c3ed9"
+        ]
+      },
+      {
+        "action": "Check evidence coverage",
+        "result": "5 discovery links, 6 retained documents and 0 matched context fields.",
+        "rationale": "Numerical methods are gated pending historical validation.",
+        "sources": [
+          "abfe54b4-eb70-4a9a-bc1d-461827506c23",
+          "25e94e2b-c100-49e8-83c2-623b672047ef",
+          "7d42c8e2-e8d6-4eac-a700-45b7f27bc1f0",
+          "99345877-458c-4b5d-a8a2-4094c14c3ed9",
+          "18740202-4ec0-4276-9cc6-8455f4aac136",
+          "ff025175-eeeb-445d-900d-487bc3be650f",
+          "20be7bec-b12d-420c-bb5d-c745bcbbee0c",
+          "ab365d54-d620-45f7-9fd5-d47a1fbde5b1",
+          "d68655de-68f6-4b44-9565-b0a2655e4e90",
+          "f32f9a23-bab3-43a1-9db7-59b9ceab5025"
+        ]
+      },
+      {
+        "action": "Screen evidence · epidemiology",
+        "result": "Malaysia, adults over 25 years of age, all-cause mortality. July–October 2015 population-weighted fire smoke PM2.5, converted to annual average exposure. Check population coverage and the reference exposure before using this estimate.",
+        "rationale": "Check the exploratory evidence before scoring. This automated check leaves scientific review open.",
+        "sources": [
+          "9e96f618-8a95-4d1e-bf7d-256459ea9fe1",
+          "25e94e2b-c100-49e8-83c2-623b672047ef",
+          "18740202-4ec0-4276-9cc6-8455f4aac136",
+          "ff025175-eeeb-445d-900d-487bc3be650f"
+        ]
+      },
+      {
+        "action": "Screen evidence · statistics",
+        "result": "No matching pair of reported arms was established. Require paired uncertainty for the difference. The published interval describes the historical burden only.",
+        "rationale": "Check the exploratory evidence before scoring. This automated check leaves scientific review open.",
+        "sources": [
+          "ecb43004-dc04-466f-a281-6722aac75eab",
+          "25e94e2b-c100-49e8-83c2-623b672047ef",
+          "18740202-4ec0-4276-9cc6-8455f4aac136",
+          "ff025175-eeeb-445d-900d-487bc3be650f"
+        ]
+      },
+      {
+        "action": "Screen evidence · red-team",
+        "result": "An intervention was mentioned. Independent evidence of potential harms, feasibility and lack of benefit remains unresolved.",
+        "rationale": "Check the exploratory evidence before scoring. This automated check leaves scientific review open.",
+        "sources": [
+          "dee8490b-0abf-4773-b1f0-ec8cc6be52c8",
+          "25e94e2b-c100-49e8-83c2-623b672047ef",
+          "18740202-4ec0-4276-9cc6-8455f4aac136",
+          "ff025175-eeeb-445d-900d-487bc3be650f",
+          "7d42c8e2-e8d6-4eac-a700-45b7f27bc1f0"
+        ]
+      }
+    ],
+    "screening": {
+      "calculation": {
+        "id": "d3b6db0d-f15c-4c01-803f-b811a287a8f1",
+        "version": 1,
+        "sha256": "3287571b2d3fdddfa079d1c92ec5f7bb1f081614528f1e2c708a36eb5b58a918"
+      },
+      "proposal": {
+        "id": "c9365106-f2a0-4ac4-9fab-7678e936bac3",
+        "version": 1,
+        "sha256": "9e8ec8782841449044b1fdf10c45fe9ec46798a9d36dcfd107e044f296f7e158"
+      },
+      "votes": [
+        {
+          "id": "9e96f618-8a95-4d1e-bf7d-256459ea9fe1",
+          "version": 1,
+          "sha256": "b42f54e323c39635fc422c1e9e0d850ac09ff3190c7894388c18a554a057d14e"
+        },
+        {
+          "id": "ecb43004-dc04-466f-a281-6722aac75eab",
+          "version": 1,
+          "sha256": "b8600e840d870a9effb5a4902ffc1e2f247bfb7adb3e8c47ffac937fbd2406cd"
+        },
+        {
+          "id": "dee8490b-0abf-4773-b1f0-ec8cc6be52c8",
+          "version": 1,
+          "sha256": "ffede03a5638988a1dcbeed88b5c455b7a682fc822b4079067428046a4a8e4cc"
+        }
+      ]
+    },
+    "questions": [
+      "Would peatland restoration reduce deaths compared with usual management?"
+    ],
+    "baseline": null,
+    "qualified": false,
+    "gaps": [
+      "The primary study models annual smoke-attributable mortality in adults over 25. Check applicability and obtain a matched intervention comparison with paired uncertainty before scoring a reduction.",
+      "Match a published estimate of deaths to the requested attribution and usual management, or reconstruct it from reviewed inputs.",
+      "Missing local context for independent calculation — population, ambient pm25, mortality baseline.",
+      "Verify the reference exposure, applicable response method and its independent reconstruction.",
+      "Check a matched intervention, its reach, uptake, costs and effect or paired residuals.",
+      "A current human review is required for scientific qualification."
+    ]
+  },
+  "answer": "Historical evidence gap\n- The primary study models annual smoke-attributable mortality in adults over 25. Check applicability and obtain a matched intervention comparison with paired uncertainty before scoring a reduction.\n- Match a published estimate of deaths to the requested attribution and usual management, or reconstruct it from reviewed inputs.\n- Missing local context for independent calculation — population, ambient pm25, mortality baseline.\n- Verify the reference exposure, applicable response method and its independent reconstruction.\n- Check a matched intervention, its reach, uptake, costs and effect or paired residuals.\n- A current human review is required for scientific qualification.\n- Koplitz et al. estimated 6,500 excess deaths from smoke in Malaysia in 2015 (95% CI 1,700–11,300). Malaysia, adults over 25 years of age, all-cause mortality. July–October 2015 population-weighted fire smoke PM2.5, converted to annual average exposure. This model estimate still needs review and cannot establish deaths prevented. 18740202-4ec0-4276-9cc6-8455f4aac136 v1 (81b3e55772f1) ff025175-eeeb-445d-900d-487bc3be650f v1 (bd7be7567d62) 25e94e2b-c100-49e8-83c2-623b672047ef v1 (c0b7ac6cf966)\n- Exploratory questions from retained sources. Effects remain unverified.\n- Would peatland restoration reduce deaths compared with usual management? 7d42c8e2-e8d6-4eac-a700-45b7f27bc1f0 v1 (b9239e74f847)\n\nSources\n- [E1] websearch.capture\n- [E2] damage.evidence.capture\n- [E3] damage.evidence.capture\n- [E4] websearch.capture\n- [E5] damage.evidence.capture\n- [E6] damage.evidence.capture\n- [E7] websearch.capture\n- [E8] damage.evidence.capture\n- [E9] damage.evidence.capture\n\nLimitations\n- The review checks the calculation or records a gap. It grants no human qualification or operational authority."
+}

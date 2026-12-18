@@ -1,0 +1,548 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <title>Independent review · Malaysia 2015 haze study</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #f2f5f3;
+        color: #162e35;
+        font:
+          16px/1.5 'Segoe UI',
+          Arial,
+          sans-serif;
+      }
+      header {
+        background: #123940;
+        color: #fff;
+        border-bottom: 4px solid #67c0a7;
+      }
+      main,
+      .top {
+        width: min(100% - 36px, 890px);
+        margin: auto;
+      }
+      .top {
+        padding: 30px 0;
+      }
+      .bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.6rem;
+        flex-wrap: wrap;
+      }
+      .tag,
+      dt {
+        font-size: 0.75rem;
+        text-transform: uppercase;
+        letter-spacing: 0.1em;
+        font-weight: 700;
+      }
+      .tag {
+        color: #9ce2c9;
+      }
+      h1 {
+        font:
+          500 clamp(1.9rem, 4vw, 2.7rem)/1.13 Georgia,
+          serif;
+        margin: 19px 0 9px;
+      }
+      h2 {
+        font-size: 1.25rem;
+        line-height: 1.3;
+        margin: 0 0 10px;
+      }
+      p {
+        margin: 6px 0 12px;
+      }
+      header p {
+        max-width: 74ch;
+        color: #d9ede8;
+        margin: 0;
+      }
+      section {
+        padding: clamp(16px, 3vw, 26px);
+        border-radius: 12px;
+        background: white;
+        margin: 18px auto;
+        border: 1px solid #d8e3df;
+      }
+      dl,
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 15px;
+      }
+      dl {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        margin: 0 0 17px;
+      }
+      dl div {
+        padding-left: 14px;
+        border-left: 3px solid #5aaca0;
+      }
+      dt {
+        color: #476665;
+        letter-spacing: 0.05em;
+      }
+      dd {
+        margin: 2px 0;
+        font-size: 1.45rem;
+        font-weight: 650;
+        letter-spacing: -0.03em;
+        color: #123940;
+      }
+      small,
+      .note {
+        color: #465f62;
+        font-size: 0.92rem;
+        font-weight: 400;
+      }
+      label {
+        display: block;
+        font-weight: 600;
+        margin: 12px 0 3px;
+        min-width: 0;
+      }
+      input,
+      textarea,
+      select,
+      button {
+        font: inherit;
+      }
+      input:not([type='checkbox']),
+      textarea,
+      select {
+        display: block;
+        margin-top: 6px;
+        width: 100%;
+        min-width: 0;
+        border: 1px solid #93aaa6;
+        padding: 9px 10px;
+        border-radius: 6px;
+        color: inherit;
+        background: #fafdfe;
+        font-weight: 400;
+      }
+      textarea {
+        resize: vertical;
+        min-height: 80px;
+      }
+      input[type='checkbox'] {
+        width: 1.18rem;
+        height: 1.18rem;
+        margin: 4px 0;
+        flex-shrink: 0;
+        accent-color: #126654;
+      }
+      label.consent {
+        display: flex;
+        gap: 12px;
+        margin-top: 22px;
+        font-weight: 500;
+      }
+      :focus-visible {
+        outline: 3px solid #168671;
+        outline-offset: 2px;
+      }
+      summary,
+      a {
+        color: #096655;
+        font-weight: 650;
+      }
+      details {
+        margin: 15px 0 0;
+      }
+      summary {
+        cursor: pointer;
+      }
+      .warning {
+        margin: 16px 0 10px;
+        border-left: 3px solid #bf8a28;
+        background: #fff8e9;
+        padding: 12px 15px;
+        color: #594113;
+      }
+      button {
+        background: #0b6151;
+        color: white;
+        border: 0;
+        border-radius: 8px;
+        font-weight: 650;
+        padding: 12px 22px;
+        cursor: pointer;
+        margin: 8px 0;
+      }
+      button:hover {
+        background: #05483e;
+      }
+      #status {
+        font-weight: 600;
+        margin-top: 8px;
+      }
+      #status.error {
+        color: #973824;
+      }
+      pre {
+        font-size: 13px;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+      footer {
+        padding: 0 0 36px;
+      }
+      @media (max-width: 650px) {
+        .grid,
+        dl {
+          grid-template-columns: 1fr;
+          gap: 6px;
+        }
+        .top {
+          padding: 22px 0;
+        }
+        dl div {
+          display: flex;
+          align-items: baseline;
+          justify-content: space-between;
+          gap: 8px;
+          flex-wrap: wrap;
+        }
+        dd {
+          font-size: 1.18rem;
+        }
+        dt {
+          font-size: 0.69rem;
+        }
+        button {
+          width: 100%;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="top">
+        <div class="bar">
+          <span class="tag">HazeOps · Independent review</span
+          ><span>Malaysia / 2015</span>
+        </div>
+        <h1>Peatland restoration and haze</h1>
+        <p>
+          Assess the Malaysian health valuation and the separate per-resident
+          calculation. This form records an opinion for historical research. It
+          cannot approve a field intervention.
+        </p>
+      </div>
+    </header>
+    <main>
+      <noscript
+        ><p>
+          Enable JavaScript to download the decision or use the blank
+          decision-template.json file.
+        </p></noscript
+      >
+      <section aria-label="Case summary">
+        <dl>
+          <div>
+            <dt>Baseline loss</dt>
+            <dd>US$1.30bn</dd>
+          </div>
+          <div>
+            <dt>With restoration</dt>
+            <dd>≈ US$980m</dd>
+          </div>
+          <div>
+            <dt>Avoided loss</dt>
+            <dd>≈ US$320m</dd>
+          </div>
+        </dl>
+        <p>
+          These estimates value lost healthy life in 2015 US dollars. The model
+          assumes restoration of 2.49 million hectares in Sumatra and Kalimantan
+          before the August–October fires. The estimated 24.6% reduction comes
+          from Malaysia’s segment of Figure 5 and the rounded baseline.
+        </p>
+        <p class="note">
+          Review the six original PDFs and both population records alongside the
+          <a
+            href="malaysia-2015-review.json"
+            target="_blank"
+            rel="noopener noreferrer"
+            >review packet</a
+          >. The journal’s publication decision covers a different question.
+        </p>
+        <p class="warning">
+          <b>Check the population grid.</b> On page 10, reference 97 names
+          Population Count, but the DOI identifies Population Density. The page
+          7 equations use people per grid cell. Please check the original grid,
+          edition and any conversion against the
+          <a
+            href="population-grid-cross-check.json"
+            target="_blank"
+            rel="noopener noreferrer"
+            >dataset records</a
+          >. The citation alone cannot establish which data the model used.
+        </p>
+        <p class="warning">
+          <b>Check the regional emissions.</b> The study reports 24% on page 4
+          and 23% on page 5. The printed PM2.5 masses imply 23.07%. Consider
+          whether this discrepancy affects the Malaysian estimate.
+        </p>
+        <details>
+          <summary>Source versions and SHA-256 hashes</summary>
+          <p class="note">
+            Method my-2015.v1 · Final 2017 population release. A changed source
+            requires its own review.
+          </p>
+          <pre id="hashes"></pre>
+        </details>
+      </section>
+      <form id="decision" autocomplete="off" novalidate>
+        <section>
+          <h2>1 Reviewer and independence</h2>
+          <p class="note">
+            All fields are required except open questions. Complete this form
+            only if you can independently assess this use of the evidence.
+          </p>
+          <div class="grid">
+            <label
+              >Reviewer name<input name="reviewer" required maxlength="2048"
+            /></label>
+            <label
+              >Relevant qualifications<input
+                name="qualification"
+                required
+                maxlength="2048"
+            /></label>
+          </div>
+          <label
+            >Independence and relevant interests<textarea
+              name="disclosure"
+              required
+              maxlength="2048"
+              rows="2"
+            ></textarea>
+          </label>
+        </section>
+        <section>
+          <h2>2 National health valuation</h2>
+          <p class="note">
+            Assess the protected-area proxy, annualisation, country allocation,
+            chart extraction, transferred value of US$4,710 per DALY and lack of
+            paired uncertainty. See study pages 2 and 4–8, supplement pages 4–5
+            and the peer review file.
+          </p>
+          <div id="national-fields"></div>
+        </section>
+        <section>
+          <h2>3 Per-resident comparison</h2>
+          <p class="note">
+            Check page 2 of both Ministry of Health releases. Replacing the
+            preliminary 30,485,200 with 31,186,100 residents changes the avoided
+            amount from US$10.50 to US$10.26 per resident. This calculation
+            leaves the national totals unchanged.
+          </p>
+          <div id="per_resident-fields"></div>
+        </section>
+        <section>
+          <h2>4 Scope and validity</h2>
+          <label
+            >Limitations <small>· One per line</small
+            ><textarea name="limitations" rows="3" required></textarea>
+          </label>
+          <div class="grid">
+            <label
+              >Decision time <small>· UTC</small
+              ><input type="datetime-local" name="decided" required
+            /></label>
+            <label
+              >Valid until <small>· UTC</small
+              ><input type="datetime-local" name="expires" required
+            /></label>
+          </div>
+          <label class="consent"
+            ><input type="checkbox" name="independent" required />I confirm that
+            I am independent of this assessment and that these decisions reflect
+            my own review of the identified sources.</label
+          >
+        </section>
+        <footer>
+          <p class="note">
+            The file includes your name and disclosures. This page sends nothing
+            and retains no draft. To record a decision, the operator can attach
+            the downloaded file to the matching Manager request. The software
+            cannot verify the reviewer’s identity.
+          </p>
+          <button type="submit">Download decision JSON</button>
+          <div id="status" role="status" aria-live="polite"></div>
+        </footer>
+      </form>
+    </main>
+    <template id="fields">
+      <label
+        >Decision<select required>
+          <option value="">Select a decision</option>
+          <option value="applicable">Applicable to this historical use</option>
+          <option value="rejected">Rejected for this use</option>
+          <option value="unresolved">Unresolved</option>
+        </select></label
+      >
+      <label
+        >Reasons for this decision<textarea
+          rows="3"
+          required
+          maxlength="2048"
+        ></textarea>
+      </label>
+      <label
+        >Open questions <small>· One per line, leave blank if none</small
+        ><textarea rows="2"></textarea>
+      </label>
+    </template>
+    <script>
+      'use strict';
+      const base = {
+        schema_version: 'haze.research.peatland-review.v1',
+        case: 'MY-2015-haze-peat-restoration',
+        method: 'my-2015.v1',
+        intended_use:
+          'malaysia-national-and-per-resident-2015-usd-historical-only',
+        edition: 2017,
+        sha256: {
+          manifest:
+            '6a63dbedca35057c1920335f56c4e9a7ffdb100213544dd0f2ba9415c292dde8',
+          study:
+            '7fb5580161a45f9a4759a8876081dc0405d4ed0daa66bb8793b8844a5dc53f86',
+          supplement:
+            'de149dc1293cace945bd02cc91caf76000e1539e705405f855a662a7c106f48e',
+          review:
+            '1950776743f63b6c0e5cafe8c3a76160c36128424844a96c0749dfae133f3c36',
+          thesis:
+            '0b4d45780fab4f9f566c9228e8164e9bef2361ee7771f5d34fc4266fa1286b2f',
+          population:
+            'bc3ab272cb44bd51c58ee91c0b7e6b2528e7a592408d082cd28d5cebc0346f77',
+          population_record:
+            'f482e49073581549a5f369fc88a2298e6671053a577d0e2456e9aae1c8350740',
+        },
+        expert: {
+          name: '',
+          qualification: '',
+          independent: false,
+          disclosure: '',
+        },
+        national: { verdict: '', basis: '', unresolved_questions: [] },
+        per_resident: { verdict: '', basis: '', unresolved_questions: [] },
+        limitations: [],
+        decided_at: '',
+        expires_at: '',
+      };
+      document.getElementById('hashes').textContent = Object.entries(
+        base.sha256,
+      )
+        .map(([k, v]) => k + '  ' + v)
+        .join('\n');
+      const form = document.getElementById('decision');
+      const statusText = document.getElementById('status');
+      const sections = ['national', 'per_resident'];
+      for (const key of sections) {
+        const part = document.getElementById('fields').content.cloneNode(true);
+        part.querySelector('select').name = key;
+        const [basis, questions] = part.querySelectorAll('textarea');
+        basis.name = key + '_basis';
+        questions.name = key + '_questions';
+        document.getElementById(key + '-fields').append(part);
+      }
+      const field = (name) => form.elements.namedItem(name);
+      const value = (name) => field(name).value.trim();
+      const lines = (name) =>
+        value(name)
+          .split(/\r?\n/)
+          .map((line) => line.trim())
+          .filter(Boolean);
+      function resetValidation() {
+        for (const item of form.elements) item.setCustomValidity('');
+        statusText.textContent = '';
+        statusText.className = '';
+      }
+      form.addEventListener('input', resetValidation);
+      form.addEventListener('submit', (event) => {
+        event.preventDefault();
+        resetValidation();
+        for (const item of form.elements) {
+          if (item.required && !item.value.trim())
+            item.setCustomValidity('Enter a value for this field.');
+        }
+        const record = structuredClone(base);
+        const list = (name) => {
+          const items = lines(name);
+          if (items.length > 32 || items.some((item) => item.length > 2048))
+            field(name).setCustomValidity(
+              'Use at most 32 lines of up to 2,048 characters each.',
+            );
+          return items;
+        };
+        for (const key of sections) {
+          const open = list(key + '_questions');
+          if (open.length && value(key) === 'applicable')
+            field(key + '_questions').setCustomValidity(
+              'Resolve open questions or select a different decision.',
+            );
+          record[key] = {
+            verdict: value(key),
+            basis: value(key + '_basis'),
+            unresolved_questions: open,
+          };
+        }
+        record.limitations = list('limitations');
+        const date = (name) => new Date(value(name) + 'Z');
+        const now = Date.now();
+        const decided = date('decided'),
+          expiry = date('expires');
+        if (!(decided.getTime() <= now))
+          field('decided').setCustomValidity(
+            'Choose a decision time in the past or present.',
+          );
+        if (!(expiry > decided && expiry.getTime() > now))
+          field('expires').setCustomValidity(
+            'Choose a future expiry after the decision.',
+          );
+        if (!form.reportValidity()) {
+          statusText.className = 'error';
+          statusText.textContent =
+            'No file was created. Check the highlighted field.';
+          return;
+        }
+        record.expert = {
+          name: value('reviewer'),
+          qualification: value('qualification'),
+          disclosure: value('disclosure'),
+          independent: field('independent').checked,
+        };
+        record.decided_at = decided.toISOString();
+        record.expires_at = expiry.toISOString();
+        const url = URL.createObjectURL(
+          new Blob([JSON.stringify(record, null, 2) + '\n'], {
+            type: 'application/json',
+          }),
+        );
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = 'malaysia-2015-review-decision.json';
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 30000);
+        statusText.textContent =
+          'Download requested. Check the JSON before sharing it with the operator.';
+      });
+    </script>
+  </body>
+</html>

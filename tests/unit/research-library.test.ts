@@ -47,6 +47,48 @@ beforeEach(() => {
 });
 afterEach(() => db.close());
 
+it('retains the evidence and a pointer to the original task when large constraints overflow the summary budget', () => {
+  const sources = Array.from({ length: 24 }, (_, i) => ({
+    ...ref,
+    id: ref.id.slice(0, -2) + String(i).padStart(2, '0'),
+  }));
+  const entry = {
+    ...action,
+    sources,
+    constraints: ['甲'.repeat(4096), 'b'.repeat(4096), 'c'.repeat(4096)],
+  };
+  library.finalise(scope, entry);
+  library.finalise(scope, entry);
+  const found = library.detail(scope, entry.investigationId)!;
+  expect(found.sources).toEqual(sources);
+  expect(found.constraints?.[0]).toMatch(/original task/i);
+  expect(Buffer.byteLength(JSON.stringify(found))).toBeLessThanOrEqual(16384);
+  expect(() =>
+    library.finalise(scope, {
+      ...entry,
+      constraints: [...entry.constraints, 'changed'],
+    }),
+  ).toThrow(/conflict/i);
+  expect(() =>
+    library.finalise(scope, { ...action, summary: 'a'.repeat(16400) }),
+  ).toThrow(/invalid library entry/i);
+});
+
+it('expires reviewed summaries before ranking and preserves them with a reason in history', () => {
+  let now = 500;
+  const index = new ResearchLibrary(db, undefined, () => now);
+  index.finalise(scope, { ...action, validUntilMs: 501 });
+  expect(index.search(scope, 'Telecommuting').items).toHaveLength(1);
+  expect(index.isCurrent(scope, action.investigationId)).toBe(true);
+  now = 501;
+  expect(index.isCurrent(scope, action.investigationId)).toBe(false);
+  expect(index.search(scope, 'Telecommuting').items).toEqual([]);
+  expect(
+    index.search(scope, 'Telecommuting', { includeStale: true }).items[0]
+      ?.staleReason,
+  ).toMatch(/expired/i);
+});
+
 it('admits a paraphrased lead in a transaction using only a precomputed vector and current evidence', async () => {
   const query = 'working from home';
   const prepared = library.prepareQuery(scope, query);
@@ -93,6 +135,31 @@ it('does not apply a prepared vector to a different question, principal, workspa
     library.search(scope, 'klang-1', { prepared }).items[0]?.reasons,
   ).toContain('exact');
   db.exec('COMMIT');
+});
+
+it('returns every action when filtering by kind and groups general searches by investigation', () => {
+  for (const owner of [scope, others[0]!]) {
+    for (const [i, kind] of (
+      ['investigation', 'action', 'action', 'simulation', 'plan'] as const
+    ).entries()) {
+      library.finalise(owner, { ...action, id: kind + i, kind });
+    }
+  }
+  expect(library.search(scope, 'Klang').items).toHaveLength(1);
+  const first = library.search(scope, 'Klang', { kind: 'action', limit: 1 });
+  expect(first.items.map((row) => row.kind)).toEqual(['action']);
+  expect(first.nextOffset).toBe(1);
+  const second = library.search(scope, 'Klang', { kind: 'action', offset: 1 });
+  expect(second.items.map((row) => row.kind)).toEqual(['action']);
+  expect(second.items[0]!.id).not.toBe(first.items[0]!.id);
+  expect(second.nextOffset).toBeNull();
+  library.withdraw(scope, action.investigationId, 'Changed');
+  expect(library.search(scope, '', { kind: 'simulation' }).items).toEqual([]);
+  expect(
+    library
+      .search(scope, '', { kind: 'simulation', includeStale: true })
+      .items.map((item) => item.staleReason),
+  ).toEqual(['Changed']);
 });
 
 it('withdraws an investigation across its actions and plans without changing the other workspaces', () => {
@@ -236,6 +303,10 @@ it('returns a prior action only after scoped permission, method, freshness, hold
       ...overrides,
     }));
   expect(reuse({})).toMatchObject({ summary: action.summary, synthetic: true });
+  for (const state of ['exploratory', 'conditional']) {
+    library.finalise(scope, { ...action, id: state, verification: [state] });
+    expect(library.reuse(scope, state, request, () => checks)).toBeUndefined();
+  }
   for (const negative of [
     { permitted: false },
     { methodCurrent: false },

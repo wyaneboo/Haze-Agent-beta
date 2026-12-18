@@ -1,0 +1,11 @@
+{
+  "name": "run-UmQCbX",
+  "pid": 16136,
+  "cpuOnly": true,
+  "started": "2026-12-17T23:15:04.156Z",
+  "endsBy": "2026-12-17T23:20:24.156Z",
+  "mode": "--smoke",
+  "manager": "ollama",
+  "model": "qwen2.5:1.5b",
+  "scope": "Isolated backend with the pinned local Ollama Manager, 2015 originals and no external retrieval. Verifies local scheduling and published comparisons only. No human approval or public search is exercised."
+}

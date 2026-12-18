@@ -1,0 +1,183 @@
+{
+  "purpose": "Public literature discovery check with a scripted Manager in a temporary workspace. No scientific approval.",
+  "provider": "europepmc",
+  "searchArtifact": "179cdc55-dcab-4893-a138-ce02214c49db",
+  "traceArtifact": "51525006-ab62-45e1-8d0b-ce485c2522fd",
+  "retrieved": "2026-12-17T17:01:16.856Z",
+  "request": {
+    "schema_version": "haze.websearch.query.v1",
+    "catalog": "europepmc",
+    "query": "Malaysia deaths attributable to haze interventions feasibility field trials alternative interventions",
+    "max_results": 5,
+    "topic": "general"
+  },
+  "responseSha256": "fa09627012155a9161f17496d0b9f5dc906b0e26db7ef0eb74aeb43d7f6b4921",
+  "hits": [
+    {
+      "title": "Machine learning-based prediction of mortality risk from air pollution-induced acute coronary syndrome in the Western Pacific region.",
+      "url": "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC12847821/fullTextXML",
+      "published_date": "2026-01-27"
+    },
+    {
+      "title": "A participatory qualitative study exploring prioritization of climate change and health research among women in Indonesia and Malaysia.",
+      "url": "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC13431170/fullTextXML",
+      "published_date": "2026-07-20"
+    },
+    {
+      "title": "Prediction of the respiratory disease incidence based on environmental factors using machine learning techniques in Penang, Malaysia.",
+      "url": "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC13272751/fullTextXML",
+      "published_date": "2026-04-24"
+    },
+    {
+      "title": "Public awareness and support for environmental protection-A focus on air pollution in peninsular Malaysia.",
+      "url": "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC6417846/fullTextXML",
+      "published_date": "2019-03-14"
+    },
+    {
+      "title": "Assessing costs of Indonesian fires and the benefits of restoring peatland.",
+      "url": "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC8639972/fullTextXML",
+      "published_date": "2021-12-02"
+    }
+  ],
+  "originals": [
+    {
+      "artifact": "e2ba04c2-54c1-4f98-a601-6123f1a7a92b",
+      "artifactVersion": 1,
+      "artifactSha256": "b7eb5df583f57977ca2d2a12a0e3fb8877f7e836f2a1adbc74c7b4f0c555b87b",
+      "url": "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC13431170/fullTextXML",
+      "sha256": "a261717261c98339141ea13ddcc23bbd5ae6e24db551f33a857bb41176c7aeed",
+      "locator": "NCBI PMC Open Data PMC13431170.1 JATS v2, article title and abstract when available, body paragraph numbers 8, 4, 9, 10, 11, 19, 22, 23, 30, 31, 32, 40, 42, 48, 79 (bounded passages)",
+      "archive": {
+        "download_url": "https://pmc-oa-opendata.s3.amazonaws.com/PMC13431170.1/PMC13431170.1.xml",
+        "pmcid_version": "PMC13431170.1",
+        "metadata_url": "https://pmc-oa-opendata.s3.amazonaws.com/PMC13431170.1/PMC13431170.1.json",
+        "license_code": "CC BY",
+        "metadata_sha256": "a511f8890673579c7194df1b36240d5f7c65b55531553da56bb73e56948ffade"
+      }
+    },
+    {
+      "artifact": "efaa86ef-3f5e-4776-8495-0db92229665a",
+      "artifactVersion": 1,
+      "artifactSha256": "be7f10bb176ba754aee3bd305a8284b3212d4d9e03d2081ad11e99eb790b58a7",
+      "url": "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC6417846/fullTextXML",
+      "sha256": "7ad50c7d915919891c3f6225b6041afe24d1efa3dabbc292d15d2be85c35b1b4",
+      "locator": "NCBI PMC Open Data PMC6417846.1 JATS v2, article title and abstract when available, body paragraph numbers 3, 7, 4, 8, 27, 9, 12, 15, 33, 34, 36, 40 (bounded passages)",
+      "archive": {
+        "download_url": "https://pmc-oa-opendata.s3.amazonaws.com/PMC6417846.1/PMC6417846.1.xml",
+        "pmcid_version": "PMC6417846.1",
+        "metadata_url": "https://pmc-oa-opendata.s3.amazonaws.com/PMC6417846.1/PMC6417846.1.json",
+        "license_code": "CC BY",
+        "metadata_sha256": "430b019b8ded2f89665ee3efb65c6a4346b49dc2f2f28f9c825f9d37e053cdc2"
+      }
+    },
+    {
+      "artifact": "34d104a8-2ad4-4c6c-b4a4-aee3efaa4e56",
+      "artifactVersion": 1,
+      "artifactSha256": "3135297f3bbb1918adeb0eff00bc38735c38ce739c46ddb1abb9489ce228ae1e",
+      "url": "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC8639972/fullTextXML",
+      "sha256": "a7d21c63bc72830c7d9ca0f4d23b11506845bef81efa88971d3e5993472f248c",
+      "locator": "NCBI PMC Open Data PMC8639972.1 JATS v2, article title and abstract when available, body paragraph numbers 10, 4, 46, 5, 6, 13, 14, 15, 16, 17, 18, 19 (bounded passages)",
+      "archive": {
+        "download_url": "https://pmc-oa-opendata.s3.amazonaws.com/PMC8639972.1/PMC8639972.1.xml",
+        "pmcid_version": "PMC8639972.1",
+        "metadata_url": "https://pmc-oa-opendata.s3.amazonaws.com/PMC8639972.1/PMC8639972.1.json",
+        "license_code": "CC BY",
+        "metadata_sha256": "96388240ea9de7e0076839563510649bcfbb1145218baed576bd29af0131b911"
+      }
+    }
+  ],
+  "coverage": {
+    "discovered": 5,
+    "documents": 3,
+    "endpointDocuments": 1,
+    "context": [],
+    "readings": [
+      {
+        "sourceId": "efaa86ef-3f5e-4776-8495-0db92229665a",
+        "locator": "NCBI PMC Open Data PMC6417846.1 JATS v2, article title and abstract when available, body paragraph numbers 3, 7, 4, 8, 27, 9, 12, 15, 33, 34, 36, 40 (bounded passages) · excerpt sentence 30",
+        "rawSha256": "7ad50c7d915919891c3f6225b6041afe24d1efa3dabbc292d15d2be85c35b1b4",
+        "method": "reported-quantity.v1",
+        "geography": "Malaysia",
+        "year": 2015,
+        "state": "needs_review",
+        "measure": "deaths",
+        "scenario": "unspecified",
+        "excess": true,
+        "citation": "[23]",
+        "value": 6500
+      }
+    ]
+  },
+  "answer": "Historical evidence gap\n- Check the reported quantities against the primary study, population, attribution and comparator. Obtain paired uncertainty before scoring a difference.\n- Specify the occurrence period for deaths as a single year, month and year, or exact date in YYYY-MM-DD format. Keep a daily comparison on that day.\n- Match a published estimate of deaths to the requested attribution and usual management, or reconstruct it from reviewed inputs.\n- Missing local context for independent calculation — population, ambient pm25, mortality baseline.\n- Verify the reference exposure, applicable response method and its independent reconstruction.\n- Check a matched intervention, its reach, uptake, costs and effect or paired residuals.\n- A current human review is required for scientific qualification.\n- Unverified report for Malaysia (2015) of 6,500 excess deaths (interval unavailable in this passage), citing [23]. efaa86ef-3f5e-4776-8495-0db92229665a v1 (be7f10bb176b)\n- Exploratory questions from retained sources. Effects remain unverified.\n- Would peatland restoration reduce deaths compared with usual management? 34d104a8-2ad4-4c6c-b4a4-aee3efaa4e56 v1 (3135297f3bbb)\n\nSources\n- [E1] websearch.capture\n- [E2] damage.evidence.capture\n- [E3] damage.evidence.capture\n- [E4] damage.evidence.capture\n\nLimitations\n- The review checks the calculation or records a gap. It grants no human qualification or operational authority.",
+  "next": [
+    "How could Malaysia have reduced deaths attributable to haze in 2015? Verify the historical episode and assess feasible interventions."
+  ],
+  "checks": [
+    {
+      "action": "Check the original publication for PMC12847821",
+      "rationale": "Check the requested outcome in an original passage before matching an estimate.",
+      "result": "Original unavailable in this attempt. Keep this evidence gap open.",
+      "sources": [
+        "179cdc55-dcab-4893-a138-ce02214c49db"
+      ]
+    },
+    {
+      "action": "Check the original publication for PMC13431170",
+      "rationale": "Look for a feasible intervention in an original study.",
+      "result": "The retrieved material did not fill the selected evidence gap.",
+      "sources": [
+        "179cdc55-dcab-4893-a138-ce02214c49db",
+        "e2ba04c2-54c1-4f98-a601-6123f1a7a92b"
+      ]
+    },
+    {
+      "action": "Check the original publication for PMC6417846",
+      "rationale": "Look for a feasible intervention in an original study.",
+      "result": "1 reported quantity awaiting verification. Found a passage mentioning deaths. A matched estimate still requires review.",
+      "sources": [
+        "179cdc55-dcab-4893-a138-ce02214c49db",
+        "efaa86ef-3f5e-4776-8495-0db92229665a"
+      ]
+    },
+    {
+      "action": "Check the original publication for PMC13272751",
+      "rationale": "A discovery link needs a readable original passage.",
+      "result": "Original unavailable in this attempt. Keep this evidence gap open.",
+      "sources": [
+        "179cdc55-dcab-4893-a138-ce02214c49db"
+      ]
+    },
+    {
+      "action": "Check the original publication for PMC8639972",
+      "rationale": "A discovery link needs a readable original passage.",
+      "result": "Retained an exploratory intervention. Its effect remains unverified.",
+      "sources": [
+        "179cdc55-dcab-4893-a138-ce02214c49db",
+        "34d104a8-2ad4-4c6c-b4a4-aee3efaa4e56"
+      ]
+    },
+    {
+      "action": "Check evidence coverage",
+      "result": "5 discovery links, 3 retained documents and 0 matched context fields.",
+      "rationale": "Numerical methods are gated pending historical validation.",
+      "sources": [
+        "179cdc55-dcab-4893-a138-ce02214c49db",
+        "e2ba04c2-54c1-4f98-a601-6123f1a7a92b",
+        "efaa86ef-3f5e-4776-8495-0db92229665a",
+        "34d104a8-2ad4-4c6c-b4a4-aee3efaa4e56",
+        "51525006-ab62-45e1-8d0b-ce485c2522fd"
+      ]
+    }
+  ],
+  "gaps": [
+    "Check the reported quantities against the primary study, population, attribution and comparator. Obtain paired uncertainty before scoring a difference.",
+    "Specify the occurrence period for deaths as a single year, month and year, or exact date in YYYY-MM-DD format. Keep a daily comparison on that day.",
+    "Match a published estimate of deaths to the requested attribution and usual management, or reconstruct it from reviewed inputs.",
+    "Missing local context for independent calculation — population, ambient pm25, mortality baseline.",
+    "Verify the reference exposure, applicable response method and its independent reconstruction.",
+    "Check a matched intervention, its reach, uptake, costs and effect or paired residuals.",
+    "A current human review is required for scientific qualification."
+  ],
+  "baseline": null,
+  "scientificallyQualified": false
+}

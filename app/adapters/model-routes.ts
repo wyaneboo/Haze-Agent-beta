@@ -16,6 +16,11 @@ import type {
 } from '../contracts/model-routes.js';
 import { resolveAgentModel } from './agent-model.js';
 import type { AgentModel } from './agent-model.js';
+import {
+  isResearchOllamaRoute,
+  prepareResearchOllama,
+  researchOllamaRoute,
+} from './research-ollama.js';
 import { withCachedAgentModel } from './model-cache.js';
 import { modelCacheConfiguration } from './model-cache-config.js';
 import { managerModelCacheNormalizer } from '../orchestration/model-cache-bindings.js';
@@ -154,6 +159,8 @@ function hasControlCharacters(value: string): boolean {
 /** Server-owned route authority. Configuration is captured once; only secret values refresh. */
 export class ModelRouteRegistry implements ModelRouteService {
   readonly #snapshot: ModelRouteSnapshot;
+  readonly #scheduledResearch: ModelRouteSnapshot | undefined;
+  readonly #interactiveResearch: ModelRouteSnapshot | undefined;
   readonly #models = new Map<string, AgentModel>();
   constructor(
     private readonly env: NodeJS.ProcessEnv,
@@ -259,9 +266,51 @@ export class ModelRouteRegistry implements ModelRouteService {
       routes: Object.freeze(routes),
     });
     modelRouteSnapshotSchema.parse(this.#snapshot);
+    const research = (
+      model: string | undefined,
+      kind: 'scheduled' | 'interactive',
+    ) => {
+      if (!model) return;
+      if (env.HAZE_MODEL_CACHE_MODE?.trim() === 'cache-only')
+        throw new Error(
+          'Research Ollama inference conflicts with cache-only execution.',
+        );
+      if (Object.values(routes).some((route) => route.policy === 'local-only'))
+        throw new Error(
+          'Direct research inference cannot enforce a local-only policy.',
+        );
+      const cpu = env.HAZE_RESEARCH_OLLAMA_CPU_ONLY?.trim();
+      if (cpu && cpu !== 'true' && cpu !== 'false')
+        throw new Error('Set HAZE_RESEARCH_OLLAMA_CPU_ONLY to true or false.');
+      const route = researchOllamaRoute(model, kind, cpu === 'true');
+      // No specialist can inherit a hosted route in a local investigation.
+      const local = Object.fromEntries(
+        agentRoleSchema.options.map((role) => [role, route]),
+      ) as ModelRouteSnapshot['routes'];
+      const snapshot = Object.freeze({
+        version: 1,
+        routes: Object.freeze(local),
+      });
+      modelRouteSnapshotSchema.parse(snapshot);
+      return snapshot;
+    };
+    this.#scheduledResearch = research(
+      env.HAZE_RESEARCH_OLLAMA_MODEL?.trim(),
+      'scheduled',
+    );
+    this.#interactiveResearch = research(
+      env.HAZE_RESEARCH_TASK_OLLAMA_MODEL?.trim(),
+      'interactive',
+    );
   }
   snapshot(): ModelRouteSnapshot {
     return this.#snapshot;
+  }
+  scheduledResearchSnapshot() {
+    return this.#scheduledResearch;
+  }
+  interactiveResearchSnapshot() {
+    return this.#interactiveResearch;
   }
 
   private validatedRoute(value: EffectiveModelRoute): {
@@ -308,6 +357,8 @@ export class ModelRouteRegistry implements ModelRouteService {
   }
 
   resolve(value: EffectiveModelRoute): AgentModel {
+    if (isResearchOllamaRoute(value))
+      throw new Error('Prepare the research Ollama route before dispatch.');
     const { route, key, generation } = this.validatedRoute(value);
     if (route.provider === 'nightshift')
       throw new Error(
@@ -321,6 +372,16 @@ export class ModelRouteRegistry implements ModelRouteService {
     signal: AbortSignal,
   ): Promise<AgentModel> {
     signal.throwIfAborted();
+    if (isResearchOllamaRoute(value)) {
+      if (
+        this.#scheduledResearch?.routes.Manager.route_id !== value.route_id &&
+        this.#interactiveResearch?.routes.Manager.route_id !== value.route_id
+      )
+        throw new Error(
+          'The admitted Ollama research route is no longer enabled.',
+        );
+      return prepareResearchOllama(value, this.fetcher, signal);
+    }
     const { route, key, generation } = this.validatedRoute(value);
     if (
       isBuiltinSampleModelRoute(this.env, route) &&

@@ -1,4 +1,18 @@
 import type { EvidenceSourceDefinition } from './contracts.js';
+import { ambientReportUrl } from '../research/assessment/ambient-report.js';
+import { phaseoutSources } from '../research/assessment/phaseout-report.js';
+import {
+  koplitzDoi,
+  koplitzParser,
+  koplitzPeriod,
+  koplitzSources,
+  koplitzStudyId,
+} from '../research/assessment/koplitz.js';
+import {
+  malaysia2015Parser,
+  malaysia2015Period,
+  malaysia2015Sources,
+} from './malaysia-2015.js';
 
 const catalogue = 'https://api.data.gov.my/data-catalogue/';
 const base = {
@@ -8,8 +22,135 @@ const base = {
   maximum_bytes: 8 * 1024 * 1024,
 };
 
+function malaysia2015Definition(
+  source: (typeof malaysia2015Sources)[number],
+): EvidenceSourceDefinition {
+  return {
+    ...base,
+    id: source.id,
+    kind: source.edition ? 'numerical' : 'document',
+    title: source.title,
+    supported_inputs: source.edition
+      ? ['population']
+      : ['intervention_mechanism', 'physical_effect_method'],
+    endpoint: source.url,
+    documentation_url: source.url,
+    geography: 'Malaysia, national',
+    period: { ...malaysia2015Period, resolution: 'annual' },
+    units: source.edition ? ['thousand_persons'] : [],
+    parser_version: malaysia2015Parser,
+    maximum_bytes: source.size,
+    minimum_request_interval_ms: 1000,
+    refresh_cadence_seconds: 604_800,
+    limitations: source.edition
+      ? [
+          'National denominator for per-resident calculations only. It cannot replace the gridded population used in the fire study.',
+        ]
+      : [
+          'Modeled fire-related health valuations need a separate review of the Malaysia chart extraction and the transferred DALY value.',
+        ],
+    discovery_queries: source.edition
+      ? {
+          en: 'Health Facts Malaysia 2015 population',
+          ms: 'Fakta Kesihatan Malaysia penduduk 2015',
+        }
+      : {
+          en: 'Kiely Malaysia peat restoration fire health 2015',
+          ms: 'Kiely pemulihan gambut jerebu kesihatan Malaysia 2015',
+        },
+  };
+}
+
 /** Operational definitions describe acquisition, never scientific acceptance. */
 export const DAMAGE_EVIDENCE_SOURCES: readonly EvidenceSourceDefinition[] = [
+  ...malaysia2015Sources
+    .filter((source) => source.edition !== 2016)
+    .map(malaysia2015Definition),
+  ...koplitzSources.map((source): EvidenceSourceDefinition => ({
+    ...base,
+    id: source.id,
+    kind: 'document',
+    title:
+      'Koplitz et al. (2016), Public health impacts of the severe haze in Equatorial Asia, ' +
+      (source.id === koplitzStudyId
+        ? 'published study'
+        : 'supplementary methods'),
+    supported_inputs: [
+      source.id === koplitzStudyId
+        ? 'published_physical_effect'
+        : 'physical_effect_method',
+    ],
+    endpoint: source.url,
+    documentation_url: 'https://doi.org/' + koplitzDoi,
+    geography: 'Malaysia, national, adults over 25',
+    period: { ...koplitzPeriod, resolution: 'annual' },
+    units: ['deaths'],
+    parser_version: koplitzParser,
+    maximum_bytes: source.size,
+    minimum_request_interval_ms: 1000,
+    refresh_cadence_seconds: 604800,
+    limitations: [
+      'The annual modeled mortality estimate uses July–October smoke exposures. It excludes children and cannot establish a monthly count or a specific intervention effect.',
+      'Interpret the reported interval only alongside the matched methodology supplement.',
+    ],
+    discovery_queries: {
+      en: 'Koplitz Malaysia 2015 fire smoke attributable adult mortality',
+      ms: 'Koplitz Malaysia 2015 kematian dewasa akibat asap kebakaran',
+    },
+  })),
+  {
+    ...base,
+    id: 'crea-malaysia-2019',
+    kind: 'document',
+    title:
+      'CREA and Greenpeace Malaysia, The Health and Economic Impacts of Ambient Air Quality in Malaysia',
+    supported_inputs: ['published_physical_effect', 'physical_effect_method'],
+    endpoint: ambientReportUrl,
+    documentation_url: ambientReportUrl,
+    geography: 'Malaysia, national',
+    period: { start: '2019-01-01', end: '2019-12-31', resolution: 'annual' },
+    units: [
+      'premature deaths',
+      'sick leave days',
+      'visits',
+      'years lived with disability',
+    ],
+    parser_version: 'crea-malaysia-2019.v1',
+    refresh_cadence_seconds: 604800,
+    limitations: [
+      'Annual ambient exposure scenarios cannot establish an episode-specific intervention effect.',
+    ],
+    discovery_queries: {
+      en: 'Malaysia ambient air quality health impacts CREA 2019',
+      ms: 'Kesan kesihatan pencemaran udara Malaysia 2019',
+    },
+  },
+  ...phaseoutSources.map((source): EvidenceSourceDefinition => ({
+    ...base,
+    id: source.id,
+    kind: 'document',
+    title:
+      'Lelieveld et al. (BMJ 2023), Malaysia PM2.5 mortality, ' +
+      source.description,
+    supported_inputs: ['published_physical_effect'],
+    endpoint: source.url,
+    documentation_url: 'https://doi.org/10.1136/bmj-2023-077784',
+    geography: 'Malaysia, national',
+    period: { start: '2019-01-01', end: '2019-12-31', resolution: 'annual' },
+    units: ['deaths'],
+    parser_version: 'bmj-2019.v1',
+    maximum_bytes: source.size,
+    minimum_request_interval_ms: 1000,
+    refresh_cadence_seconds: 604_800,
+    limitations: [
+      'These modeled annual PM2.5 estimates do not establish measured or fire-specific effects.',
+      'The confidence limits apply to each estimate individually. Paired uncertainty for the difference is unavailable.',
+    ],
+    discovery_queries: {
+      en: 'Lelieveld 2019 Malaysia PM2.5 mortality fossil fuels BMJ',
+      ms: 'Lelieveld 2019 kematian Malaysia PM2.5 bahan api fosil BMJ',
+    },
+  })),
   {
     ...base,
     id: 'dosm-district-population',
@@ -333,7 +474,17 @@ export const DAMAGE_EVIDENCE_SOURCES: readonly EvidenceSourceDefinition[] = [
   })),
 ];
 
-export function damageEvidenceSource(id: string): EvidenceSourceDefinition {
+export function damageEvidenceSource(
+  id: string,
+  malaysia2015Edition: 2016 | 2017 = 2017,
+): EvidenceSourceDefinition {
+  if (id === 'my-2015-population' && malaysia2015Edition !== 2017) {
+    const release = malaysia2015Sources.find(
+      (item) => item.id === id && item.edition === malaysia2015Edition,
+    );
+    if (!release) throw new Error('Unknown Health Facts edition.');
+    return malaysia2015Definition(release);
+  }
   const source = DAMAGE_EVIDENCE_SOURCES.find((entry) => entry.id === id);
   if (!source) throw new Error(`Unregistered damage evidence source: ${id}`);
   return source;

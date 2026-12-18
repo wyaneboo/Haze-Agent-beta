@@ -22,6 +22,7 @@ import { TaskRuntime, localTaskIdentity } from '../../app/tasks/runtime.js';
 
 const question =
   'How could Klang have reduced workdays lost to haze in September 2019 by at least 10%?';
+const now = Date.parse('2026-01-01T00:00:00Z');
 const cleanup: (() => Promise<void>)[] = [];
 afterEach(async () => {
   for (const close of cleanup.splice(0)) await close();
@@ -49,17 +50,17 @@ async function setup(mode: 'fixture' | 'live' = 'fixture') {
     await rm(directory, { recursive: true, force: true });
   });
   const state = repo.state();
-  const objective = objectiveFor(question, 'productivity', 5000, 'autonomous');
-  createAdmission(host, library, repo, state, objective, 5000, undefined);
+  const objective = objectiveFor(question, 'productivity', now, 'autonomous');
+  createAdmission(host, library, repo, state, objective, now, undefined);
   const prior = repo.attempt(objective.investigation_id!);
-  prior.finished_at = new Date(6000).toISOString();
+  prior.finished_at = new Date(now + 1000).toISOString();
   prior.current = true;
   prior.assessment = assessResearch({
     question,
     category: 'productivity',
     mode,
-    now: 5000,
-    deadline: 305000,
+    now,
+    deadline: now + 300000,
     targetPercent: 10,
     tolerancePercent: 10,
     caseCount: 100,
@@ -87,7 +88,7 @@ async function setup(mode: 'fixture' | 'live' = 'fixture') {
       repo,
       state,
       objective,
-      7000,
+      now + 2000,
       undefined,
     );
     const request = host.readTask(task_id, localTaskIdentity).original_request;
@@ -162,4 +163,18 @@ it('investigates live gaps without publishing prior evidence or importing synthe
   expect(research.leads[0]).toContain('matched original publication');
   expect(search.query).toContain('uncertainty');
   expect(search.query).not.toMatch(/publication|private|shifts/);
+});
+
+it('does not carry a lead beyond the exact scientific review expiry', async () => {
+  const { prior, next } = await setup('live');
+  prior.assessment = {
+    ...prior.assessment!,
+    historical: {
+      methodOutput: 'method',
+      locator: 'original',
+      expiresAt: new Date(now + 2000).toISOString(),
+      uncertainty: 'unpublished',
+    },
+  };
+  expect(next().research.leads).toEqual([]);
 });

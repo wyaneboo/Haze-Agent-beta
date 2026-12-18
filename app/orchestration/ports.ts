@@ -5,6 +5,7 @@ import type {
   AgentModelInput,
 } from '../adapters/agent-model.js';
 import type { Artifact, ArtifactRef } from '../contracts/artifacts.js';
+import type { ManagerModel } from '../contracts/research-preview.js';
 import type { AgentRole, CapabilityCard } from '../contracts/capabilities.js';
 import type {
   Assignment,
@@ -171,7 +172,16 @@ export interface TaskExtensionHttpRequest {
   identity: TaskIdentity;
 }
 export interface TaskRuntimeExtensionHost {
-  investigationLimits?: { max_model_calls: number; max_tool_calls: number };
+  managerModel?(scheduled: boolean): ManagerModel;
+  scheduledManagerRouteId?(): string;
+  ordinaryManagerModel?(): ManagerModel;
+  /** Pins the trusted request before considering reuse of an active investigation. */
+  interactiveResearchRouteId?(): string | undefined;
+  investigationLimits?: {
+    max_model_calls: number;
+    max_tool_calls: number;
+    per_tool?: Record<string, number>;
+  };
   store: TaskStore;
   mode: ExecutionMode;
   atomic<T>(operation: () => T): T;
@@ -193,6 +203,7 @@ export interface TaskRuntimeExtensionHost {
     request: TaskRequest,
     key: string,
     identity: TaskIdentity,
+    perTool?: Record<string, number>,
   ): {
     task_id: string;
     status_url: string;
@@ -222,6 +233,7 @@ export interface TaskRuntimeExtension {
         tracked: TaskRequest,
         key: string,
       ) => ReturnType<TaskRuntimeExtensionHost['admitTask']>)
+    | { clarification: string }
     | undefined;
   yieldSlot?(identity: TaskIdentity): boolean;
   recover?(identity: TaskIdentity): void;
@@ -311,7 +323,10 @@ export interface CapabilityDefinition {
     producer_definition_ids?: string[];
   }[];
   peer_requirements?: { definitions: [string, string]; purpose: string }[];
-  normalizeReview?(artifact: Artifact):
+  normalizeReview?(
+    artifact: Artifact,
+    subject?: ArtifactRef,
+  ):
     | {
         verdict: 'supported' | 'rejected' | 'needs_review';
         artifacts: ArtifactRef[];
@@ -400,6 +415,7 @@ export interface AgentDefinition {
   id: AgentRole;
   version: string;
   instructions: string;
+  compactInstructions?: string;
   schemas?: Partial<
     Record<'plan' | 'synthesis' | 'specialist' | 'decision', z.ZodType>
   >;

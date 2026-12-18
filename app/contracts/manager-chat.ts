@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { timestampSchema } from './common.js';
 import { mutationExpectationSchema } from './controls.js';
+import { artifactRefSchema } from './artifacts.js';
 
 /** Browser waits must accommodate every supported server-side chat deadline. */
 export const MANAGER_CHAT_MAX_TIMEOUT_MS = 1_800_000;
@@ -50,6 +51,7 @@ export const managerChatRequestSchema = z
       .max(24)
       .default([]),
     selected_item_id: z.string().min(1).max(256).optional(),
+    context_refs: z.array(artifactRefSchema).max(32).optional(),
     task_questions: z.array(managerChatQuestionSchema).max(24).default([]),
     answer_to: managerChatQuestionSchema.optional(),
     nightshift_permission_id: z.uuid().optional(),
@@ -111,6 +113,7 @@ export const managerChatResponseSchema = z
     paragraphs: z.array(z.string().min(1).max(16000)).min(1).max(16),
     citations: z.array(managerChatCitationSchema).max(32),
     task: managerChatTaskSchema.optional(),
+    nightshift_permission_consumed: z.boolean().optional(),
     error: managerChatErrorSchema.optional(),
   })
   .superRefine((value, context) => {

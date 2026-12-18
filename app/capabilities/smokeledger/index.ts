@@ -426,6 +426,21 @@ export function createSmokeLedgerCapability(
     // the team's capabilities or become explicit gaps there.
     matches(request) {
       if (!/\b(haze|smoke|episode)\b/iu.test(request.objective)) return false;
+      // The exact episode plan must not displace a scoped research review
+      // just because the research question also names a town and a day.
+      const { scope } = request;
+      if (
+        scope &&
+        typeof scope === 'object' &&
+        !Array.isArray(scope) &&
+        scope.capability === 'damage-evidence-research' &&
+        scope.research &&
+        typeof scope.research === 'object' &&
+        !Array.isArray(scope.research) &&
+        typeof scope.research.question === 'string' &&
+        typeof scope.research.category === 'string'
+      )
+        return false;
       try {
         frameSmokeLedgerScope(request);
         return true;

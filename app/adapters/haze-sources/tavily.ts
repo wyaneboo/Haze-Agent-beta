@@ -1,4 +1,4 @@
-import { boundedFetch, type FetchedBytes } from './http.js';
+import { boundedFetch, type FetchedBytes, sha256 } from './http.js';
 import { WEB_SEARCH_RESPONSE_BYTES } from '../../contracts/web-search.js';
 
 /**
@@ -26,11 +26,14 @@ export function fetchTavilySearch(
   apiKey: string,
   request: TavilySearchRequest,
   signal: AbortSignal,
+  deadlineMs = Infinity,
 ): Promise<FetchedBytes> {
   if (!apiKey) throw new Error('A Tavily API key is required.');
   return boundedFetch(TAVILY_SEARCH_URL, {
     method: 'POST',
     signal,
+    deadlineMs,
+    retryScope: 'tavily:' + sha256(apiKey),
     label: 'Tavily search',
     maxBytes: WEB_SEARCH_RESPONSE_BYTES,
     headers: {

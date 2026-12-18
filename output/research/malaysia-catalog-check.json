@@ -1,0 +1,88 @@
+{
+  "purpose": "Public literature discovery check with a scripted Manager in a temporary workspace. No scientific approval.",
+  "provider": "europepmc",
+  "searchArtifact": "bb5277e5-286e-4986-8ca9-fefba6c2e2fa",
+  "traceArtifact": "761482b1-5a32-4cb4-be5c-965f9c182d71",
+  "retrieved": "2026-12-17T16:04:32.100Z",
+  "request": {
+    "schema_version": "haze.websearch.query.v1",
+    "catalog": "europepmc",
+    "query": "Malaysia deaths attributable to haze interventions feasibility field trials alternative interventions",
+    "max_results": 5,
+    "topic": "general"
+  },
+  "responseSha256": "c7a6890563b7f1c1a0f8762baace14f8a74b289e02275d78c932e4cdd248bf01",
+  "hits": [
+    {
+      "title": "Machine learning-based prediction of mortality risk from air pollution-induced acute coronary syndrome in the Western Pacific region.",
+      "url": "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC12847821/fullTextXML",
+      "published_date": "2026-01-27"
+    },
+    {
+      "title": "Impacts of climate change and environmental degradation on children in Malaysia.",
+      "url": "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC9614245/fullTextXML",
+      "published_date": "2022-10-14"
+    }
+  ],
+  "originals": [
+    {
+      "artifact": "77aeed90-753f-4a72-85ce-83713b2f4946",
+      "url": "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC12847821/fullTextXML",
+      "sha256": "b7e99a31aa422fa88aeec0eb5749131c692a61ee5baa8e38fd704685745988ca",
+      "locator": "Europe PMC PMC12847821 JATS v1, article title and abstract when available, body paragraph numbers 4, 6, 21, 23, 28, 39, 40, 53, 58, 59, 60 (bounded passages)"
+    },
+    {
+      "artifact": "4a652407-0153-424e-bb62-f9c6479fef17",
+      "url": "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC9614245/fullTextXML",
+      "sha256": "62c6ca68ede920b9d3206041ff9a169e71c362508de51af2347dbafdec41deb0",
+      "locator": "Europe PMC PMC9614245 JATS v1, article title and abstract when available, body paragraph numbers 18, 21, 22, 27, 31, 32, 39, 67, 78, 80, 82, 1, 2, 3 (bounded passages)"
+    }
+  ],
+  "coverage": {
+    "discovered": 2,
+    "documents": 2,
+    "endpointDocuments": 2,
+    "context": []
+  },
+  "checks": [
+    {
+      "action": "Check the original publication on www.ebi.ac.uk",
+      "rationale": "Check the requested outcome in an original passage before matching an estimate.",
+      "result": "Found a passage mentioning deaths. A matched estimate still requires review.",
+      "sources": [
+        "bb5277e5-286e-4986-8ca9-fefba6c2e2fa",
+        "77aeed90-753f-4a72-85ce-83713b2f4946"
+      ]
+    },
+    {
+      "action": "Check the original publication on www.ebi.ac.uk",
+      "rationale": "A discovery link needs a readable original passage.",
+      "result": "Found a passage mentioning deaths. A matched estimate still requires review. Retained an exploratory intervention. Its effect remains unverified.",
+      "sources": [
+        "bb5277e5-286e-4986-8ca9-fefba6c2e2fa",
+        "4a652407-0153-424e-bb62-f9c6479fef17"
+      ]
+    },
+    {
+      "action": "Check evidence coverage",
+      "result": "2 discovery links, 2 retained documents and 0 matched context fields.",
+      "rationale": "Numerical methods are gated pending historical validation.",
+      "sources": [
+        "bb5277e5-286e-4986-8ca9-fefba6c2e2fa",
+        "77aeed90-753f-4a72-85ce-83713b2f4946",
+        "4a652407-0153-424e-bb62-f9c6479fef17",
+        "761482b1-5a32-4cb4-be5c-965f9c182d71"
+      ]
+    }
+  ],
+  "gaps": [
+    "Specify the occurrence period for deaths or identify one episode from an original study.",
+    "Match a published estimate of deaths to the requested attribution and usual management, or reconstruct it from reviewed inputs.",
+    "Missing local context for independent calculation — population, ambient pm25, mortality baseline.",
+    "Verify the reference exposure, applicable response method and its independent reconstruction.",
+    "Check a matched intervention, its reach, uptake, costs and effect or paired residuals.",
+    "A current human review is required for scientific qualification."
+  ],
+  "baseline": null,
+  "scientificallyQualified": false
+}

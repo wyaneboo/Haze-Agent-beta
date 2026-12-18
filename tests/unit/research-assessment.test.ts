@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { canonicalJson, contractHash } from '../../app/contracts/json.js';
+import { revisionComparison } from '../../app/capabilities/research/changes.js';
 import {
   assessResearch,
   referenceEvidence,
@@ -25,6 +26,50 @@ const query: AssessmentInput = {
 };
 
 describe('Historical reference exercise', () => {
+  it('compares decisions against the exact preceding investigation on the same objective only', () => {
+    const before = {
+      id: 'first',
+      objective_id: 'klang',
+      finished_at: '2026-01-02T00:00:00Z',
+      assessment: assessResearch(query),
+    };
+    const after = {
+      ...before,
+      id: 'next',
+      predecessor: 'first',
+      finished_at: '2026-01-03T00:00:00Z',
+      assessment: assessResearch({ ...query, targetPercent: 35 }),
+    };
+    expect(revisionComparison(before, after)?.rows).toEqual(
+      expect.arrayContaining([
+        { label: 'Minimum reduction', before: '10%', after: '35%' },
+        { label: 'Highest potential', before: 'Remote shifts', after: 'None' },
+        { label: 'Most robust', before: 'Filtered workrooms', after: 'None' },
+      ]),
+    );
+    expect(
+      revisionComparison(before, { ...after, assessment: before.assessment })
+        ?.rows,
+    ).toEqual([]);
+    expect(
+      revisionComparison(before, { ...after, objective_id: 'other' }),
+    ).toBeUndefined();
+    expect(
+      revisionComparison(before, { ...after, predecessor: 'different' }),
+    ).toBeUndefined();
+    expect(
+      revisionComparison(before, { ...after, finished_at: null }),
+    ).toBeUndefined();
+    expect(
+      revisionComparison(before, { ...after, assessment: null }),
+    ).toBeUndefined();
+    expect(
+      revisionComparison(before, {
+        ...after,
+        assessment: { ...after.assessment, synthetic: false },
+      }),
+    ).toBeUndefined();
+  });
   it('replays nonuniform grids with distinct external conditions and exact fractional thresholds', () => {
     for (const caseCount of [1, 3, 11, 37, 99, 100]) {
       const result = assessResearch({
@@ -212,7 +257,14 @@ describe('Historical reference exercise', () => {
   });
   it('keeps unvalidated external evidence separate from a synthetic comparison', () => {
     const evidence = [{ id: 'report', version: 1, sha256: 'a'.repeat(64) }];
-    const actual = assessResearch({ ...query, mode: 'live', evidence });
+    const now = Date.parse('2026-01-01T00:00:00Z');
+    const actual = assessResearch({
+      ...query,
+      mode: 'live',
+      evidence,
+      now,
+      deadline: now + 300000,
+    });
     expect(actual).toMatchObject({
       status: 'gap',
       synthetic: false,

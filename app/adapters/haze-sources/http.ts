@@ -41,6 +41,45 @@ export function sha256(bytes: Buffer | string): string {
 
 const RETRYABLE_STATUS = new Set([429, 502, 503, 504]);
 
+// Shared only by callers opting into the same opaque provider/client scope.
+// A delay is an admission check, never a long sleep occupying a worker.
+const blockedUntil = new Map<string, number>();
+const MAX_BACKOFF_MS = 24 * 60 * 60 * 1000;
+
+function waitForRetry(delay: number, signal: AbortSignal) {
+  return new Promise<void>((resolve) => {
+    const timer = setTimeout(done, delay);
+    function done() {
+      clearTimeout(timer);
+      signal.removeEventListener('abort', done);
+      resolve();
+    }
+    if (signal.aborted) done();
+    else signal.addEventListener('abort', done, { once: true });
+  });
+}
+
+function providerBackoff(scope: string, response: Response) {
+  const now = Date.now();
+  const header = response.headers.get('retry-after')?.trim() ?? '';
+  const delay = /^\d+$/.test(header)
+    ? Number(header) * 1000
+    : /^[a-z]{3}, \d{2} [a-z]{3} \d{4} \d{2}:\d{2}:\d{2} GMT$/i.test(header)
+      ? Date.parse(header) - now
+      : 0;
+  if (response.status !== 429 && !(delay > 0)) return;
+  // Keep the previous one-second minimum if the limit has no usable expiry.
+  // Prune old scopes on writes without creating a timer per credential.
+  for (const [key, until] of blockedUntil)
+    if (until <= now) blockedUntil.delete(key);
+  const until = Math.max(
+    blockedUntil.get(scope) ?? 0,
+    now + Math.min(MAX_BACKOFF_MS, Math.max(delay || 0, 1000)),
+  );
+  blockedUntil.set(scope, until);
+  return until;
+}
+
 export async function boundedFetch(
   url: string,
   options: {
@@ -51,17 +90,34 @@ export async function boundedFetch(
     /** Printed instead of the URL in errors (hides credentials in paths). */
     label: string;
     timeoutMs?: number;
+    deadlineMs?: number;
+    /** A non-secret identifier shared by requests using one provider quota. */
+    retryScope?: string;
     /** Optional decoded-byte bound enforced while reading the response stream. */
     maxBytes?: number;
   },
 ): Promise<FetchedBytes> {
   const attempts: FetchAttempt[] = [];
+  const deadline = options.deadlineMs ?? Infinity;
+  const expired = () =>
+    new SourceError(`${options.label}: deadline exceeded`, attempts, false);
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
     if (options.signal.aborted) {
       throw new SourceError(`${options.label}: cancelled`, attempts, false);
     }
-    const at = new Date().toISOString();
-    const timeout = AbortSignal.timeout(options.timeoutMs ?? SOURCE_TIMEOUT_MS);
+    const now = Date.now();
+    if (!(deadline > now)) throw expired();
+    const until = options.retryScope && blockedUntil.get(options.retryScope);
+    if (until && until > now)
+      throw new SourceError(
+        `${options.label}: provider unavailable until ${new Date(until).toISOString()}`,
+        attempts,
+        true,
+      );
+    const at = new Date(now).toISOString();
+    const timeout = AbortSignal.timeout(
+      Math.min(options.timeoutMs ?? SOURCE_TIMEOUT_MS, deadline - now),
+    );
     try {
       const response = await fetch(url, {
         method: options.method ?? 'GET',
@@ -69,6 +125,20 @@ export async function boundedFetch(
         ...(options.body === undefined ? {} : { body: options.body }),
         signal: AbortSignal.any([options.signal, timeout]),
       });
+      if (options.retryScope && RETRYABLE_STATUS.has(response.status)) {
+        const retryAt = providerBackoff(options.retryScope, response);
+        if (retryAt) {
+          // Apply the provider's limit as soon as headers arrive. The error
+          // body is unnecessary and could contain sensitive request details.
+          void response.body?.cancel().catch(() => undefined);
+          attempts.push({ at, outcome: `HTTP ${response.status}` });
+          throw new SourceError(
+            `${options.label}: HTTP ${response.status}. Retry after ${new Date(retryAt).toISOString()}`,
+            attempts,
+            true,
+          );
+        }
+      }
       let raw: Buffer;
       if (options.maxBytes !== undefined) {
         const chunks: Uint8Array[] = [];
@@ -98,6 +168,11 @@ export async function boundedFetch(
         }
         raw = Buffer.concat(chunks, size);
       } else raw = Buffer.from(await response.arrayBuffer());
+      options.signal.throwIfAborted();
+      if (Date.now() >= deadline) {
+        attempts.push({ at, outcome: 'deadline exceeded' });
+        throw expired();
+      }
       if (response.ok) {
         attempts.push({ at, outcome: `HTTP ${response.status}` });
         return {
@@ -124,12 +199,17 @@ export async function boundedFetch(
           ? error.message
           : String(error);
       attempts.push({ at, outcome: reason });
-      if (options.signal.aborted || attempt === MAX_ATTEMPTS) {
+      if (options.signal.aborted)
+        throw new SourceError(`${options.label}: cancelled`, attempts, false);
+      if (Date.now() >= deadline) throw expired();
+      if (attempt === MAX_ATTEMPTS) {
         throw new SourceError(`${options.label}: ${reason}`, attempts, true);
       }
     }
     // Backoff consumes the same budget as the attempts (1 s, then 2 s).
-    await new Promise((resolve) => setTimeout(resolve, attempt * 1000));
+    const delay = attempt * 1000;
+    if (Date.now() + delay >= deadline) throw expired();
+    await waitForRetry(delay, options.signal);
   }
   throw new SourceError(`${options.label}: no attempt made`, attempts, false);
 }

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { artifactRefSchema } from './artifacts.js';
 import { executionModeSchema } from './tasks.js';
 import { toolPreviewSchema } from './tool-preview.js';
 
@@ -22,6 +23,9 @@ const date = z.iso.date();
 export const webSearchQuerySchema = z
   .strictObject({
     schema_version: z.literal('haze.websearch.query.v1'),
+    catalog: z.literal('europepmc').optional(),
+    /** Exact preceding response. Provider cursors cannot be supplied as text. */
+    catalog_after: artifactRefSchema.optional(),
     query: z.string().trim().min(3).max(400),
     max_results: z.number().int().min(1).max(WEB_SEARCH_MAX_RESULTS).default(5),
     /** Restrict to recently published pages; omitted means the provider default. */
@@ -47,6 +51,16 @@ export const webSearchQuerySchema = z
       .optional(),
   })
   .superRefine((value, context) => {
+    if (
+      value.catalog_after &&
+      (value.catalog !== 'europepmc' ||
+        value.topic !== 'general' ||
+        value.max_results !== 5)
+    )
+      context.addIssue({
+        code: 'custom',
+        message: 'Continuation requires the same bounded Europe PMC search.',
+      });
     if (value.start_date && value.end_date && value.start_date > value.end_date)
       context.addIssue({
         code: 'custom',
@@ -99,7 +113,7 @@ export const webSearchCaptureSchema = z.strictObject({
   mode: executionModeSchema,
   /** Synthetic fixture origin is never presented as a live retrieval. */
   evidence_origin: z.enum(['synthetic_fixture', 'external_source']),
-  provider: z.literal('tavily'),
+  provider: z.enum(['tavily', 'europepmc']),
   query: z.string().trim().min(1).max(400),
   retrieved_at: z.string().trim().min(20).max(40),
   /** SHA-256 over the exact provider response bytes. */

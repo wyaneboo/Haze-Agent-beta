@@ -223,7 +223,10 @@ export interface ManagerContext {
         | 'dependencies'
         | 'gaps'
       >
-    >)[];
+    > & {
+      /** Exact dependencies by zero-based position in this context's assignments. */
+      dependency_indices?: number[];
+    })[];
   artifacts: {
     ref: ArtifactRef;
     kind: string;
