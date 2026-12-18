@@ -3,6 +3,7 @@ node_modules/
 vendor/
 dist/
 coverage/
+output/
 *.tsbuildinfo
 *.log
 
@@ -12,8 +13,9 @@ coverage/
 !.env.example
 .state/
 state/
-logs/*
-!logs/.gitkeep
+log/
+**/logs/*
+!/logs/.gitkeep
 *.sqlite
 *.sqlite-*
 *.db
