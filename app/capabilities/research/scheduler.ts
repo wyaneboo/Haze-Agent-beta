@@ -52,7 +52,7 @@ import {
   type Spend,
 } from './policy.js';
 import { researchConstraints, verifyResearch } from './assessment.js';
-import { isPeatlandReview, peatlandQuestion } from './assessment/peatland.js';
+import { isPeatlandInput, peatlandQuestion } from './assessment/peatland.js';
 import type {
   Objective,
   ResearchRepository,
@@ -86,7 +86,7 @@ function registeredInputsFor(
         workspace: repo.scope.workspace,
       });
       return (
-        (peatland && isPeatlandReview(source)) ||
+        (peatland && isPeatlandInput(source)) ||
         (owned &&
           source.producer.kind === 'service' &&
           source.producer.id === 'damage-evidence-maintenance' &&
@@ -776,7 +776,10 @@ export function createAdmission(
         ? { recentTopics: objective.recentTopics }
         : {}),
       ...(literatureOnly ? { catalog: 'europepmc' } : {}),
-      ...(objective.discovery || objective.literatureFor
+      ...(objective.discovery ||
+      objective.literatureFor ||
+      (reuse && 'exploratory' in reuse) ||
+      relatedStudies.some((s) => s.actionId)
         ? { episode: true }
         : {}),
       ...(registeredInputs

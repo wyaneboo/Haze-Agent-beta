@@ -6,6 +6,7 @@ import { contractHash } from '../../contracts/json.js';
 import { verifyResearch, type ResearchAssessment } from './assessment.js';
 import { captureFingerprint, captureId } from './capture.js';
 import type { ResearchLibrary, LibraryEntry } from './library.js';
+import { exploratoryEvidence } from './library/exploratory.js';
 import { planSummaries } from './library/plan-summary.js';
 import { publishedScenarios } from './library/published.js';
 import { emissionsFollowUp } from './publications.js';
@@ -203,14 +204,13 @@ function storeSummary(
   if (!result) return;
   for (const lead of result.leads ?? []) {
     if (!lead.question || !lead.needed) continue;
-    const original = item.sources.find((s) => s.id === lead.sourceId);
-    if (!original) continue;
+    const evidence = exploratoryEvidence(item.id, item.sources, lead);
+    if (!evidence) continue;
     library.finalise(
       repo.scope,
       {
         ...summary,
-        id:
-          item.id + '/exploratory/' + contractHash(lead.mechanism).slice(0, 16),
+        id: evidence.id,
         version: 1,
         kind: 'action',
         intervention: lead.mechanism,
@@ -218,18 +218,8 @@ function storeSummary(
         status: 'gap',
         caseCount: 0,
         verification: ['exploratory'],
-        sources: [
-          original,
-          ...item.sources.filter((s) =>
-            lead.checks?.some((check) => check.sourceId === s.id),
-          ),
-        ],
-        nextEvidence: [
-          ...new Set([
-            ...(lead.checks ?? []).flatMap((check) => check.flags),
-            ...lead.needed,
-          ]),
-        ],
+        sources: evidence.sources,
+        nextEvidence: [...new Set([...evidence.prompts, ...lead.needed])],
         ...(lead.design
           ? {
               geography: lead.design.scope,

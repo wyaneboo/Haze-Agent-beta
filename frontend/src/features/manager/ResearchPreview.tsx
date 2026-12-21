@@ -4,6 +4,7 @@ import { Badge } from '../../shared/ui/Badge.tsx';
 import { Button, buttonClass } from '../../shared/ui/Button.tsx';
 import { reviewDraft } from '../chat/peatland-review.ts';
 import { ArticleComparison, ArticleResponses } from './ArticleReview.tsx';
+import { PairedEvidence } from './PairedEvidence.tsx';
 import {
   useResearch,
   researchRecordUrl,
@@ -934,9 +935,11 @@ function reductionLabel(value: number, target: number) {
 function PublishedScenarios({
   report,
   targetPercent,
+  strict,
 }: {
   report: Ambient;
   targetPercent: number;
+  strict: boolean;
 }) {
   const { row, scope, sourceId, sourceUrl, locator, limitations } = report;
   const url = publicLink(sourceUrl);
@@ -990,7 +993,9 @@ function PublishedScenarios({
               <th scope="col">Reported range</th>
               <th scope="col">Avoided</th>
               <th scope="col">Reduction</th>
-              <th scope="col">Numeric target ≥ {targetPercent}%</th>
+              <th scope="col">
+                Numeric target {strict ? '>' : '≥'} {targetPercent}%
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -1027,9 +1032,11 @@ function PublishedScenarios({
                     {reductionLabel(scenario.reductionPercent, targetPercent)}
                   </td>
                   <td>
-                    {scenario.reductionPercent >= targetPercent
-                      ? 'Reached'
-                      : 'Below'}
+                    {strict && scenario.reductionPercent === targetPercent
+                      ? 'Not reached'
+                      : scenario.reductionPercent >= targetPercent
+                        ? 'Reached'
+                        : 'Below'}
                   </td>
                 </tr>
               );
@@ -1142,10 +1149,12 @@ function RegionalMortalityCheck({
 function PeatlandScenario({
   report,
   targetPercent,
+  strict,
   regionalCheck,
 }: {
   report: NonNullable<Assessment['peatland']>;
   targetPercent: number;
+  strict: boolean;
   regionalCheck?: InvestigationDetail['regional_model_check'];
 }) {
   const {
@@ -1208,14 +1217,21 @@ function PeatlandScenario({
           Estimated reduction {reductionLabel(reductionPercent, targetPercent)}
         </strong>
         {' · '}
-        {reductionPercent >= targetPercent ? 'Reached' : 'Below'} the{' '}
+        {strict && reductionPercent === targetPercent
+          ? 'Did not reach'
+          : reductionPercent >= targetPercent
+            ? 'Reached'
+            : 'Below'}{' '}
+        the {strict ? '>' : ''}
         {targetPercent}% numeric target using the unrounded ratio.
       </p>
       {precision && (
         <p>
           <strong>
             {precision.outcome === 'sensitive'
-              ? 'Whether the estimate reaches ' +
+              ? (strict
+                  ? 'Whether the estimate exceeds '
+                  : 'Whether the estimate reaches ') +
                 targetPercent +
                 '% depends on chart precision.'
               : precision.outcome === 'above'
@@ -1284,6 +1300,32 @@ function PeatlandScenario({
       {regionalCheck && (
         <RegionalMortalityCheck check={regionalCheck} source={source} />
       )}
+      {report.paired?.state === 'reported' && (
+        <>
+          <h3>Supplied national model results</h3>
+          <p>
+            {report.paired.draws} paired draws issued{' '}
+            {report.paired.issuedAt.slice(0, 10)}. The reduction ranged from{' '}
+            {report.paired.minReduction.toFixed(2)}% to{' '}
+            {report.paired.maxReduction.toFixed(2)}%. Avoided losses ranged from{' '}
+            {amount.format(report.paired.minAvoidedUSD)} to{' '}
+            {amount.format(report.paired.maxAvoidedUSD)} in 2015 USD.
+          </p>
+          <p className={s.note}>
+            The source and pairing remain unverified. These ranges describe the
+            submitted draws only. They provide no confidence level and
+            contribute no cases to ranking. The published chart estimate remains
+            separate.
+          </p>
+        </>
+      )}
+      {report.paired?.sourceIds.map((id, index) => (
+        <p key={id}>
+          <a href={'#source-' + encodeURIComponent(id)}>
+            Submitted draws {index + 1}
+          </a>
+        </p>
+      ))}
       <h3>Population used for the per-resident calculation</h3>
       <p>
         {amount.format(report.population)} residents in 2015 ·{' '}
@@ -1349,7 +1391,7 @@ function PeatlandScenario({
         <p>
           <Link
             to="/dashboard"
-            state={{ ask: reviewDraft(edition, targetPercent) }}
+            state={{ ask: reviewDraft(edition, targetPercent, strict) }}
           >
             Prepare review in Manager
           </Link>
@@ -1375,6 +1417,7 @@ function PeatlandScenario({
 
 function Option({ item, result }: { item: Candidate; result: Assessment }) {
   const simulated = item.cases.length > 0;
+  const { feasibility } = item;
   return (
     <section className={s.tile}>
       <div className={s.row}>
@@ -1395,7 +1438,12 @@ function Option({ item, result }: { item: Candidate; result: Assessment }) {
           ['Responsible party', item.owner],
           ['Trigger', item.trigger],
           ['Expected uptake (fraction)', item.uptake ?? 'Unknown'],
-          ['Break-even uptake', item.breakEvenUptake ?? '—'],
+          [
+            'Break-even uptake',
+            item.breakEvenUptake && result.targetRelation
+              ? '> ' + item.breakEvenUptake
+              : (item.breakEvenUptake ?? '—'),
+          ],
           ['Cost (MYR)', item.costMYR],
           ['Remaining (' + result.unit + ')', item.remaining ?? '—'],
           ['Avoided (' + result.unit + ')', item.avoided ?? '—'],
@@ -1414,6 +1462,21 @@ function Option({ item, result }: { item: Candidate; result: Assessment }) {
           </div>
         ))}
       </div>
+      {feasibility && (
+        <div>
+          <h4>Operational feasibility</h4>
+          <p>
+            {feasibility.availableCapacity} {feasibility.capacityUnit} available
+            {' · '}
+            {feasibility.requiredCapacity} {feasibility.capacityUnit} required
+          </p>
+          <p>
+            Available from {feasibility.availableFrom} · Approval{' '}
+            {feasibility.approval.replace('-', ' ')} · Dependencies{' '}
+            {feasibility.dependencies}
+          </p>
+        </div>
+      )}
       <p>Approvals · {item.approvals.join(' · ') || 'Unknown'}</p>
       <p>Prerequisites · {item.dependencies.join(' · ') || 'Unknown'}</p>
       <p>Constraints · {item.constraints.join(' · ') || 'Unknown'}</p>
@@ -1619,15 +1682,20 @@ export function ResearchResult({
             <PeatlandScenario
               report={result.peatland}
               targetPercent={result.targetPercent}
+              strict={result.targetRelation === 'greater_than'}
               regionalCheck={
                 detail.current ? detail.regional_model_check : undefined
               }
             />
           )}
+          {view === 'comparison' && result.peatland && (
+            <PairedEvidence key={detail.id} detail={detail} />
+          )}
           {result.ambient && (
             <PublishedScenarios
               report={result.ambient}
               targetPercent={result.targetPercent}
+              strict={result.targetRelation === 'greater_than'}
             />
           )}
           <ArticleComparison detail={detail} />
@@ -1723,7 +1791,12 @@ export function ResearchResult({
           {view === 'comparison' && !result.peatland && !article && (
             <>
               <p>
-                Target ≥ {result.targetPercent}% reduction ·{' '}
+                Target {result.targetRelation ? '>' : '≥'}{' '}
+                {result.targetPercent}% reduction ·{' '}
+                {result.input?.budgetMYR !== undefined &&
+                  'Budget ≤ MYR ' +
+                    amount.format(result.input.budgetMYR) +
+                    ' · '}
                 {simulated ? (
                   <>
                     {simulated} simulated {simulated === 1 ? 'case' : 'cases'} ·

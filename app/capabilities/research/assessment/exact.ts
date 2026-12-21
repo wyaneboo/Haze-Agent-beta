@@ -10,6 +10,14 @@ export function exact(token: string | null): bigint | null {
     ? parseExactDecimal(token)
     : null;
 }
+
+export function withinBudget(cost: bigint | null, budgetMYR?: number) {
+  if (cost === null || cost < 0n) return false;
+  if (budgetMYR === undefined) return true;
+  const budget = exact(String(budgetMYR));
+  return budget !== null && cost <= budget;
+}
+
 export function fraction(percent: number) {
   const value = exact(String(percent));
   if (value === null || value % 100n !== 0n)
@@ -29,6 +37,7 @@ export function evaluateBatch(
   count: number,
   target: number,
   tolerance: number,
+  relation: 'greater_than' | 'at_least' = 'at_least',
 ) {
   if (
     !Number.isInteger(count) ||
@@ -60,12 +69,7 @@ export function evaluateBatch(
     )
       return { id, remaining, met: null };
     seen.add(id);
-    const comparison = compareExactResiduals(
-      base,
-      value,
-      threshold,
-      'at_least',
-    );
+    const comparison = compareExactResiduals(base, value, threshold, relation);
     if (comparison.target_met) passes++;
     else misses++;
     if (worst === null || value > worst) worst = value;

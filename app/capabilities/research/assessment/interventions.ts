@@ -3,6 +3,7 @@ import { contractHash } from '../../../contracts/json.js';
 import {
   interventionStudySchema,
   localUptakeSchema,
+  pairedResidualSchema,
   type PairedResiduals,
 } from '../../../contracts/research-evidence.js';
 import { sameEvidenceRef } from '../../damage-evidence-review/science.js';
@@ -14,9 +15,18 @@ import { type CandidateResult, manifest, simulate } from './candidates.js';
 import { replayUptake, replayPairs } from './checker.js';
 import { currentDecision, type reviewedBaseline } from './historical.js';
 import type { AssessmentInput, Study } from './evidence.js';
-import { evaluateBatch, exact, fraction } from './exact.js';
+import { operationalGaps } from './feasibility.js';
+import { documentsOverlap, jointCategory } from './joint.js';
+import { evaluateBatch, exact, fraction, withinBudget } from './exact.js';
 
 type Baseline = NonNullable<ReturnType<typeof reviewedBaseline>['accepted']>;
+
+// A partial import can identify an evidence gap, never a candidate.
+const pairedHeader = pairedResidualSchema
+  .pick({ schema_version: true, method: true, baseline: true, category: true })
+  .strip();
+const jointEvidenceGap =
+  'Document how the joint study handles overlap and supply the central and case residuals for the combined actions.';
 
 function observedUptake(
   study: Artifact,
@@ -70,18 +80,19 @@ function paired(
     return { id, remaining: matched ? row.remaining : null };
   });
   const gaps: string[] = [];
+  gaps.push(
+    ...operationalGaps(study, study.applicability.occurrence_period.end),
+  );
   const batch = evaluateBatch(
     baseline,
     rows,
     input.caseCount,
     input.targetPercent,
     input.tolerancePercent,
+    input.targetRelation,
   );
   const cost = exact(study.costMYR)!;
-  if (
-    input.budgetMYR !== undefined &&
-    cost > (exact(String(input.budgetMYR)) ?? -1n)
-  )
+  if (!withinBudget(cost, input.budgetMYR))
     gaps.push('Incremental cost exceeds the MYR budget.');
   if (batch.unresolved || study.cases.length !== input.caseCount)
     gaps.push('Missing, duplicate or incompatible paired residuals.');
@@ -91,7 +102,7 @@ function paired(
     base,
     residual,
     fraction(input.targetPercent),
-    'at_least',
+    input.targetRelation ?? 'at_least',
   );
   const candidate = {
     ...batch,
@@ -107,6 +118,7 @@ function paired(
     adverseEffects: study.adverseEffects,
     constraints: study.constraints,
     assumptions: [study.overlap, ...study.constraints],
+    ...(study.feasibility && { feasibility: study.feasibility }),
     costMYR: study.costMYR,
     uptake: study.uptake,
     breakEvenUptake: null,
@@ -143,13 +155,20 @@ export function studyCandidates(
   const gaps: string[] = [];
   const studies = artifacts.flatMap((artifact) => {
     const parsed = interventionStudySchema.safeParse(artifact.content);
+    const header = parsed.success
+      ? parsed.data
+      : pairedHeader.safeParse(artifact.content).data;
     if (
-      !parsed.success ||
+      !header ||
       !baseline.comparableOutputs.some((ref) =>
-        sameEvidenceRef(parsed.data.baseline, ref),
+        sameEvidenceRef(header.baseline, ref),
       )
     )
       return [];
+    if (!parsed.success) {
+      if (jointCategory(header.category)) gaps.push(jointEvidenceGap);
+      return [];
+    }
     return [{ study: parsed.data, artifact }];
   });
   let expiresAt = baseline.expiresAt;
@@ -198,6 +217,13 @@ export function studyCandidates(
       );
       continue;
     }
+    if (
+      study.method === 'paired-residuals.v1' &&
+      !documentsOverlap(study.category, study.overlap)
+    ) {
+      gaps.push(study.id + ' — ' + jointEvidenceGap);
+      continue;
+    }
     const minimum = exact(study.minUptake)!;
     const maximum = exact(study.maxUptake)!;
     if (
@@ -231,6 +257,9 @@ export function studyCandidates(
         baseline: study.baseline,
         valuation: valuation ?? null,
         target: input.targetPercent,
+        ...(input.targetRelation
+          ? { targetRelation: input.targetRelation }
+          : {}),
         tolerance: input.tolerancePercent,
         settingsRevision: input.settingsRevision,
       }),

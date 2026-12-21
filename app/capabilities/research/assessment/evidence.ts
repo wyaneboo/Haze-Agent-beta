@@ -1,4 +1,5 @@
 import { contractHash } from '../../../contracts/json.js';
+import type { OperationalFeasibility } from '../../../contracts/research-evidence.js';
 import type { Disputes } from './review.ts';
 import { exact, product } from './exact.ts';
 import { unresolvedScope } from './constraints.ts';
@@ -11,6 +12,7 @@ export interface AssessmentInput {
   now: number;
   deadline: number;
   targetPercent: number;
+  targetRelation?: 'greater_than';
   tolerancePercent: number;
   caseCount: number;
   maxIterations: number;
@@ -50,6 +52,7 @@ export interface Study {
   category: string;
   action: string;
   owner: string;
+  feasibility?: OperationalFeasibility | undefined;
   trigger: string;
   costMYR: string;
   uptake: string | null;
@@ -201,7 +204,7 @@ export function matchesScope(value: typeof scope) {
 }
 
 export function scopeGaps(input: AssessmentInput) {
-  const text = input.question;
+  const text = input.question.normalize('NFKC');
   const money = input.category === 'financial_losses';
   const endpoint = money ? /\bincome\b/i : /\bwork[ -]?days?\b/i;
   const gaps: string[] = [];

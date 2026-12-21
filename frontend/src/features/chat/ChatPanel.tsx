@@ -343,7 +343,7 @@ export function ChatPanel({
                     {reviewEdition
                       ? 'Alternatively, paste the saved decision reference with id, version and sha256. Leave out the packet and original sources.'
                       : isReviewRequest(draft)
-                        ? 'For a review, attach only the completed decision JSON or paste its saved reference with id, version and sha256. The service checks the originals separately.'
+                        ? 'For a review, attach only the completed decision JSON or paste its saved reference with id, version and sha256. For a paired loss comparison, attach one national results JSON. Each baseline and remaining loss must come from the same model draw.'
                         : 'Paste a JSON object or list with id, version and sha256. Include each original, output and review. Up to 32 sources in total.'}
                   </p>
                   <textarea

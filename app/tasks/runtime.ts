@@ -2957,6 +2957,7 @@ export class TaskRuntime {
             context,
             actionSchema,
             promptSchema(actionSchema) as Record<string, unknown>,
+            { citationList: route.base_url === OPENAI_API_BASE_URL },
           )
         : undefined;
     const contract =
@@ -2979,7 +2980,10 @@ export class TaskRuntime {
               route.profile.endsWith('-cpu') &&
               assignment.role === 'Manager'
               ? (agent.compactInstructions ?? agent.instructions)
-              : agent.instructions,
+              : managerContract?.citationList
+                ? agent.instructions +
+                  '\nFor this research decision the compact answer format supersedes the general answer format. Write just one sentence in answer.text (30 words or fewer, hard limit 360 characters, no citation markers). Put limitations in uncertainty and open work in unfinished. List each exact supporting source marker once in answer.citations. Omit the separate sources field. Select the reviewed calculation in work_products when offered. Preserve holds.'
+                : agent.instructions,
           ),
       context: {
         ...(typeof context === 'object' && context !== null

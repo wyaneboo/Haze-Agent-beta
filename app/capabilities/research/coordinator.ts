@@ -1,11 +1,19 @@
 import { randomUUID } from 'node:crypto';
-import type { ResearchReplacement } from '../../contracts/research.js';
+import type {
+  ResearchPairedUpdate,
+  ResearchReplacement,
+} from '../../contracts/research.js';
 import { revisionComparison } from './changes.js';
 import { observeManager, providerWait } from './provider-wait.js';
 import { publicationFor } from './publications.js';
 import { historicalScopeGap } from './assessment/calendar.js';
 import { currentReviewRequest, reopenSources } from './library/reuse.js';
-import { regionalMortalityCheck } from './assessment/peatland.js';
+import {
+  pairedLosses,
+  peatlandQuestion,
+  regionalMortalityCheck,
+  samePairedDraws,
+} from './assessment/peatland.js';
 import { captureId } from './capture.js';
 import { isDeepStrictEqual } from 'node:util';
 import { expireResolution, resolutionExpired } from './resolution.js';
@@ -1095,6 +1103,91 @@ export class ResearchCoordinator {
     if (['provisional', 'shortfall', 'held', 'gap'].includes(objective.status))
       objective.status = 'superseded';
   }
+  // A revision targets one exact user investigation. Matching question text
+  // alone cannot supersede another user's comparison or a scheduled study.
+  private canUpdatePairs(item: Investigation, objective: Objective) {
+    return (
+      this.host.mode === 'live' &&
+      !sampleModeEnabled(this.env) &&
+      item.current &&
+      !!item.finished_at &&
+      !item.owned &&
+      !item.assessment?.synthetic &&
+      !!item.assessment?.peatland &&
+      !objective.ongoing &&
+      objective.origin === 'user' &&
+      objective.id === item.objective_id &&
+      objective.investigation_id === item.id &&
+      objective.task_id === item.task_id &&
+      objective.revision === item.objective_revision &&
+      hasResearchPermission(objective) &&
+      peatlandQuestion(objective.question, objective.category)
+    );
+  }
+  updatePairedEvidence(
+    repo: ResearchRepository,
+    id: string,
+    input: ResearchPairedUpdate,
+  ) {
+    const objective = repo.objective(id);
+    const item = this.revalidate(repo, repo.attempt(input.investigation_id));
+    if (
+      objective.revision !== input.expected_revision ||
+      !this.canUpdatePairs(item, objective)
+    )
+      conflict(
+        'Refresh the current one-off investigation before changing its paired evidence.',
+      );
+    const now = this.clock();
+    const source = this.host.readArtifact(input.source, identityOf(repo));
+    const next = pairedLosses([source], now);
+    if (source.task_id || next?.state !== 'reported')
+      invalid(
+        'Supply one original paired loss file for the registered Malaysian study.',
+      );
+    const prior = item.assessment!.peatland!.paired;
+    if (prior?.state === 'reported') {
+      const pin = objective.inputs.find((r) => r.id === prior.sourceIds[0]);
+      if (!pin)
+        conflict('Refresh the original paired evidence before revising it.');
+      if (Date.parse(next.issuedAt) <= Date.parse(prior.issuedAt))
+        conflict('The new paired release must have a later issue date.');
+      if (
+        samePairedDraws(this.host.readArtifact(pin, identityOf(repo)), source)
+      )
+        conflict('The paired outcomes are unchanged.');
+    }
+    objective.inputs = [
+      ...objective.inputs.filter((ref) => !prior?.sourceIds.includes(ref.id)),
+      input.source,
+    ];
+    objective.revision++;
+    objective.trigger_code = 'evidence';
+    objective.reason = 'Updated paired model outcomes';
+    // The HTTP receipt encloses withdrawal and admission in one transaction.
+    // Keep the published study and the exact review pins independently scoped.
+    this.withdraw(repo, objective);
+    const state = repo.state();
+    const result = createAdmission(
+      this.host,
+      this.library,
+      repo,
+      state,
+      objective,
+      now,
+      undefined,
+      {
+        schema_version: 'haze.task.request.v3',
+        objective: objective.question,
+        context_refs: objective.inputs,
+        constraints: [],
+        desired_deliverables: [],
+      },
+      this.literatureOnly,
+    );
+    repo.saveState(state);
+    return result;
+  }
   promote(repo: ResearchRepository, id: string, expected: number) {
     const objective = repo.objective(id);
     if (objective.revision !== expected || objective.ongoing)
@@ -1435,6 +1528,11 @@ export class ResearchCoordinator {
     );
     return {
       ...item,
+      ...(health &&
+      item.current &&
+      this.canUpdatePairs(item, repo.objective(item.objective_id))
+        ? { paired_update: true as const }
+        : {}),
       ...(regional ? { regional_model_check: regional } : {}),
       ...(related ? { related_investigation: related } : {}),
       ...(revision_comparison ? { revision_comparison } : {}),

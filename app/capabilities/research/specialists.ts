@@ -11,10 +11,10 @@ import type {
 } from '../../orchestration/ports.js';
 import {
   assessResearch,
-  researchConstraints,
   verifyResearch,
   type ResearchAssessment,
 } from './assessment.js';
+import { applyResearchConstraints } from './assessment/constraints.js';
 import { scopeGaps } from './assessment/evidence.js';
 import { historicalPeriod } from './assessment/materials.js';
 import { draft, proposalDraft } from './assessment/draft.js';
@@ -48,6 +48,7 @@ const parameters = z.object({
   settingsRevision: z.int().positive(),
   caseCount: z.int().min(1).max(100),
   targetPercent: z.number().min(10).max(100),
+  targetRelation: z.literal('greater_than').optional(),
   tolerancePercent: z.number().min(0).max(10),
   maxIterations: z.int().min(1).max(10),
   objectionMinutes: z.int().min(1).max(120).optional(),
@@ -114,19 +115,9 @@ function liveRoute(request: TaskRequest, category: string) {
   };
 }
 function settingsHash(input: z.infer<typeof parameters>) {
-  const { targetPercent, budgetMYR } = researchConstraints(
-    input.question,
-    input.targetPercent,
-  );
-  return contractHash({
-    ...input,
-    targetPercent,
-    ...(budgetMYR !== undefined
-      ? {
-          budgetMYR: Math.min(input.budgetMYR ?? Infinity, budgetMYR),
-        }
-      : {}),
-  });
+  const effective = { ...input };
+  applyResearchConstraints(effective);
+  return contractHash(effective);
 }
 
 function assignmentParameters(services: AssignmentServices) {
@@ -155,16 +146,7 @@ export function matchesResearchInput(
   const settings = scope.data.research;
   if (settings.question.trim() !== task.original_request.objective.trim())
     return false;
-  const effective = researchConstraints(
-    settings.question,
-    settings.targetPercent,
-  );
-  settings.targetPercent = effective.targetPercent;
-  if (effective.budgetMYR !== undefined)
-    settings.budgetMYR = Math.min(
-      settings.budgetMYR ?? Infinity,
-      effective.budgetMYR,
-    );
+  applyResearchConstraints(settings);
   const { evidence, ...input } = result.input;
   if (
     !isDeepStrictEqual(input, { ...settings, mode: task.mode }) ||
@@ -172,6 +154,7 @@ export function matchesResearchInput(
     result.settingsRevision !== settings.settingsRevision ||
     result.caseCount !== settings.caseCount ||
     result.targetPercent !== settings.targetPercent ||
+    result.targetRelation !== settings.targetRelation ||
     result.tolerancePercent !== settings.tolerancePercent
   )
     return false;
@@ -196,7 +179,10 @@ export function matchesResearchInput(
   } else if (result.coverage?.articleComparison) return false;
   if (result.peatland) {
     const ids = Object.values(result.peatland.sourceIds);
-    const reviews = result.peatland.review?.sourceIds ?? [];
+    const reviews = [
+      ...(result.peatland.review?.sourceIds ?? []),
+      ...(result.peatland.paired?.sourceIds ?? []),
+    ];
     if (
       !peatlandQuestion(settings.question, settings.category) ||
       new Set(ids).size !== 5 ||

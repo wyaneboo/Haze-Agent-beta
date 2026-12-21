@@ -1,20 +1,22 @@
 // Run after a backend build with all three local publication folders set.
-// No operator state, external search or simulated time. Pass --ollama
-// to use the installed model and verify every persisted model receipt.
+// Pass --openai to run all seven scheduled questions through the OpenAI API.
+// Omit the flag for a deterministic integration test with scripted decisions.
 import assert from 'node:assert/strict';
-import { mkdtemp, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
 import { createTaskHandler } from '../dist/tasks/http.js';
 import { localTaskIdentity } from '../dist/tasks/runtime.js';
 import { fixtureDecision } from '../dist/agents/manager/fixture.js';
 import { DatabaseSync } from 'node:sqlite';
-import {
-  installLocalCheck,
-  model,
-  verifyManager,
-} from './research-ollama-check.mjs';
+import { installResearchCheck } from './research-openai-check.mjs';
 
+const openai = process.argv[2] === '--openai';
+assert.equal(
+  process.argv.length,
+  openai ? 3 : 2,
+  'Use --openai for OpenAI API inference or no flags for a deterministic scripted test.',
+);
 const env = {
   HAZEOPS_SCHEDULER: 'off',
   HAZE_TRACE_FILES: 'off',
@@ -29,56 +31,67 @@ for (const key of [
   assert.ok(process.env[key]?.trim(), 'Set ' + key);
   env[key] = process.env[key];
 }
-const native = process.argv[2] === '--ollama';
-assert.equal(
-  process.argv.length,
-  native ? 3 : 2,
-  'Use --ollama for live local inference or no flags for scripted decisions.',
-);
-const check = installLocalCheck({ inference: native });
-let externalAttempts = 0;
-const scopedFetch = globalThis.fetch;
-globalThis.fetch = (request, init) => {
-  const url = new URL(request instanceof Request ? request.url : request);
-  if (url.origin !== 'http://127.0.0.1:11434' || !native) externalAttempts++;
-  return scopedFetch(request, init);
-};
-const folder = await mkdtemp(
-  resolve(import.meta.dirname, '../.state/local-sources-'),
-);
-console.log(folder);
-const handler = createTaskHandler({
-  stateDirectory: join(folder, 'tasks'),
-  mode: 'live',
-  env: { ...env, ...check.env },
-  ...(native
-    ? {}
-    : {
-        model: {
-          selection: { provider: 'scripted', model: 'local-publications' },
-          complete: async ({ context }) =>
-            JSON.stringify(fixtureDecision(context)),
-        },
-      }),
-});
-const runtime = handler.runtime;
-const proofDb = new DatabaseSync(join(folder, 'tasks', 'tasks.sqlite'), {
-  readOnly: true,
-});
-const service = runtime.extension('research').service;
-const repo = service.repository(localTaskIdentity);
-const control = (action) =>
-  runtime.store.transaction(() =>
-    service.control(repo, repo.state().revision, action),
-  );
-const started = Date.now();
-const simulations = (id) =>
-  service.library.search(repo.scope, id, {
-    kind: 'simulation',
-    geography: 'Malaysia',
-  }).items;
+const root = resolve(import.meta.dirname, '../.state');
+await mkdir(root, { recursive: true });
+const folder = await mkdtemp(join(root, 'local-sources-'));
+const check = await installResearchCheck({ openai });
+let handler;
+let proofDb;
 try {
+  console.log(folder);
+  console.log(openai ? 'OpenAI API' : 'Deterministic scripted test');
+  handler = createTaskHandler({
+    stateDirectory: join(folder, 'tasks'),
+    mode: 'live',
+    env: { ...env, ...check.env },
+    ...(openai
+      ? {}
+      : {
+          model: {
+            selection: { provider: 'scripted', model: 'local-publications' },
+            complete: async ({ context }) =>
+              JSON.stringify(fixtureDecision(context)),
+          },
+        }),
+  });
+  proofDb = new DatabaseSync(join(folder, 'tasks', 'tasks.sqlite'), {
+    readOnly: true,
+  });
+  const { runtime } = handler;
+  const service = runtime.extension('research').service;
+  const repo = service.repository(localTaskIdentity);
+  const control = (action) =>
+    runtime.store.transaction(() =>
+      service.control(repo, repo.state().revision, action),
+    );
+  try {
+    await verifyScheduledQuestions({ runtime, service, repo, control });
+  } finally {
+    if (repo.state().state === 'running') control('stop');
+  }
+} finally {
+  try {
+    proofDb?.close();
+    await handler?.close();
+  } finally {
+    check.restore();
+  }
+}
+
+async function verifyScheduledQuestions({ runtime, service, repo, control }) {
+  const started = Date.now();
+  const simulations = (id) =>
+    service.library.search(repo.scope, id, {
+      kind: 'simulation',
+      geography: 'Malaysia',
+    }).items;
   const before = service.status(repo);
+  if (openai)
+    assert.deepEqual(before.manager_models?.scheduled, {
+      provider: 'openai',
+      model: check.model,
+      connection: 'network',
+    });
   assert.equal(before.state, 'stopped');
   assert.equal(before.budget.minimum.max_searches, 0);
   assert.equal(before.local_cases.length, 7);
@@ -94,21 +107,21 @@ try {
   // Observe the scheduler without calling tick, fast-forwarding or issuing tasks.
   const completed = new Map();
   while (completed.size < before.local_cases.length) {
-    assert.equal(externalAttempts, 0);
+    assert.equal(check.externalAttempts, 0);
     assert.ok(
-      Date.now() - started < (native ? 780000 : 240000),
+      Date.now() - started < (openai ? 780000 : 240000),
       'Timed out waiting for local sources. Check configured folders.',
     );
     for (const o of repo.ongoing()) {
       if (completed.has(o.id) || !o.investigation_id) continue;
       const item = repo.attempt(o.investigation_id);
       if (!item.finished_at) {
-        if (native && o.task_id)
+        if (openai && o.task_id)
           assert.ok(
             !['waiting', 'paused'].includes(
               runtime.store.read(o.task_id, localTaskIdentity).status,
             ),
-            'The local Manager stopped making progress.',
+            'The OpenAI Manager stopped making progress.',
           );
         continue;
       }
@@ -118,7 +131,9 @@ try {
         a?.ambient || a?.peatland,
         'No comparison for ' + o.question + ' ' + JSON.stringify(item.gaps),
       );
-      assert.ok(item.owned && item.current && !a.synthetic);
+      assert.ok(
+        item.owned && item.current && !item.remote_pending && !a.synthetic,
+      );
       assert.equal(a.status, 'gap');
       assert.equal(a.scientificallyQualified, false);
       const checks = a.history.filter((h) =>
@@ -147,14 +162,14 @@ try {
         0,
       );
       assert.ok(summaries.every((s) => s.verification.includes('conditional')));
-      const proof = native ? verifyManager(proofDb, item) : undefined;
-      const answer =
-        proof?.publishedAnswer ??
-        JSON.parse(
-          proofDb
-            .prepare('SELECT body FROM task_run_results WHERE task_id=?')
-            .get(item.task_id).body,
-        ).answer;
+      const proof = openai ? check.verifyManager(proofDb, item) : undefined;
+      const answer = openai
+        ? proof.publishedAnswer
+        : JSON.parse(
+            proofDb
+              .prepare('SELECT body FROM task_run_results WHERE task_id=?')
+              .get(item.task_id).body,
+          ).answer;
       assert.match(
         answer,
         a.peatland
@@ -206,7 +221,7 @@ try {
     state.budget.searches.charged + state.budget.searches.reserved,
     0,
   );
-  assert.equal(externalAttempts, 0);
+  assert.equal(check.externalAttempts, 0);
   control('stop');
   assert.equal(service.status(repo).state, 'stopped');
   const results = before.local_cases.map(({ question }) => {
@@ -214,6 +229,15 @@ try {
     assert.ok(r);
     return r;
   });
+  const receiptCount = openai
+    ? results.reduce((n, r) => n + r.manager.tokens.length, 0)
+    : 0;
+  if (openai) assert.ok(receiptCount >= results.length);
+  assert.equal(
+    check.apiCalls,
+    receiptCount,
+    'API calls must match saved OpenAI receipts.',
+  );
   const simulationCount = results.reduce(
     (n, r) => n + r.conditionalSimulations.length,
     0,
@@ -226,13 +250,19 @@ try {
     file,
     JSON.stringify(
       {
-        scope: native
-          ? 'Local Ollama Manager with the installed originals and external network blocked. Each study has its own population and comparator. No scientific qualification or operational authority.'
-          : 'Isolated live backend with real publication files, a scripted Manager and blocked network. Each study has its own population and comparator. No qualified plan or operational authorization.',
+        scope:
+          (openai
+            ? 'OpenAI API Manager with outbound requests restricted to the OpenAI API.'
+            : 'Deterministic integration test with a scripted Manager, blocked network and no model inference.') +
+          ' All seven questions used local publication files with no external literature searches. Each study has its own population and comparator. Results are conditional, with no scientific qualification or operational authority.',
         started: new Date(started).toISOString(),
         finished: new Date().toISOString(),
-        externalAttempts,
-        modelProvider: native ? model : 'scripted',
+        externalAttempts: check.externalAttempts,
+        apiCalls: check.apiCalls,
+        structuredCalls: check.structuredCalls,
+        receiptCount,
+        modelProvider: openai ? 'openai' : 'scripted',
+        ...(openai ? { model: check.model } : {}),
         state: 'stopped',
         discoveryBacklog: state.backlog,
         priority: state.categories,
@@ -246,10 +276,4 @@ try {
     { flag: 'wx' },
   );
   console.log(file);
-} finally {
-  if (repo.state().state === 'running') control('stop');
-  proofDb.close();
-  await handler.close();
-  globalThis.fetch = scopedFetch;
-  check.restore();
 }

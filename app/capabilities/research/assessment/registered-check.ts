@@ -1,3 +1,6 @@
+import type { Artifact } from '../../../contracts/artifacts.js';
+import { peatlandPairsSchema } from '../../../contracts/peatland-review.js';
+import { sameEvidenceRef } from '../../damage-evidence-review/science.js';
 import type { ResearchAssessment } from '../assessment.js';
 import type { Discipline } from './panel.js';
 import { ambientEndpoint, phaseoutQuestion } from './ambient-report.js';
@@ -9,7 +12,11 @@ function check(condition: boolean, claim: string) {
     throw new Error('Inconsistent registered comparison: ' + claim);
 }
 
-export function registeredCheck(area: Discipline, value: ResearchAssessment) {
+export function registeredCheck(
+  area: Discipline,
+  value: ResearchAssessment,
+  artifacts: readonly Artifact[],
+) {
   const p = value.peatland;
   if (p) {
     const { study, supplement, population, thesis, review } = p.sourceIds;
@@ -59,12 +66,46 @@ export function registeredCheck(area: Discipline, value: ResearchAssessment) {
           ) < 1e-9,
         'Figure 5 difference',
       );
+      const pairs = p.paired;
+      if (pairs?.state === 'reported') {
+        const source = artifacts.find(
+          (a) =>
+            a.id === pairs.sourceIds[0] &&
+            value.input.evidence?.some((pin) => sameEvidenceRef(a, pin)),
+        );
+        const record = peatlandPairsSchema.safeParse(source?.content).data;
+        if (!record) throw new Error('Missing original paired losses.');
+        const { draws } = record;
+        const losses = draws.map((d) => d.remaining - d.baseline);
+        const ratios = draws.map((d) => d.remaining / d.baseline);
+        const matches = (actual: number, ratio: number) =>
+          Math.abs(actual - 100 * (1 - ratio)) <=
+          1e-12 * Math.max(1, Math.abs(actual));
+        check(
+          pairs.issuedAt === record.issued_at &&
+            pairs.draws === draws.length &&
+            pairs.minAvoidedUSD === -Math.max(...losses) &&
+            pairs.maxAvoidedUSD === -Math.min(...losses) &&
+            matches(pairs.minReduction, Math.max(...ratios)) &&
+            matches(pairs.maxReduction, Math.min(...ratios)),
+          'paired loss range',
+        );
+      }
       return {
-        sources: [study, thesis],
+        sources: [study, thesis, ...(pairs?.sourceIds ?? [])],
         reason:
           'Figure 5 supports about USD ' +
           p.avoidedUSD / 1e6 +
-          ' million avoided after rounding. Chart precision does not establish paired uncertainty for Malaysia.',
+          ' million avoided after rounding. Chart precision does not establish paired uncertainty for Malaysia.' +
+          (pairs?.state === 'reported'
+            ? ' The ' +
+              pairs.draws +
+              ' submitted pairs span ' +
+              pairs.minReduction.toFixed(2) +
+              '% to ' +
+              pairs.maxReduction.toFixed(2) +
+              '% reduction. Check provenance and the shared model inputs for each draw.'
+            : ''),
       };
     }
     return {

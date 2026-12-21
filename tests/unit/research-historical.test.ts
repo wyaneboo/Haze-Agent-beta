@@ -14,6 +14,8 @@ import {
   type Artifact,
 } from '../../app/contracts/artifacts.js';
 import { contractHash } from '../../app/contracts/json.js';
+import { pairedResidualSchema } from '../../app/contracts/research-evidence.js';
+import { replayPairs } from '../../app/capabilities/research/assessment/checker.js';
 import {
   importPublishedPhysicalEffect,
   exactEvidenceRef as ref,
@@ -406,6 +408,43 @@ it('derives a new candidate and matched cases from reviewed intervention evidenc
   ).toEqual([]);
 });
 
+it('respects normalized strict thresholds in reviewed uptake and paired studies', () => {
+  const { all, output, original } = reviewed();
+  const evidence = [
+    ...all,
+    ...intervention(output, original),
+    ...intervention(output, original, {
+      id: 'pair',
+      method: 'paired-residuals.v1',
+      category: 'joint',
+      overlap: 'Joint study controls for repeated participants',
+      remaining: '200',
+      cases: [
+        { id: 'grid-1', readiness: '0', usual: '250', remaining: '200' },
+        { id: 'grid-2', readiness: '0.5', usual: '250', remaining: '199' },
+      ],
+    }),
+  ];
+  const question = request.question.replace(
+    'at least 10%',
+    'over ２０％ within ＭＹＲ ２，０１５',
+  );
+  const result = evaluate(evidence, { question, caseCount: 2 });
+  expect(result.input.budgetMYR).toBe(2015);
+  expect(result.targetPercent).toBe(20);
+  expect(result.candidates).toHaveLength(2);
+  for (const candidate of result.candidates) {
+    expect(candidate.centralMet).toBe(false);
+    expect(candidate.gaps).toEqual([]);
+  }
+  expect(result.candidates.find(({ id }) => id === 'pair')).toMatchObject({
+    passes: 1,
+    misses: 1,
+    robust: false,
+  });
+  expect(verifyResearch(result, 'test', evidence)).toBe(true);
+});
+
 it('never silently falls back to the minimum target or an unlimited budget on impossible constraints', () => {
   const { all, output, original } = reviewed();
   const evidence = [...all, ...intervention(output, original)];
@@ -417,6 +456,83 @@ it('never silently falls back to the minimum target or an unlimited budget on im
     const result = evaluate(evidence, { question });
     expect(result.candidates).toEqual([]);
     expect(result.gaps.join(' ')).toMatch(/target|budget/);
+  }
+});
+
+it('ranks only the reviewed joint residuals against the common panel grid', () => {
+  const { all, output, original } = reviewed();
+  const pair = {
+    method: 'paired-residuals.v1',
+    category: 'JOINT',
+    overlap: 'The linked records count each worker once across both actions.',
+    remaining: '180',
+    cases: [
+      { id: 'grid-1', readiness: '0', usual: '250', remaining: '200' },
+      { id: 'grid-2', readiness: '0.5', usual: '250', remaining: '180' },
+    ],
+  };
+  const paired = intervention(output, original, { ...pair, id: 'paired' });
+  const inputs = [
+    ...all,
+    ...intervention(output, original, {
+      id: 'bundle',
+      category: 'Joint',
+      minUptake: '0.4',
+      effect: '1',
+    }),
+    ...intervention(output, original),
+    ...paired,
+    ...intervention(output, original, {
+      ...pair,
+      id: 'missing',
+      remaining: '100',
+      cases: [pair.cases[0]],
+    }),
+  ];
+  const { records, value, proposal } = reviewPanel(inputs, { caseCount: 2 });
+  const result = panelResult(value, records, proposal);
+  expect(result.candidates).toMatchObject([
+    { id: 'bundle', remaining: null, centralMet: null },
+    { id: 'transport', remaining: '200', independentlyChecked: true },
+    { id: 'paired', remaining: '180', independentlyChecked: true },
+    { id: 'missing', unresolved: 1, independentlyChecked: false },
+  ]);
+  expect(result.highestPotential).toEqual(['paired']);
+  expect(result.mostRobust).toEqual(['paired']);
+  expect(result.gaps.join(' ')).toMatch(/joint.*overlap/i);
+  expect(verifyResearch(result, 'test', records)).toBe(true);
+  const study = pairedResidualSchema.parse(paired[0]!.content);
+  const candidate = result.candidates[2]!;
+  for (const mismatch of [
+    { id: 'another-study' },
+    { overlap: 'TBD' },
+    { overlap: 'No correction for overlap' },
+    { overlap: 'Overlap adjustment still needed' },
+  ]) {
+    expect(
+      replayPairs(result.input, '250', { ...study, ...mismatch }, candidate),
+    ).toBe(false);
+  }
+});
+
+it('requests the missing joint evidence instead of scoring partial studies', () => {
+  const { all, output, original } = reviewed();
+  for (const missing of [
+    { overlap: '' },
+    { remaining: null },
+    { cases: null },
+  ]) {
+    const study = intervention(output, original, {
+      method: 'paired-residuals.v1',
+      category: 'Joint',
+      overlap: 'Disjoint cohorts',
+      remaining: '150',
+      cases: [{ id: 'grid-1', readiness: '0', usual: '250', remaining: '180' }],
+      ...missing,
+    });
+    const result = evaluate([...all, ...study], { caseCount: 1 });
+    expect(result.candidates).toEqual([]);
+    expect(result.gaps.join(' ')).toMatch(/overlap.*residuals/i);
   }
 });
 
@@ -435,7 +551,7 @@ it('requires matched joint residuals and never fills in missing or duplicate row
         ...all,
         ...intervention(output, original, {
           method: 'paired-residuals.v1',
-          category: 'joint',
+          category: 'jOiNt',
           overlap,
           remaining: '220',
           cases: rows,
@@ -461,6 +577,33 @@ it('requires matched joint residuals and never fills in missing or duplicate row
   ).toBe(1);
   expect(pair([cases[0]!]).candidates[0]?.robust).toBe(false);
   expect(pair(cases, '').candidates).toEqual([]);
+  for (const missing of [
+    'Unknown',
+    'TBD',
+    'No overlap data',
+    'No correction for overlap',
+    'No overlap correction was made',
+    'No overlap analysis was conducted',
+    'No overlap study available',
+    'Overlap adjustment still needed',
+    'Adjustment for overlap required',
+    'Overlap was not accounted for',
+    'See source',
+  ]) {
+    const unsupported = pair(cases, missing);
+    expect(unsupported.candidates, missing).toEqual([]);
+    expect(unsupported.gaps.join(' '), missing).toMatch(/overlap/i);
+  }
+  for (const documented of [
+    'Disjoint cohorts',
+    'No overlap between groups',
+    'The joint study corrected for overlap using matched records.',
+    'Overlap adjustment applied to linked worker records.',
+  ]) {
+    expect(pair(cases, documented).candidates[0]?.remaining, documented).toBe(
+      '220',
+    );
+  }
 });
 
 it('does not reset a material dispute when a new task finds only one of the original estimates', () => {
@@ -568,11 +711,8 @@ function participation(
   });
   return [source, estimate, decision];
 }
-it('starts the shared minute at the first material panel vote and rejects a late confirmation on replay', () => {
-  const { all, original, output } = reviewed();
-  const study = intervention(output, original, { uptake: null });
-  const inputs = [...all, ...study, ...participation(study[0]!)];
-  const value = evaluate(inputs, { objectionMinutes: 1 });
+function reviewPanel(inputs: Artifact[], overrides: Partial<AssessmentInput>) {
+  const value = evaluate(inputs, overrides);
   const task_id = randomUUID();
   const run_id = randomUUID();
   const issued = (
@@ -615,6 +755,72 @@ it('starts the shared minute at the first material panel vote and rejects a late
     ),
   );
   const records = [...inputs, calculation, proposal, ...votes];
+  return { records, value, proposal, votes };
+}
+
+it('reviews operational facts against the episode for both methods and ranks the feasible alternative', () => {
+  const { all, original, output } = reviewed();
+  const ready = {
+    availableCapacity: '8',
+    requiredCapacity: '8',
+    capacityUnit: 'vehicles',
+    approval: 'granted',
+    dependencies: 'ready',
+    availableFrom: '2015-09-30',
+  };
+  const inputs = [
+    ...all,
+    ...intervention(output, original, { minUptake: '0.4', feasibility: ready }),
+    ...[
+      { availableCapacity: '0' },
+      { availableCapacity: '7.99' },
+      { approval: 'denied' },
+      { dependencies: 'missing' },
+      { availableFrom: '2015-10-01' },
+    ].flatMap((change, i) =>
+      intervention(output, original, {
+        id: 'blocked-' + i,
+        effect: '1',
+        minUptake: '0.4',
+        feasibility: { ...ready, ...change },
+      }),
+    ),
+    ...intervention(output, original, {
+      id: 'combined',
+      method: 'paired-residuals.v1',
+      category: 'joint',
+      overlap: 'Joint study controls for repeated participants',
+      remaining: '100',
+      cases: [{ id: 'grid-1', readiness: '0', usual: '250', remaining: '100' }],
+      constraints: ['Zero capacity'],
+      feasibility: ready,
+    }),
+  ];
+  const { records, value, proposal } = reviewPanel(inputs, { caseCount: 1 });
+  const result = panelResult(value, records, proposal);
+  expect(result.highestPotential).toEqual(['transport']);
+  expect(result.mostRobust).toEqual(['transport']);
+  expect(result.candidates).toHaveLength(7);
+  expect(
+    result.reviews.filter(
+      (r) => r.reviewer === 'operations' && r.verdict === 'hold',
+    ),
+  ).toHaveLength(6);
+  expect(
+    result.candidates
+      .slice(1)
+      .every((c) => !c.independentlyChecked && c.gaps.length > 0),
+  ).toBe(true);
+  expect(verifyResearch(result, 'test', records)).toBe(true);
+});
+
+it('starts the shared minute at the first material panel vote and rejects a late confirmation on replay', () => {
+  const { all, original, output } = reviewed();
+  const study = intervention(output, original, { uptake: null });
+  const inputs = [...all, ...study, ...participation(study[0]!)];
+  const { records, value, proposal, votes } = reviewPanel(inputs, {
+    objectionMinutes: 1,
+  });
   const timely = panelResult(value, records, proposal, now + 149_999);
   expect(timely.deadline).toBe(now + 150_000);
   expect(timely.criticReviewedAt).toBe(now + 149_999);

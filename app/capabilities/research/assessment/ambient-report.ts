@@ -1,6 +1,10 @@
 import { createHash } from 'node:crypto';
 import { inflateSync } from 'node:zlib';
-import { normaliseOptimisationIntent } from './constraints.js';
+import {
+  invalidComparisonConstraints,
+  normaliseOptimisationIntent,
+  targetPattern,
+} from './constraints.js';
 
 export const ambientReportUrl =
   'https://energyandcleanair.org/wp/wp-content/uploads/2022/06/HIA_AmbientAQ_Malaysia-FINAL.pdf';
@@ -73,6 +77,7 @@ export function ambientEndpoint(
   question: string,
   category: string,
 ): Endpoint | undefined {
+  if (invalidComparisonConstraints(question)) return;
   const text = normaliseOptimisationIntent(question.normalize('NFKC'))
     .toLowerCase()
     .replace(/[’']s\b/g, '');
@@ -84,7 +89,7 @@ export function ambientEndpoint(
   let rest = text
     .replace(pm, ' ')
     .replace(/\b2019\b/, ' ')
-    .replace(/\b\d+(?:\.\d+)?\s*%/g, ' ');
+    .replace(targetPattern, ' ');
   if (category === 'mortality' && /\b(?:deaths?|mortality)\b/.test(text)) {
     endpoint = 'mortality';
     rest = rest.replace(

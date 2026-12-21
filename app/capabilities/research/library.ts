@@ -7,6 +7,7 @@ import type { ArtifactRef } from '../../contracts/artifacts.js';
 import type { WorldModelStore } from '../../tasks/world-store.js';
 import { migrationV1 } from './library/schema.ts';
 import { embed, model } from './library/embedding.ts';
+import { possibleNullResult } from './assessment/reading-prompts.ts';
 
 export type LibraryScope = {
   principal: string;
@@ -110,6 +111,21 @@ function hash(input: string) {
 }
 function queryText(query: string) {
   return query.trim().slice(0, 512);
+}
+// Keep "no benefit" together. Matching either word separately also returns
+// positive results. Older entries store only the neutral screening prompt.
+const queryTerms = new RegExp(
+  possibleNullResult.source + '|[\\p{L}\\p{N}]+',
+  'giu',
+);
+function lexicalTerms(input: string) {
+  const terms =
+    input.replace(/\s+/g, ' ').match(queryTerms)?.slice(0, 24) ?? [];
+  if (terms.some((term) => possibleNullResult.test(term)))
+    terms.push('inconclusive');
+  return (
+    [...new Set(terms)].map((term) => '"' + term + '"').join(' OR ') || '""'
+  );
 }
 function identity(ref: ArtifactRef): [string, number, string] {
   if (
@@ -535,8 +551,7 @@ export class ResearchLibrary {
     const offset = bounded(options.offset ?? 0, Number.MAX_SAFE_INTEGER, 0);
     const budget = bounded(options.byteBudget ?? 32768, 65536, 128);
     const input = queryText(query);
-    const terms = input.match(/[\p{L}\p{N}]+/gu)?.slice(0, 24) ?? [];
-    const match = `tenant:"${hash(tenant)}" AND content:(${terms.map((word) => '"' + word + '"').join(' OR ') || '""'})`;
+    const match = `tenant:"${hash(tenant)}" AND content:(${lexicalTerms(input)})`;
     const prepared = options.prepared;
     const vector =
       prepared?.tenant === tenant &&

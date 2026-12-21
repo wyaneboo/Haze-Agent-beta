@@ -1,0 +1,1008 @@
+{
+  "scope": "OpenAI API Manager with outbound requests restricted to the OpenAI API. All seven questions used local publication files with no external literature searches. Each study has its own population and comparator. Results are conditional, with no scientific qualification or operational authority.",
+  "started": "2026-12-21T07:56:07.135Z",
+  "finished": "2026-12-21T07:56:47.951Z",
+  "externalAttempts": 0,
+  "apiCalls": 18,
+  "structuredCalls": 8,
+  "receiptCount": 18,
+  "modelProvider": "openai",
+  "model": "gpt-6-luna",
+  "state": "stopped",
+  "discoveryBacklog": 5,
+  "priority": {
+    "mortality": 35,
+    "public_health": 25,
+    "financial_losses": 20,
+    "social_welfare": 12,
+    "productivity": 8
+  },
+  "simulationCount": 12,
+  "checkCount": 22,
+  "results": [
+    {
+      "manager": {
+        "routeId": "route-a004f369df4b4fed9d8c88ecb6e2af5196e33afb4d2dce6814415afb6c4d085b",
+        "decisions": ["apply_plan", "wait", "finalize"],
+        "tokens": [
+          {
+            "model": "gpt-6-luna",
+            "input": 4789,
+            "output": 187
+          },
+          {
+            "model": "gpt-6-luna",
+            "input": 5883,
+            "output": 125
+          },
+          {
+            "model": "gpt-6-luna",
+            "input": 4686,
+            "output": 290
+          }
+        ],
+        "publishedAnswer": "Published conditional exposure scenarios\n- Malaysia · 2019 · ambient PM2.5 · worldwide fossil fuel phaseout · Adults over 25 and children under five with lower respiratory infections · Non-communicable diseases and lower respiratory infections\n- Estimated burden at reference exposure — 20804.3 (13830.4–28699) estimated deaths.\n- 25% of the exposure reduction from a global fossil fuel phaseout — 18734.8 (12289.8–26231.8) estimated deaths remaining, 2069.5 fewer (9.95% reduction, below the 10% target).\n- 50% of the exposure reduction from a global fossil fuel phaseout — 16592.9 (10660–23639.3) estimated deaths remaining, 4211.4 fewer (20.24% reduction, meets the 10% target).\n- 100% of the exposure reduction from a global fossil fuel phaseout — 12088 (7246.3–18191.6) estimated deaths remaining, 8716.3 fewer (41.90% reduction, meets the 10% target).\n- Lelieveld et al. (BMJ 2023, doi:10.1136/bmj-2023-077784), lelj077784.ww6.xlsx, Sheet 1, A177 Malaysia, AI1:AK1 and AI177:AK177 (2019 PM2.5 deaths and 95% CI) · https://www.bmj.com/content/383/bmj-2023-077784\n- No operational intervention, joint uncertainty model or expert qualification has been established for the published exposure scenarios.\n\nSources\n- [E1] damage.evidence.capture\n- [E2] damage.evidence.capture\n- [E3] damage.evidence.capture\n- [E4] damage.evidence.capture\n\nLimitations\n- The three scenarios use shares of the exposure improvement from a global phaseout. They do not measure emissions cuts in Malaysia or haze from a particular fire.\n- The published 95% intervals apply to individual burdens. A paired interval for avoided deaths requires joint uncertainty data.\n- Local feasibility, costs and independent scientific review remain open.\n- The review checks the calculation or records a gap. It grants no human qualification or operational authority."
+      },
+      "charged": {
+        "model_calls": 3,
+        "tool_calls": 4,
+        "searches": 0
+      },
+      "task": "9cebfb36-0463-4ad5-ac61-e0fef2751d79",
+      "category": "mortality",
+      "question": "Compare deaths from ambient PM2.5 in Malaysia in 2019 under a global fossil fuel phaseout.",
+      "started": "2026-12-21T07:56:07.145Z",
+      "finished": "2026-12-21T07:56:21.512Z",
+      "investigation": "06c0cc17-35e1-41f9-b9dd-b0f315eee146",
+      "review": "gap",
+      "qualified": false,
+      "targetPercent": 10,
+      "automatedChecks": [
+        {
+          "action": "Screen evidence · epidemiology",
+          "result": "Non-communicable diseases and lower respiratory infections (Adults over 25 and children under five with lower respiratory infections). This annual national comparison cannot establish a fire-specific or local effect.",
+          "rationale": "Check the conditional estimate against the registered sources. Scientific review remains open.",
+          "sources": [
+            "343240fc-8a78-4b6e-8bce-11bfc560dc52",
+            "93d02989-b7d5-4480-a631-4f2acdd50221",
+            "33050b4b-c856-4c2b-afe6-58b724707cdd",
+            "53b8b42d-c040-4d98-9eda-7ec2411acce0",
+            "d4d22fff-c8fb-44db-b0a8-aad2aa99fdd4"
+          ]
+        },
+        {
+          "action": "Screen evidence · statistics",
+          "result": "Subtracting each scenario from the same baseline gives 2069.5, 4211.4, 8716.3 estimated deaths avoided. Individual intervals cannot establish paired uncertainty.",
+          "rationale": "Check the conditional estimate against the registered sources. Scientific review remains open.",
+          "sources": [
+            "24253cad-eb8b-45e6-bdc6-9ee379ea7ea6",
+            "93d02989-b7d5-4480-a631-4f2acdd50221",
+            "33050b4b-c856-4c2b-afe6-58b724707cdd",
+            "53b8b42d-c040-4d98-9eda-7ec2411acce0",
+            "d4d22fff-c8fb-44db-b0a8-aad2aa99fdd4"
+          ]
+        },
+        {
+          "action": "Screen evidence · red-team",
+          "result": "The scenarios use shares of the exposure improvement from a global phaseout. They cannot establish a Malaysian emissions cut or local feasibility.",
+          "rationale": "Check the conditional estimate against the registered sources. Scientific review remains open.",
+          "sources": [
+            "10809361-4943-45c2-a457-7f8e729aa351",
+            "93d02989-b7d5-4480-a631-4f2acdd50221",
+            "33050b4b-c856-4c2b-afe6-58b724707cdd",
+            "53b8b42d-c040-4d98-9eda-7ec2411acce0",
+            "d4d22fff-c8fb-44db-b0a8-aad2aa99fdd4"
+          ]
+        }
+      ],
+      "conditionalSimulations": [
+        {
+          "name": "100% of the exposure reduction from a global fossil fuel phaseout",
+          "result": "8716.3 estimated deaths avoided (41.90% reduction), 12088 remaining from 20804.3."
+        },
+        {
+          "name": "50% of the exposure reduction from a global fossil fuel phaseout",
+          "result": "4211.4 estimated deaths avoided (20.24% reduction), 16592.9 remaining from 20804.3."
+        },
+        {
+          "name": "25% of the exposure reduction from a global fossil fuel phaseout",
+          "result": "2069.5 estimated deaths avoided (9.95% reduction), 18734.8 remaining from 20804.3."
+        }
+      ],
+      "comparison": {
+        "scientificallyQualified": false,
+        "sourceId": "93d02989-b7d5-4480-a631-4f2acdd50221",
+        "sourceUrl": "https://www.bmj.com/content/383/bmj-2023-077784",
+        "locator": "Lelieveld et al. (BMJ 2023, doi:10.1136/bmj-2023-077784), lelj077784.ww6.xlsx, Sheet 1, A177 Malaysia, AI1:AK1 and AI177:AK177 (2019 PM2.5 deaths and 95% CI)",
+        "scope": "Malaysia · 2019 · ambient PM2.5 · worldwide fossil fuel phaseout",
+        "row": {
+          "endpoint": "mortality",
+          "label": "Non-communicable diseases and lower respiratory infections",
+          "population": "Adults over 25 and children under five with lower respiratory infections",
+          "unit": "estimated deaths",
+          "baseline": {
+            "value": 20804.3,
+            "lower": 13830.4,
+            "upper": 28699
+          },
+          "scenarios": [
+            {
+              "sourceId": "33050b4b-c856-4c2b-afe6-58b724707cdd",
+              "phaseoutExposureBenefitPercent": 25,
+              "residual": {
+                "value": 18734.8,
+                "lower": 12289.8,
+                "upper": 26231.8
+              },
+              "avoided": 2069.5,
+              "reductionPercent": 9.947462784135972
+            },
+            {
+              "sourceId": "53b8b42d-c040-4d98-9eda-7ec2411acce0",
+              "phaseoutExposureBenefitPercent": 50,
+              "residual": {
+                "value": 16592.9,
+                "lower": 10660,
+                "upper": 23639.3
+              },
+              "avoided": 4211.4,
+              "reductionPercent": 20.24293054801171
+            },
+            {
+              "sourceId": "d4d22fff-c8fb-44db-b0a8-aad2aa99fdd4",
+              "phaseoutExposureBenefitPercent": 100,
+              "residual": {
+                "value": 12088,
+                "lower": 7246.3,
+                "upper": 18191.6
+              },
+              "avoided": 8716.3,
+              "reductionPercent": 41.896627139581724
+            }
+          ]
+        },
+        "limitations": [
+          "The three scenarios use shares of the exposure improvement from a global phaseout. They do not measure emissions cuts in Malaysia or haze from a particular fire.",
+          "The published 95% intervals apply to individual burdens. A paired interval for avoided deaths requires joint uncertainty data.",
+          "Local feasibility, costs and independent scientific review remain open."
+        ]
+      },
+      "sources": [
+        {
+          "id": "93d02989-b7d5-4480-a631-4f2acdd50221",
+          "rawHash": "5bb3962e59767aece27fddec041e285a6fc3161dce46e6d8f0655327fcecef1f",
+          "locator": "https://pmc-oa-opendata.s3.amazonaws.com/PMC10686100.1/lelj077784.ww6.xlsx"
+        },
+        {
+          "id": "33050b4b-c856-4c2b-afe6-58b724707cdd",
+          "rawHash": "5e2ada46e74c4b12be127e8c746a163f4a2014582a2d21f234f5a985af3a475f",
+          "locator": "https://pmc-oa-opendata.s3.amazonaws.com/PMC10686100.1/lelj077784.ww5.xlsx"
+        },
+        {
+          "id": "53b8b42d-c040-4d98-9eda-7ec2411acce0",
+          "rawHash": "5b0f52a743485eb556158cbcbd1bdc20c7a379142298963c546d3d04f425c54b",
+          "locator": "https://pmc-oa-opendata.s3.amazonaws.com/PMC10686100.1/lelj077784.ww4.xlsx"
+        },
+        {
+          "id": "d4d22fff-c8fb-44db-b0a8-aad2aa99fdd4",
+          "rawHash": "db1c4eb15413ee6841ca6a5101e20c37a569af4c36f1acceffa0a569509e854f",
+          "locator": "https://pmc-oa-opendata.s3.amazonaws.com/PMC10686100.1/lelj077784.ww3.xlsx"
+        }
+      ],
+      "gaps": [
+        "No operational intervention, joint uncertainty model or expert qualification has been established for the published exposure scenarios."
+      ]
+    },
+    {
+      "manager": {
+        "routeId": "route-a004f369df4b4fed9d8c88ecb6e2af5196e33afb4d2dce6814415afb6c4d085b",
+        "decisions": ["apply_plan", "inspect", "finalize"],
+        "tokens": [
+          {
+            "model": "gpt-6-luna",
+            "input": 4806,
+            "output": 176
+          },
+          {
+            "model": "gpt-6-luna",
+            "input": 4236,
+            "output": 147
+          },
+          {
+            "model": "gpt-6-luna",
+            "input": 4529,
+            "output": 245
+          }
+        ],
+        "publishedAnswer": "Published conditional exposure scenarios\n- Malaysia, 2019, all-source ambient PM2.5 · Ages 25–99 · Non-communicable diseases and lower respiratory infections\n- Estimated burden at reference exposure — 28707 (17973–42654) premature deaths.\n- WHO 2005 guideline of 10 µg/m³ — 16471 (10392–24282) premature deaths remaining, 12236 fewer (42.62% reduction, meets the 10% target).\n- WHO 2021 guideline of 5 µg/m³ — 8280 (5250–12148) premature deaths remaining, 20427 fewer (71.16% reduction, meets the 10% target).\n- CREA and Greenpeace Malaysia (2022), both tables labelled Table 3 on PDF pages 14–15, Table A-1 on page 23, guideline levels on page 4 · https://energyandcleanair.org/wp/wp-content/uploads/2022/06/HIA_AmbientAQ_Malaysia-FINAL.pdf\n- No operational intervention, joint uncertainty model or expert qualification has been established for the published exposure scenarios.\n\nSources\n- [E1] damage.evidence.capture\n\nLimitations\n- Annual national model estimates. Fire-specific, district and monthly effects remain unknown.\n- Scenarios assume annual PM2.5 guideline levels in µg/m³. The 2021 guideline is a retrospective comparison. Neither scenario demonstrates an implemented policy or measured effect.\n- Ranges apply to individual published estimates. Paired uncertainty for the differences and scenario pass rates is unavailable.\n- The report gives no 2021 asthma visit estimates. Physical endpoints follow Table A-1. The economic discussion also mentions ozone for asthma. Costs are outside this comparison.\n- The disability comparison uses table cells. The 2005 difference is 35.42% from those cells, while the narrative states 38%.\n- The review checks the calculation or records a gap. It grants no human qualification or operational authority."
+      },
+      "charged": {
+        "model_calls": 3,
+        "tool_calls": 1,
+        "searches": 0
+      },
+      "task": "bac3aab6-a1f4-4be8-b692-742875ee19f7",
+      "category": "mortality",
+      "question": "How could Malaysia have reduced deaths from ambient PM2.5 in 2019?",
+      "started": "2026-12-21T07:56:07.145Z",
+      "finished": "2026-12-21T07:56:22.270Z",
+      "investigation": "d6316132-e90f-409a-8784-0be335376e5b",
+      "review": "gap",
+      "qualified": false,
+      "targetPercent": 10,
+      "automatedChecks": [
+        {
+          "action": "Screen evidence · epidemiology",
+          "result": "Non-communicable diseases and lower respiratory infections (Ages 25–99). This annual national comparison cannot establish a fire-specific or local effect.",
+          "rationale": "Check the conditional estimate against the registered sources. Scientific review remains open.",
+          "sources": [
+            "b0e5fff6-cfc3-4f3a-bc8e-9e38ce154eb6",
+            "5d626921-8b18-49f0-a924-6a7647bfe139"
+          ]
+        },
+        {
+          "action": "Screen evidence · statistics",
+          "result": "Subtracting each scenario from the same baseline gives 12236, 20427 premature deaths avoided. Individual intervals cannot establish paired uncertainty.",
+          "rationale": "Check the conditional estimate against the registered sources. Scientific review remains open.",
+          "sources": [
+            "3776895f-7bee-4316-b154-b1ec9735a5cb",
+            "5d626921-8b18-49f0-a924-6a7647bfe139"
+          ]
+        },
+        {
+          "action": "Screen evidence · red-team",
+          "result": "The guideline comparisons model exposure targets. Implementation costs, feasibility and actual outcomes remain unknown.",
+          "rationale": "Check the conditional estimate against the registered sources. Scientific review remains open.",
+          "sources": [
+            "8a91a39d-1cc7-4c8f-8537-0189a25a2447",
+            "5d626921-8b18-49f0-a924-6a7647bfe139"
+          ]
+        }
+      ],
+      "conditionalSimulations": [
+        {
+          "name": "WHO 2021 guideline of 5 µg/m³",
+          "result": "20427 premature deaths avoided (71.16% reduction), 8280 remaining from 28707."
+        },
+        {
+          "name": "WHO 2005 guideline of 10 µg/m³",
+          "result": "12236 premature deaths avoided (42.62% reduction), 16471 remaining from 28707."
+        }
+      ],
+      "comparison": {
+        "sha256": "928dad913570e71e2bad6e997c41e43f82449869d9c3ec9584ded99eee0b0f91",
+        "sourceUrl": "https://energyandcleanair.org/wp/wp-content/uploads/2022/06/HIA_AmbientAQ_Malaysia-FINAL.pdf",
+        "scope": "Malaysia, 2019, all-source ambient PM2.5",
+        "locator": "CREA and Greenpeace Malaysia (2022), both tables labelled Table 3 on PDF pages 14–15, Table A-1 on page 23, guideline levels on page 4",
+        "scientificallyQualified": false,
+        "limitations": [
+          "Annual national model estimates. Fire-specific, district and monthly effects remain unknown.",
+          "Scenarios assume annual PM2.5 guideline levels in µg/m³. The 2021 guideline is a retrospective comparison. Neither scenario demonstrates an implemented policy or measured effect.",
+          "Ranges apply to individual published estimates. Paired uncertainty for the differences and scenario pass rates is unavailable.",
+          "The report gives no 2021 asthma visit estimates. Physical endpoints follow Table A-1. The economic discussion also mentions ozone for asthma. Costs are outside this comparison.",
+          "The disability comparison uses table cells. The 2005 difference is 35.42% from those cells, while the narrative states 38%."
+        ],
+        "row": {
+          "endpoint": "mortality",
+          "label": "Non-communicable diseases and lower respiratory infections",
+          "population": "Ages 25–99",
+          "unit": "premature deaths",
+          "pollutant": "PM2.5",
+          "baseline": {
+            "value": 28707,
+            "lower": 17973,
+            "upper": 42654
+          },
+          "scenarios": [
+            {
+              "year": 2005,
+              "limit": 10,
+              "residual": {
+                "value": 16471,
+                "lower": 10392,
+                "upper": 24282
+              },
+              "avoided": 12236,
+              "reductionPercent": 42.62375030480371
+            },
+            {
+              "year": 2021,
+              "limit": 5,
+              "residual": {
+                "value": 8280,
+                "lower": 5250,
+                "upper": 12148
+              },
+              "avoided": 20427,
+              "reductionPercent": 71.1568606959975
+            }
+          ]
+        },
+        "sourceId": "5d626921-8b18-49f0-a924-6a7647bfe139"
+      },
+      "sources": [
+        {
+          "id": "5d626921-8b18-49f0-a924-6a7647bfe139",
+          "rawHash": "928dad913570e71e2bad6e997c41e43f82449869d9c3ec9584ded99eee0b0f91",
+          "locator": "https://energyandcleanair.org/wp/wp-content/uploads/2022/06/HIA_AmbientAQ_Malaysia-FINAL.pdf"
+        }
+      ],
+      "gaps": [
+        "No operational intervention, joint uncertainty model or expert qualification has been established for the published exposure scenarios."
+      ]
+    },
+    {
+      "manager": {
+        "routeId": "route-a004f369df4b4fed9d8c88ecb6e2af5196e33afb4d2dce6814415afb6c4d085b",
+        "decisions": ["apply_plan", "wait", "wait", "finalize"],
+        "tokens": [
+          {
+            "model": "gpt-6-luna",
+            "input": 4928,
+            "output": 160
+          },
+          {
+            "model": "gpt-6-luna",
+            "input": 5908,
+            "output": 130
+          },
+          {
+            "model": "gpt-6-luna",
+            "input": 6044,
+            "output": 125
+          },
+          {
+            "model": "gpt-6-luna",
+            "input": 4983,
+            "output": 275
+          }
+        ],
+        "publishedAnswer": "Malaysia · August to October 2015 haze · modeled health losses in 2015 USD\n- Kiely et al. estimated about USD 1.3 billion in losses. With 2.49 million hectares already restored in Sumatra and Kalimantan, about USD 980 million would remain.\n- The Malaysia segment of Figure 5 suggests about USD 320 million avoided. The approximate 24.6% reduction meets the 10% numerical target on the central estimate alone.\n- Varying each measured span by one pixel and the rounded baseline by USD 50 million gives about 23.2% to 26.4%. This checks chart precision only. Both ends meet the target.\n- Using the 2017 Health Facts final 2015 population, the per-resident figures are USD 41.69 before restoration, USD 31.42 with restoration and USD 10.26 avoided. Each is rounded independently.\n- The paper values lost healthy life. These amounts do not measure realized savings or deaths.\n- Independent expert assessment of this Malaysia-specific application and a paired uncertainty estimate are missing. No operational recommendation is issued.\n\nOriginals used for this estimate\n- Kiely et al. (2021), Assessing costs of Indonesian fires and the benefits of restoring peatland · PDF p. 2, pp. 4–5, p. 6 Figure 5 and pp. 7–8 · https://link.springer.com/content/pdf/10.1038/s41467-021-27353-x.pdf\n- Kiely et al. (2021), supplementary information · PDF pp. 4–5, sections 4–5 and Table 5 · https://static-content.springer.com/esm/art%3A10.1038%2Fs41467-021-27353-x/MediaObjects/41467_2021_27353_MOESM1_ESM.pdf\n- Nature Communications (2021), peer review file for Kiely et al. · PDF pp. 3–5, 14–15, 17–18 and 24, referees 2 and 3 · https://static-content.springer.com/esm/art%3A10.1038%2Fs41467-021-27353-x/MediaObjects/41467_2021_27353_MOESM2_ESM.pdf\n- Laura Frances Kiely (2020), Peat and vegetation fires in Equatorial Asia · PDF pp. 140, 144 and 150–151, chapter 4 · https://etheses.whiterose.ac.uk/id/eprint/28571/1/Kiely_L_SEE_PhD_2020.pdf\n- Ministry of Health Malaysia, Health Facts 2017 · PDF p. 2, Population and Vital Statistics, total population (thousands), 2015 total and footnote (a) · https://myhdw.moh.gov.my/public/documents/20186/150084/HEALTH+FACTS+2017/98041185-ce34-4877-9ea1-4d5341e43187?version=1.1&download=true\n\nSources\n- [E1] damage.evidence.capture\n- [E2] damage.evidence.capture\n- [E3] damage.evidence.capture\n- [E4] damage.evidence.capture\n- [E5] damage.evidence.capture\n\nLimitations\n- Annualized fire PM2.5 exposure represents long-term health loss, including disability. The baseline includes fires outside Indonesia.\n- The 2015 USD 4,710 value per DALY was transferred from Indonesia. It may understate Malaysian losses.\n- Restoration was simulated using protected areas as a proxy. Actual fire risk could differ.\n- Figure 5 supports an approximate value only. No Malaysia-specific paired uncertainty interval was published.\n- The population release affects only the supplementary per-resident calculation. The study used gridded population.\n- Reference 97 names GPWv4 Population Count, but its DOI (10.7927/H4NP22DQ) identifies Population Density. Confirm which grid was used and how people per cell were calculated before reconstructing the effect.\n- The review checks the calculation or records a gap. It grants no human qualification or operational authority."
+      },
+      "charged": {
+        "model_calls": 4,
+        "tool_calls": 5,
+        "searches": 0
+      },
+      "task": "b4788275-2b2b-4b4e-8a49-a54949df3753",
+      "category": "public_health",
+      "question": "How could Malaysia have reduced health losses from haze in 2015?",
+      "started": "2026-12-21T07:56:21.546Z",
+      "finished": "2026-12-21T07:56:37.485Z",
+      "investigation": "b55390e3-b25b-4671-9487-81241cc5c0ae",
+      "review": "gap",
+      "qualified": false,
+      "targetPercent": 10,
+      "automatedChecks": [
+        {
+          "action": "Screen evidence · epidemiology",
+          "result": "The study values annualized health loss in DALYs, including disability. A Malaysian death count cannot be recovered from the regional totals.",
+          "rationale": "Check the conditional estimate against the registered sources. Scientific review remains open.",
+          "sources": [
+            "bfd89041-0c1e-481d-b46f-47ecb8ce966c",
+            "1356c454-fe79-4cae-8e44-55efd7492a31",
+            "f58d232e-bab5-4877-acca-c6558758b8a2"
+          ]
+        },
+        {
+          "action": "Screen evidence · economics",
+          "result": "The 2017 population release gives USD 10.26 avoided per resident. The national total uses a transferred Indonesian value per DALY. Its applicability to Malaysia needs review.",
+          "rationale": "Check the conditional estimate against the registered sources. Scientific review remains open.",
+          "sources": [
+            "aa3ecdea-b1f7-4498-8d4b-7e9338ecd68f",
+            "1356c454-fe79-4cae-8e44-55efd7492a31",
+            "f58d232e-bab5-4877-acca-c6558758b8a2",
+            "f1936c0f-2067-4ce4-ab12-02507185ea4b"
+          ]
+        },
+        {
+          "action": "Screen evidence · statistics",
+          "result": "Figure 5 supports about USD 320 million avoided after rounding. Chart precision does not establish paired uncertainty for Malaysia.",
+          "rationale": "Check the conditional estimate against the registered sources. Scientific review remains open.",
+          "sources": [
+            "10acc9b1-6489-4510-a7ba-83d5c4a86574",
+            "1356c454-fe79-4cae-8e44-55efd7492a31",
+            "f4dbcedf-be0a-4815-88aa-3fcbc91b0c9d"
+          ]
+        },
+        {
+          "action": "Screen evidence · red-team",
+          "result": "Restoration in Indonesia uses protected areas as a proxy. Verify actual fire risk and the population grid before applying the result to Malaysia.",
+          "rationale": "Check the conditional estimate against the registered sources. Scientific review remains open.",
+          "sources": [
+            "8075488d-a72c-4b43-ab71-cdf16a727e78",
+            "1356c454-fe79-4cae-8e44-55efd7492a31",
+            "a738802b-defe-4b85-8adc-7a0045c85d56"
+          ]
+        }
+      ],
+      "conditionalSimulations": [
+        {
+          "name": "peatland restoration",
+          "result": "Independent review pending. About 24.6% lower modelled health losses, USD 320 million or USD 10.26 per resident (Health Facts 2017)."
+        }
+      ],
+      "comparison": {
+        "baselineUSD": 1300000000,
+        "remainingUSD": 980000000,
+        "avoidedUSD": 320000000,
+        "reductionPercent": 24.615384615384617,
+        "precision": {
+          "method": "chart-resolution.v1",
+          "study": {
+            "segment": 40,
+            "scale": 498
+          },
+          "thesis": {
+            "segment": 18,
+            "scale": 219
+          },
+          "rangeOverlap": true,
+          "lowerPercent": 23.157425963037184,
+          "upperPercent": 26.398390342052313,
+          "outcome": "above"
+        },
+        "population": 31186100,
+        "edition": 2017,
+        "perResidentUSD": {
+          "baseline": "41.69",
+          "remaining": "31.42",
+          "avoided": "10.26"
+        },
+        "sourceIds": {
+          "study": "1356c454-fe79-4cae-8e44-55efd7492a31",
+          "supplement": "f58d232e-bab5-4877-acca-c6558758b8a2",
+          "review": "a738802b-defe-4b85-8adc-7a0045c85d56",
+          "thesis": "f4dbcedf-be0a-4815-88aa-3fcbc91b0c9d",
+          "population": "f1936c0f-2067-4ce4-ab12-02507185ea4b"
+        },
+        "scientificallyQualified": false,
+        "limitations": [
+          "Annualized fire PM2.5 exposure represents long-term health loss, including disability. The baseline includes fires outside Indonesia.",
+          "The 2015 USD 4,710 value per DALY was transferred from Indonesia. It may understate Malaysian losses.",
+          "Restoration was simulated using protected areas as a proxy. Actual fire risk could differ.",
+          "Figure 5 supports an approximate value only. No Malaysia-specific paired uncertainty interval was published.",
+          "The population release affects only the supplementary per-resident calculation. The study used gridded population.",
+          "Reference 97 names GPWv4 Population Count, but its DOI (10.7927/H4NP22DQ) identifies Population Density. Confirm which grid was used and how people per cell were calculated before reconstructing the effect."
+        ]
+      },
+      "sources": [
+        {
+          "id": "1356c454-fe79-4cae-8e44-55efd7492a31",
+          "rawHash": "7fb5580161a45f9a4759a8876081dc0405d4ed0daa66bb8793b8844a5dc53f86",
+          "locator": "https://link.springer.com/content/pdf/10.1038/s41467-021-27353-x.pdf"
+        },
+        {
+          "id": "f58d232e-bab5-4877-acca-c6558758b8a2",
+          "rawHash": "de149dc1293cace945bd02cc91caf76000e1539e705405f855a662a7c106f48e",
+          "locator": "https://static-content.springer.com/esm/art%3A10.1038%2Fs41467-021-27353-x/MediaObjects/41467_2021_27353_MOESM1_ESM.pdf"
+        },
+        {
+          "id": "a738802b-defe-4b85-8adc-7a0045c85d56",
+          "rawHash": "1950776743f63b6c0e5cafe8c3a76160c36128424844a96c0749dfae133f3c36",
+          "locator": "https://static-content.springer.com/esm/art%3A10.1038%2Fs41467-021-27353-x/MediaObjects/41467_2021_27353_MOESM2_ESM.pdf"
+        },
+        {
+          "id": "f4dbcedf-be0a-4815-88aa-3fcbc91b0c9d",
+          "rawHash": "0b4d45780fab4f9f566c9228e8164e9bef2361ee7771f5d34fc4266fa1286b2f",
+          "locator": "https://etheses.whiterose.ac.uk/id/eprint/28571/1/Kiely_L_SEE_PhD_2020.pdf"
+        },
+        {
+          "id": "f1936c0f-2067-4ce4-ab12-02507185ea4b",
+          "rawHash": "bc3ab272cb44bd51c58ee91c0b7e6b2528e7a592408d082cd28d5cebc0346f77",
+          "locator": "https://myhdw.moh.gov.my/public/documents/20186/150084/HEALTH+FACTS+2017/98041185-ce34-4877-9ea1-4d5341e43187?version=1.1&download=true"
+        },
+        {
+          "id": "8d05f00b-0854-421a-9e4b-ee2c1050d19e",
+          "locator": "artifact:8d05f00b-0854-421a-9e4b-ee2c1050d19e"
+        }
+      ],
+      "gaps": [
+        "Independent expert assessment of this Malaysia-specific application and a paired uncertainty estimate are missing. No operational recommendation is issued."
+      ]
+    },
+    {
+      "manager": {
+        "routeId": "route-a004f369df4b4fed9d8c88ecb6e2af5196e33afb4d2dce6814415afb6c4d085b",
+        "decisions": ["apply_plan", "finalize"],
+        "tokens": [
+          {
+            "model": "gpt-6-luna",
+            "input": 4766,
+            "output": 176
+          },
+          {
+            "model": "gpt-6-luna",
+            "input": 4238,
+            "output": 266
+          }
+        ],
+        "publishedAnswer": "Published conditional exposure scenarios\n- Malaysia, 2019, all-source ambient PM2.5 · Ages 18–99 · Adult asthma emergency room visits\n- Estimated burden at reference exposure — 9017 (5939–12037) visits.\n- WHO 2005 guideline of 10 µg/m³ — 2367 (1553–3174) visits remaining, 6650 fewer (73.75% reduction, meets the 10% target).\n- CREA and Greenpeace Malaysia (2022), both tables labelled Table 3 on PDF pages 14–15, Table A-1 on page 23, guideline levels on page 4 · https://energyandcleanair.org/wp/wp-content/uploads/2022/06/HIA_AmbientAQ_Malaysia-FINAL.pdf\n- No operational intervention, joint uncertainty model or expert qualification has been established for the published exposure scenarios.\n\nSources\n- [E1] damage.evidence.capture\n\nLimitations\n- Annual national model estimates. Fire-specific, district and monthly effects remain unknown.\n- Scenarios assume annual PM2.5 guideline levels in µg/m³. The 2021 guideline is a retrospective comparison. Neither scenario demonstrates an implemented policy or measured effect.\n- Ranges apply to individual published estimates. Paired uncertainty for the differences and scenario pass rates is unavailable.\n- The report gives no 2021 asthma visit estimates. Physical endpoints follow Table A-1. The economic discussion also mentions ozone for asthma. Costs are outside this comparison.\n- The disability comparison uses table cells. The 2005 difference is 35.42% from those cells, while the narrative states 38%.\n- The review checks the calculation or records a gap. It grants no human qualification or operational authority."
+      },
+      "charged": {
+        "model_calls": 2,
+        "tool_calls": 1,
+        "searches": 0
+      },
+      "task": "776699f8-1b08-4a18-8c6d-6550e7791e84",
+      "category": "public_health",
+      "question": "How could Malaysia have reduced adult asthma emergency visits from ambient PM2.5 in 2019?",
+      "started": "2026-12-21T07:56:31.895Z",
+      "finished": "2026-12-21T07:56:39.498Z",
+      "investigation": "0c082613-b573-42dc-8fcd-edc46f7d376d",
+      "review": "gap",
+      "qualified": false,
+      "targetPercent": 10,
+      "automatedChecks": [
+        {
+          "action": "Screen evidence · epidemiology",
+          "result": "Adult asthma emergency room visits (Ages 18–99). This annual national comparison cannot establish a fire-specific or local effect.",
+          "rationale": "Check the conditional estimate against the registered sources. Scientific review remains open.",
+          "sources": [
+            "a35ed02a-9b0b-4243-aa2c-440fdbc5d7dd",
+            "f9173d8b-14ce-4477-9835-d88222223897"
+          ]
+        },
+        {
+          "action": "Screen evidence · statistics",
+          "result": "Subtracting each scenario from the same baseline gives 6650 visits avoided. Individual intervals cannot establish paired uncertainty.",
+          "rationale": "Check the conditional estimate against the registered sources. Scientific review remains open.",
+          "sources": [
+            "401c0b8e-b2c0-492e-8133-349a93aaa7ce",
+            "f9173d8b-14ce-4477-9835-d88222223897"
+          ]
+        },
+        {
+          "action": "Screen evidence · red-team",
+          "result": "The guideline comparisons model exposure targets. Implementation costs, feasibility and actual outcomes remain unknown.",
+          "rationale": "Check the conditional estimate against the registered sources. Scientific review remains open.",
+          "sources": [
+            "4c598c5c-4bef-48d5-b8cc-49a990eab4da",
+            "f9173d8b-14ce-4477-9835-d88222223897"
+          ]
+        }
+      ],
+      "conditionalSimulations": [
+        {
+          "name": "WHO 2005 guideline of 10 µg/m³",
+          "result": "6650 visits avoided (73.75% reduction), 2367 remaining from 9017."
+        }
+      ],
+      "comparison": {
+        "sha256": "928dad913570e71e2bad6e997c41e43f82449869d9c3ec9584ded99eee0b0f91",
+        "sourceUrl": "https://energyandcleanair.org/wp/wp-content/uploads/2022/06/HIA_AmbientAQ_Malaysia-FINAL.pdf",
+        "scope": "Malaysia, 2019, all-source ambient PM2.5",
+        "locator": "CREA and Greenpeace Malaysia (2022), both tables labelled Table 3 on PDF pages 14–15, Table A-1 on page 23, guideline levels on page 4",
+        "scientificallyQualified": false,
+        "limitations": [
+          "Annual national model estimates. Fire-specific, district and monthly effects remain unknown.",
+          "Scenarios assume annual PM2.5 guideline levels in µg/m³. The 2021 guideline is a retrospective comparison. Neither scenario demonstrates an implemented policy or measured effect.",
+          "Ranges apply to individual published estimates. Paired uncertainty for the differences and scenario pass rates is unavailable.",
+          "The report gives no 2021 asthma visit estimates. Physical endpoints follow Table A-1. The economic discussion also mentions ozone for asthma. Costs are outside this comparison.",
+          "The disability comparison uses table cells. The 2005 difference is 35.42% from those cells, while the narrative states 38%."
+        ],
+        "row": {
+          "endpoint": "asthma_adults",
+          "label": "Adult asthma emergency room visits",
+          "population": "Ages 18–99",
+          "unit": "visits",
+          "pollutant": "PM2.5",
+          "baseline": {
+            "value": 9017,
+            "lower": 5939,
+            "upper": 12037
+          },
+          "scenarios": [
+            {
+              "year": 2005,
+              "limit": 10,
+              "residual": {
+                "value": 2367,
+                "lower": 1553,
+                "upper": 3174
+              },
+              "avoided": 6650,
+              "reductionPercent": 73.74958411888655
+            }
+          ]
+        },
+        "sourceId": "f9173d8b-14ce-4477-9835-d88222223897"
+      },
+      "sources": [
+        {
+          "id": "f9173d8b-14ce-4477-9835-d88222223897",
+          "rawHash": "928dad913570e71e2bad6e997c41e43f82449869d9c3ec9584ded99eee0b0f91",
+          "locator": "https://energyandcleanair.org/wp/wp-content/uploads/2022/06/HIA_AmbientAQ_Malaysia-FINAL.pdf"
+        }
+      ],
+      "gaps": [
+        "No operational intervention, joint uncertainty model or expert qualification has been established for the published exposure scenarios."
+      ]
+    },
+    {
+      "manager": {
+        "routeId": "route-a004f369df4b4fed9d8c88ecb6e2af5196e33afb4d2dce6814415afb6c4d085b",
+        "decisions": ["apply_plan", "finalize"],
+        "tokens": [
+          {
+            "model": "gpt-6-luna",
+            "input": 4790,
+            "output": 160
+          },
+          {
+            "model": "gpt-6-luna",
+            "input": 4231,
+            "output": 237
+          }
+        ],
+        "publishedAnswer": "Published conditional exposure scenarios\n- Malaysia, 2019, all-source ambient PM2.5 · Ages 0–17 · Child asthma emergency room visits\n- Estimated burden at reference exposure — 6655 (3512–9708) visits.\n- WHO 2005 guideline of 10 µg/m³ — 1749 (917–2568) visits remaining, 4906 fewer (73.72% reduction, meets the 10% target).\n- CREA and Greenpeace Malaysia (2022), both tables labelled Table 3 on PDF pages 14–15, Table A-1 on page 23, guideline levels on page 4 · https://energyandcleanair.org/wp/wp-content/uploads/2022/06/HIA_AmbientAQ_Malaysia-FINAL.pdf\n- No operational intervention, joint uncertainty model or expert qualification has been established for the published exposure scenarios.\n\nSources\n- [E1] damage.evidence.capture\n\nLimitations\n- Annual national model estimates. Fire-specific, district and monthly effects remain unknown.\n- Scenarios assume annual PM2.5 guideline levels in µg/m³. The 2021 guideline is a retrospective comparison. Neither scenario demonstrates an implemented policy or measured effect.\n- Ranges apply to individual published estimates. Paired uncertainty for the differences and scenario pass rates is unavailable.\n- The report gives no 2021 asthma visit estimates. Physical endpoints follow Table A-1. The economic discussion also mentions ozone for asthma. Costs are outside this comparison.\n- The disability comparison uses table cells. The 2005 difference is 35.42% from those cells, while the narrative states 38%.\n- The review checks the calculation or records a gap. It grants no human qualification or operational authority."
+      },
+      "charged": {
+        "model_calls": 2,
+        "tool_calls": 1,
+        "searches": 0
+      },
+      "task": "b066ec01-b740-4f92-a2e1-27c2b422d357",
+      "category": "public_health",
+      "question": "How could Malaysia have reduced child asthma emergency visits from ambient PM2.5 in 2019?",
+      "started": "2026-12-21T07:56:37.535Z",
+      "finished": "2026-12-21T07:56:45.609Z",
+      "investigation": "0eebd326-c50a-4b68-9468-6efdf2a6184a",
+      "review": "gap",
+      "qualified": false,
+      "targetPercent": 10,
+      "automatedChecks": [
+        {
+          "action": "Screen evidence · epidemiology",
+          "result": "Child asthma emergency room visits (Ages 0–17). This annual national comparison cannot establish a fire-specific or local effect.",
+          "rationale": "Check the conditional estimate against the registered sources. Scientific review remains open.",
+          "sources": [
+            "1e44ca9f-48e4-45f6-b6bc-c8ad0b9e1da8",
+            "165ef20a-d191-4d97-a3c0-57d119bf4908"
+          ]
+        },
+        {
+          "action": "Screen evidence · statistics",
+          "result": "Subtracting each scenario from the same baseline gives 4906 visits avoided. Individual intervals cannot establish paired uncertainty.",
+          "rationale": "Check the conditional estimate against the registered sources. Scientific review remains open.",
+          "sources": [
+            "848ca56e-f798-467a-8170-4607cb420d14",
+            "165ef20a-d191-4d97-a3c0-57d119bf4908"
+          ]
+        },
+        {
+          "action": "Screen evidence · red-team",
+          "result": "The guideline comparisons model exposure targets. Implementation costs, feasibility and actual outcomes remain unknown.",
+          "rationale": "Check the conditional estimate against the registered sources. Scientific review remains open.",
+          "sources": [
+            "47a7eb8d-cbf2-4c13-aa26-fcf46e4368bf",
+            "165ef20a-d191-4d97-a3c0-57d119bf4908"
+          ]
+        }
+      ],
+      "conditionalSimulations": [
+        {
+          "name": "WHO 2005 guideline of 10 µg/m³",
+          "result": "4906 visits avoided (73.72% reduction), 1749 remaining from 6655."
+        }
+      ],
+      "comparison": {
+        "sha256": "928dad913570e71e2bad6e997c41e43f82449869d9c3ec9584ded99eee0b0f91",
+        "sourceUrl": "https://energyandcleanair.org/wp/wp-content/uploads/2022/06/HIA_AmbientAQ_Malaysia-FINAL.pdf",
+        "scope": "Malaysia, 2019, all-source ambient PM2.5",
+        "locator": "CREA and Greenpeace Malaysia (2022), both tables labelled Table 3 on PDF pages 14–15, Table A-1 on page 23, guideline levels on page 4",
+        "scientificallyQualified": false,
+        "limitations": [
+          "Annual national model estimates. Fire-specific, district and monthly effects remain unknown.",
+          "Scenarios assume annual PM2.5 guideline levels in µg/m³. The 2021 guideline is a retrospective comparison. Neither scenario demonstrates an implemented policy or measured effect.",
+          "Ranges apply to individual published estimates. Paired uncertainty for the differences and scenario pass rates is unavailable.",
+          "The report gives no 2021 asthma visit estimates. Physical endpoints follow Table A-1. The economic discussion also mentions ozone for asthma. Costs are outside this comparison.",
+          "The disability comparison uses table cells. The 2005 difference is 35.42% from those cells, while the narrative states 38%."
+        ],
+        "row": {
+          "endpoint": "asthma_children",
+          "label": "Child asthma emergency room visits",
+          "population": "Ages 0–17",
+          "unit": "visits",
+          "pollutant": "PM2.5",
+          "baseline": {
+            "value": 6655,
+            "lower": 3512,
+            "upper": 9708
+          },
+          "scenarios": [
+            {
+              "year": 2005,
+              "limit": 10,
+              "residual": {
+                "value": 1749,
+                "lower": 917,
+                "upper": 2568
+              },
+              "avoided": 4906,
+              "reductionPercent": 73.71900826446281
+            }
+          ]
+        },
+        "sourceId": "165ef20a-d191-4d97-a3c0-57d119bf4908"
+      },
+      "sources": [
+        {
+          "id": "165ef20a-d191-4d97-a3c0-57d119bf4908",
+          "rawHash": "928dad913570e71e2bad6e997c41e43f82449869d9c3ec9584ded99eee0b0f91",
+          "locator": "https://energyandcleanair.org/wp/wp-content/uploads/2022/06/HIA_AmbientAQ_Malaysia-FINAL.pdf"
+        }
+      ],
+      "gaps": [
+        "No operational intervention, joint uncertainty model or expert qualification has been established for the published exposure scenarios."
+      ]
+    },
+    {
+      "manager": {
+        "routeId": "route-a004f369df4b4fed9d8c88ecb6e2af5196e33afb4d2dce6814415afb6c4d085b",
+        "decisions": ["apply_plan", "finalize"],
+        "tokens": [
+          {
+            "model": "gpt-6-luna",
+            "input": 4834,
+            "output": 183
+          },
+          {
+            "model": "gpt-6-luna",
+            "input": 4263,
+            "output": 265
+          }
+        ],
+        "publishedAnswer": "Published conditional exposure scenarios\n- Malaysia, 2019, all-source ambient PM2.5 · Ages 25–99 · Disability from COPD, diabetes and stroke\n- Estimated burden at reference exposure — 92498 (30190–185062) years lived with disability.\n- WHO 2005 guideline of 10 µg/m³ — 59737 (16532–139552) years lived with disability remaining, 32761 fewer (35.42% reduction, meets the 10% target).\n- WHO 2021 guideline of 5 µg/m³ — 19932 (1868–93541) years lived with disability remaining, 72566 fewer (78.45% reduction, meets the 10% target).\n- CREA and Greenpeace Malaysia (2022), both tables labelled Table 3 on PDF pages 14–15, Table A-1 on page 23, guideline levels on page 4 · https://energyandcleanair.org/wp/wp-content/uploads/2022/06/HIA_AmbientAQ_Malaysia-FINAL.pdf\n- No operational intervention, joint uncertainty model or expert qualification has been established for the published exposure scenarios.\n\nSources\n- [E1] damage.evidence.capture\n\nLimitations\n- Annual national model estimates. Fire-specific, district and monthly effects remain unknown.\n- Scenarios assume annual PM2.5 guideline levels in µg/m³. The 2021 guideline is a retrospective comparison. Neither scenario demonstrates an implemented policy or measured effect.\n- Ranges apply to individual published estimates. Paired uncertainty for the differences and scenario pass rates is unavailable.\n- The report gives no 2021 asthma visit estimates. Physical endpoints follow Table A-1. The economic discussion also mentions ozone for asthma. Costs are outside this comparison.\n- The disability comparison uses table cells. The 2005 difference is 35.42% from those cells, while the narrative states 38%.\n- The review checks the calculation or records a gap. It grants no human qualification or operational authority."
+      },
+      "charged": {
+        "model_calls": 2,
+        "tool_calls": 1,
+        "searches": 0
+      },
+      "task": "71ffcbc9-3c7c-4a8f-9cb0-7cf8fd89b268",
+      "category": "public_health",
+      "question": "How could Malaysia have reduced years lived with disability from ambient PM2.5 in 2019?",
+      "started": "2026-12-21T07:56:39.518Z",
+      "finished": "2026-12-21T07:56:47.906Z",
+      "investigation": "a88cbb49-4368-420d-89d2-e186a6e9291a",
+      "review": "gap",
+      "qualified": false,
+      "targetPercent": 10,
+      "automatedChecks": [
+        {
+          "action": "Screen evidence · epidemiology",
+          "result": "Disability from COPD, diabetes and stroke (Ages 25–99). This annual national comparison cannot establish a fire-specific or local effect.",
+          "rationale": "Check the conditional estimate against the registered sources. Scientific review remains open.",
+          "sources": [
+            "f43e8afb-646b-4fa4-8d87-d85d992e6ed5",
+            "93ce1a71-f00c-4e34-be95-abc9be6eb236"
+          ]
+        },
+        {
+          "action": "Screen evidence · statistics",
+          "result": "Subtracting each scenario from the same baseline gives 32761, 72566 years lived with disability avoided. Individual intervals cannot establish paired uncertainty.",
+          "rationale": "Check the conditional estimate against the registered sources. Scientific review remains open.",
+          "sources": [
+            "47831c67-fbc5-45d5-bf8c-4ed86c35d305",
+            "93ce1a71-f00c-4e34-be95-abc9be6eb236"
+          ]
+        },
+        {
+          "action": "Screen evidence · red-team",
+          "result": "The guideline comparisons model exposure targets. Implementation costs, feasibility and actual outcomes remain unknown. The 2005 table difference conflicts with the narrative percentage.",
+          "rationale": "Check the conditional estimate against the registered sources. Scientific review remains open.",
+          "sources": [
+            "af92db7e-aa24-409d-8e32-90498d1e83be",
+            "93ce1a71-f00c-4e34-be95-abc9be6eb236"
+          ]
+        }
+      ],
+      "conditionalSimulations": [
+        {
+          "name": "WHO 2021 guideline of 5 µg/m³",
+          "result": "72566 years lived with disability avoided (78.45% reduction), 19932 remaining from 92498."
+        },
+        {
+          "name": "WHO 2005 guideline of 10 µg/m³",
+          "result": "32761 years lived with disability avoided (35.42% reduction), 59737 remaining from 92498."
+        }
+      ],
+      "comparison": {
+        "sha256": "928dad913570e71e2bad6e997c41e43f82449869d9c3ec9584ded99eee0b0f91",
+        "sourceUrl": "https://energyandcleanair.org/wp/wp-content/uploads/2022/06/HIA_AmbientAQ_Malaysia-FINAL.pdf",
+        "scope": "Malaysia, 2019, all-source ambient PM2.5",
+        "locator": "CREA and Greenpeace Malaysia (2022), both tables labelled Table 3 on PDF pages 14–15, Table A-1 on page 23, guideline levels on page 4",
+        "scientificallyQualified": false,
+        "limitations": [
+          "Annual national model estimates. Fire-specific, district and monthly effects remain unknown.",
+          "Scenarios assume annual PM2.5 guideline levels in µg/m³. The 2021 guideline is a retrospective comparison. Neither scenario demonstrates an implemented policy or measured effect.",
+          "Ranges apply to individual published estimates. Paired uncertainty for the differences and scenario pass rates is unavailable.",
+          "The report gives no 2021 asthma visit estimates. Physical endpoints follow Table A-1. The economic discussion also mentions ozone for asthma. Costs are outside this comparison.",
+          "The disability comparison uses table cells. The 2005 difference is 35.42% from those cells, while the narrative states 38%."
+        ],
+        "row": {
+          "endpoint": "disability",
+          "label": "Disability from COPD, diabetes and stroke",
+          "population": "Ages 25–99",
+          "unit": "years lived with disability",
+          "pollutant": "PM2.5",
+          "baseline": {
+            "value": 92498,
+            "lower": 30190,
+            "upper": 185062
+          },
+          "scenarios": [
+            {
+              "year": 2005,
+              "limit": 10,
+              "residual": {
+                "value": 59737,
+                "lower": 16532,
+                "upper": 139552
+              },
+              "avoided": 32761,
+              "reductionPercent": 35.41806309325607
+            },
+            {
+              "year": 2021,
+              "limit": 5,
+              "residual": {
+                "value": 19932,
+                "lower": 1868,
+                "upper": 93541
+              },
+              "avoided": 72566,
+              "reductionPercent": 78.45142597677787
+            }
+          ]
+        },
+        "sourceId": "93ce1a71-f00c-4e34-be95-abc9be6eb236"
+      },
+      "sources": [
+        {
+          "id": "93ce1a71-f00c-4e34-be95-abc9be6eb236",
+          "rawHash": "928dad913570e71e2bad6e997c41e43f82449869d9c3ec9584ded99eee0b0f91",
+          "locator": "https://energyandcleanair.org/wp/wp-content/uploads/2022/06/HIA_AmbientAQ_Malaysia-FINAL.pdf"
+        }
+      ],
+      "gaps": [
+        "No operational intervention, joint uncertainty model or expert qualification has been established for the published exposure scenarios."
+      ]
+    },
+    {
+      "manager": {
+        "routeId": "route-a004f369df4b4fed9d8c88ecb6e2af5196e33afb4d2dce6814415afb6c4d085b",
+        "decisions": ["apply_plan", "finalize"],
+        "tokens": [
+          {
+            "model": "gpt-6-luna",
+            "input": 4762,
+            "output": 169
+          },
+          {
+            "model": "gpt-6-luna",
+            "input": 4232,
+            "output": 237
+          }
+        ],
+        "publishedAnswer": "Published conditional exposure scenarios\n- Malaysia, 2019, all-source ambient PM2.5 · Ages 20–65 · Work absence\n- Estimated burden at reference exposure — 14000330 (11993114–15966324) sick leave days.\n- WHO 2005 guideline of 10 µg/m³ — 6756786 (5766968–7733515) sick leave days remaining, 7243544 fewer (51.74% reduction, meets the 10% target).\n- WHO 2021 guideline of 5 µg/m³ — 3452897 (2942287–3958406) sick leave days remaining, 10547433 fewer (75.34% reduction, meets the 10% target).\n- CREA and Greenpeace Malaysia (2022), both tables labelled Table 3 on PDF pages 14–15, Table A-1 on page 23, guideline levels on page 4 · https://energyandcleanair.org/wp/wp-content/uploads/2022/06/HIA_AmbientAQ_Malaysia-FINAL.pdf\n- No operational intervention, joint uncertainty model or expert qualification has been established for the published exposure scenarios.\n\nSources\n- [E1] damage.evidence.capture\n\nLimitations\n- Annual national model estimates. Fire-specific, district and monthly effects remain unknown.\n- Scenarios assume annual PM2.5 guideline levels in µg/m³. The 2021 guideline is a retrospective comparison. Neither scenario demonstrates an implemented policy or measured effect.\n- Ranges apply to individual published estimates. Paired uncertainty for the differences and scenario pass rates is unavailable.\n- The report gives no 2021 asthma visit estimates. Physical endpoints follow Table A-1. The economic discussion also mentions ozone for asthma. Costs are outside this comparison.\n- The disability comparison uses table cells. The 2005 difference is 35.42% from those cells, while the narrative states 38%.\n- The review checks the calculation or records a gap. It grants no human qualification or operational authority."
+      },
+      "charged": {
+        "model_calls": 2,
+        "tool_calls": 1,
+        "searches": 0
+      },
+      "task": "423ec71d-58c3-4068-9cef-c96a86d6142d",
+      "category": "productivity",
+      "question": "How could Malaysia have reduced sick leave days from ambient PM2.5 in 2019?",
+      "started": "2026-12-21T07:56:22.290Z",
+      "finished": "2026-12-21T07:56:31.874Z",
+      "investigation": "cd886c95-08f8-46cb-b69f-cd03c702f013",
+      "review": "gap",
+      "qualified": false,
+      "targetPercent": 10,
+      "automatedChecks": [
+        {
+          "action": "Screen evidence · environment",
+          "result": "Work absence (Ages 20–65). This annual national comparison cannot establish a fire-specific or local effect.",
+          "rationale": "Check the conditional estimate against the registered sources. Scientific review remains open.",
+          "sources": [
+            "a0086fff-5634-4bd7-99d7-3ac8c4e0eea9",
+            "411657ed-65ef-450d-9cdc-e14fbc72dd0b"
+          ]
+        },
+        {
+          "action": "Screen evidence · statistics",
+          "result": "Subtracting each scenario from the same baseline gives 7243544, 10547433 sick leave days avoided. Individual intervals cannot establish paired uncertainty.",
+          "rationale": "Check the conditional estimate against the registered sources. Scientific review remains open.",
+          "sources": [
+            "bc0fa127-7a19-4367-9ffb-c639516bda4f",
+            "411657ed-65ef-450d-9cdc-e14fbc72dd0b"
+          ]
+        },
+        {
+          "action": "Screen evidence · red-team",
+          "result": "The guideline comparisons model exposure targets. Implementation costs, feasibility and actual outcomes remain unknown.",
+          "rationale": "Check the conditional estimate against the registered sources. Scientific review remains open.",
+          "sources": [
+            "889c4cf2-98fe-4bf9-82c1-7ed207975462",
+            "411657ed-65ef-450d-9cdc-e14fbc72dd0b"
+          ]
+        }
+      ],
+      "conditionalSimulations": [
+        {
+          "name": "WHO 2021 guideline of 5 µg/m³",
+          "result": "10547433 sick leave days avoided (75.34% reduction), 3452897 remaining from 14000330."
+        },
+        {
+          "name": "WHO 2005 guideline of 10 µg/m³",
+          "result": "7243544 sick leave days avoided (51.74% reduction), 6756786 remaining from 14000330."
+        }
+      ],
+      "comparison": {
+        "sha256": "928dad913570e71e2bad6e997c41e43f82449869d9c3ec9584ded99eee0b0f91",
+        "sourceUrl": "https://energyandcleanair.org/wp/wp-content/uploads/2022/06/HIA_AmbientAQ_Malaysia-FINAL.pdf",
+        "scope": "Malaysia, 2019, all-source ambient PM2.5",
+        "locator": "CREA and Greenpeace Malaysia (2022), both tables labelled Table 3 on PDF pages 14–15, Table A-1 on page 23, guideline levels on page 4",
+        "scientificallyQualified": false,
+        "limitations": [
+          "Annual national model estimates. Fire-specific, district and monthly effects remain unknown.",
+          "Scenarios assume annual PM2.5 guideline levels in µg/m³. The 2021 guideline is a retrospective comparison. Neither scenario demonstrates an implemented policy or measured effect.",
+          "Ranges apply to individual published estimates. Paired uncertainty for the differences and scenario pass rates is unavailable.",
+          "The report gives no 2021 asthma visit estimates. Physical endpoints follow Table A-1. The economic discussion also mentions ozone for asthma. Costs are outside this comparison.",
+          "The disability comparison uses table cells. The 2005 difference is 35.42% from those cells, while the narrative states 38%."
+        ],
+        "row": {
+          "endpoint": "sick_leave",
+          "label": "Work absence",
+          "population": "Ages 20–65",
+          "unit": "sick leave days",
+          "pollutant": "PM2.5",
+          "baseline": {
+            "value": 14000330,
+            "lower": 11993114,
+            "upper": 15966324
+          },
+          "scenarios": [
+            {
+              "year": 2005,
+              "limit": 10,
+              "residual": {
+                "value": 6756786,
+                "lower": 5766968,
+                "upper": 7733515
+              },
+              "avoided": 7243544,
+              "reductionPercent": 51.73838045246077
+            },
+            {
+              "year": 2021,
+              "limit": 5,
+              "residual": {
+                "value": 3452897,
+                "lower": 2942287,
+                "upper": 3958406
+              },
+              "avoided": 10547433,
+              "reductionPercent": 75.3370313414041
+            }
+          ]
+        },
+        "sourceId": "411657ed-65ef-450d-9cdc-e14fbc72dd0b"
+      },
+      "sources": [
+        {
+          "id": "411657ed-65ef-450d-9cdc-e14fbc72dd0b",
+          "rawHash": "928dad913570e71e2bad6e997c41e43f82449869d9c3ec9584ded99eee0b0f91",
+          "locator": "https://energyandcleanair.org/wp/wp-content/uploads/2022/06/HIA_AmbientAQ_Malaysia-FINAL.pdf"
+        }
+      ],
+      "gaps": [
+        "No operational intervention, joint uncertainty model or expert qualification has been established for the published exposure scenarios."
+      ]
+    }
+  ],
+  "receiptNote": "Unique OpenAI response IDs were checked against the saved database. This report omits the IDs and retains per-call model names and token counts."
+}

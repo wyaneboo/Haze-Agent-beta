@@ -12,6 +12,7 @@
   "scripts": {
     "start": "node --env-file-if-exists=app/adapters/zetaris/.env.local --env-file-if-exists=.env scripts/start.mjs",
     "dev": "node scripts/dev.mjs",
+    "research:sandbox": "node scripts/research-sandbox.mjs",
     "docker:up": "docker compose --progress plain up --detach && docker compose --progress plain up --detach --wait --wait-timeout 120 smokeledger-db",
     "tasks:serve": "node --env-file-if-exists=app/adapters/zetaris/.env.local --env-file-if-exists=.env scripts/serve-tasks.mjs",
     "tasks:verify": "npm run build && node --env-file-if-exists=app/adapters/zetaris/.env.local --env-file-if-exists=.env scripts/verify-general.mjs",

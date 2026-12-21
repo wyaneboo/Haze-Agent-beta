@@ -4,9 +4,13 @@ export type ReviewEdition = 2016 | 2017;
 const request =
   '@task How could Malaysia have reduced health losses from haze in 2015';
 
-export function reviewDraft(edition: ReviewEdition, targetPercent: number) {
+export function reviewDraft(
+  edition: ReviewEdition,
+  targetPercent: number,
+  strict = false,
+) {
   return {
-    question: `${request} by at least ${targetPercent}%?`,
+    question: `${request} by ${strict ? 'over' : 'at least'} ${targetPercent}%?`,
     focusItemId: null,
     reviewEdition: edition,
   };
@@ -16,7 +20,9 @@ export function isReviewRequest(text: string) {
   const value = text.trim();
   return (
     value.startsWith(request) &&
-    /^(?: by at least \d+(?:\.\d+)?%)?\??$/.test(value.slice(request.length))
+    /^(?: by (?:at least|over) \d+(?:\.\d+)?%)?\??$/.test(
+      value.slice(request.length),
+    )
   );
 }
 

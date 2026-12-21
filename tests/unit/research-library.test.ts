@@ -47,6 +47,24 @@ beforeEach(() => {
 });
 afterEach(() => db.close());
 
+it('keeps negation in a search for null findings before the embedding index is ready', () => {
+  library.finalise(scope, {
+    ...action,
+    investigationId: 'unresolved',
+    nextEvidence: ['Check for a null or inconclusive result.'],
+  });
+  library.finalise(scope, {
+    ...action,
+    investigationId: 'other',
+    summary: 'A measurable benefit with no implementation issues.',
+  });
+  for (const query of ['no benefit', 'no significant effect', 'ineffective']) {
+    expect(
+      library.search(scope, query).items.map((item) => item.investigationId),
+    ).toEqual(['unresolved']);
+  }
+});
+
 it('retains the evidence and a pointer to the original task when large constraints overflow the summary budget', () => {
   const sources = Array.from({ length: 24 }, (_, i) => ({
     ...ref,

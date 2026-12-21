@@ -6,8 +6,12 @@ import {
   settingsSchema,
   researchReplacementTarget,
 } from './research.js';
-import { peatlandReviewSchema } from './peatland-review.js';
+import {
+  pairedSummarySchema,
+  peatlandReviewSchema,
+} from './peatland-review.js';
 import { articleReviewSubjectSchema } from './research-article-review.js';
+import { operationalFeasibilitySchema } from './research-evidence.js';
 
 // Read projections intentionally allow additional persisted fields and older
 // investigations that predate evidence coverage and shared objection clocks.
@@ -226,6 +230,7 @@ const candidate = z.object({
   trigger: text,
   uptake: text.nullable(),
   costMYR: text,
+  feasibility: operationalFeasibilitySchema.optional(),
   approvals: strings,
   adverseEffects: strings,
   constraints: strings,
@@ -310,6 +315,7 @@ const ambient = z.object({
 });
 
 const peatland = z.object({
+  paired: pairedSummarySchema.optional(),
   review: peatlandReviewSchema.optional(),
   precision: z
     .object({
@@ -539,6 +545,10 @@ const assessment = z.object({
   sha256: text,
   caseCount: count,
   targetPercent: z.number(),
+  targetRelation: z.literal('greater_than').optional(),
+  input: z
+    .object({ budgetMYR: z.number().nonnegative().optional() })
+    .optional(),
   tolerancePercent: z.number(),
 });
 // A check of one published model version, outside the national assessment.
@@ -569,6 +579,7 @@ const regionalModelCheck = z.strictObject({
   ranking_eligible: z.literal(false),
 });
 export const researchInvestigationSchema = investigation.extend({
+  paired_update: z.literal(true).optional(),
   regional_model_check: regionalModelCheck.optional(),
   related_investigation: z
     .object({

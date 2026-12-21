@@ -4,7 +4,10 @@ import { expect, it } from 'vitest';
 import type { Artifact } from '../../app/contracts/artifacts.js';
 import { contractHash, parseContractJson } from '../../app/contracts/json.js';
 import type { DamageEvidenceMaintenance } from '../../app/capabilities/damage-evidence-maintenance/index.js';
-import { peatlandReview } from '../../app/capabilities/research/assessment/peatland.js';
+import {
+  pairedLosses,
+  peatlandReview,
+} from '../../app/capabilities/research/assessment/peatland.js';
 import { exactEvidenceRef } from '../../app/capabilities/damage-evidence-review/science.js';
 import { localTaskIdentity as identity } from '../../app/tasks/runtime.js';
 import {
@@ -18,6 +21,8 @@ import {
 } from '../../app/capabilities/research/assessment.js';
 import { researchInvestigationSchema } from '../../app/contracts/research-preview.js';
 import { setup } from './helpers/research-reuse.js';
+import { revisionComparison } from '../../app/capabilities/research/changes.js';
+import { registeredCheck } from '../../app/capabilities/research/assessment/registered-check.js';
 
 const question =
   'How could Malaysia have reduced health losses from haze in 2015 by at least 10%?';
@@ -81,6 +86,55 @@ function uploaded(content: Artifact['content']): Artifact {
     original_byte_sha256: contractHash(content),
   };
 }
+// Synthetic joint draws. The best and worst outcomes require preserving
+// within-run pairs, including a draw in which the losses increased.
+const paired = {
+  schema_version: 'haze.research.peatland-pairs.v1',
+  case: decision.case,
+  study_sha256: decision.sha256.study,
+  unit: '2015 USD',
+  source_locator: 'Fictional table for automated testing',
+  issued_at: '2025-01-01T00:00:00Z',
+  pairing_basis: 'same-model-draw',
+  draws: [
+    { id: 'a', baseline: 1000, remaining: 800 },
+    { id: 'b', baseline: 500, remaining: 550 },
+    { id: 'c', baseline: 2000, remaining: 1700 },
+  ],
+};
+it('keeps national losses paired by draw and rejects incomplete, mismatched or unverifiable submissions', () => {
+  const data = uploaded(paired);
+  expect(pairedLosses([data], now)).toMatchObject({
+    state: 'reported',
+    sourceIds: [data.id],
+    draws: 3,
+    minAvoidedUSD: -50,
+    maxAvoidedUSD: 300,
+    minReduction: -10,
+    maxReduction: 20,
+  });
+  for (const change of [
+    { study_sha256: '0'.repeat(64) },
+    { unit: 'MYR' },
+    { pairing_basis: '' },
+    { pairing_basis: 'Unknown' },
+    { pairing_basis: 'Independent marginal intervals paired by row position' },
+    { issued_at: '2025-12-20T00:00:00Z' },
+    { draws: paired.draws.slice(0, 1) },
+    { draws: [paired.draws[0]!, paired.draws[0]!] },
+    { draws: [...paired.draws, { id: 'd', baseline: 0, remaining: 1 }] },
+    { draws: [...paired.draws, { id: 'd', baseline: 1000, remaining: null }] },
+  ]) {
+    expect(pairedLosses([uploaded({ ...paired, ...change })], now)?.state).toBe(
+      'invalid',
+    );
+  }
+  expect(pairedLosses([{ ...data, sha256: '0'.repeat(64) }], now)?.state).toBe(
+    'invalid',
+  );
+  expect(pairedLosses([data, uploaded(paired)], now)?.state).toBe('conflict');
+});
+
 it('reports decisions only for the matching edition and never treats a blank form as an opinion', () => {
   const form = parseContractJson(
     readFileSync(
@@ -151,6 +205,115 @@ it('requires all originals, a current date, explicit independence and separate c
     { ...record, sha256: '0'.repeat(64) },
   ])
     expect(check(forged)?.state).not.toBe('recorded');
+});
+
+// Fictional projections for the history view only. These are not revised
+// publication data or a test of scientific qualification.
+function projection(source: Artifact) {
+  const assessment = assessResearch(
+    {
+      question,
+      category: 'public_health',
+      mode: 'live',
+      now,
+      deadline: now + 300000,
+      targetPercent: 10,
+      tolerancePercent: 10,
+      caseCount: 100,
+      maxIterations: 10,
+      settingsRevision: 1,
+      evidenceFingerprint: source.sha256,
+      evidence: [exactEvidenceRef(source)],
+    },
+    undefined,
+    [source],
+  );
+  return {
+    id: randomUUID(),
+    objective_id: 'test-projection',
+    finished_at: '2026-01-02T00:00:00Z',
+    assessment: {
+      ...assessment,
+      peatland: {
+        baselineUSD: 1_000_000_000,
+        remainingUSD: 800_000_000,
+        avoidedUSD: 200_000_000,
+        reductionPercent: 20,
+        population: 20_000_000,
+        edition: 2017 as const,
+        perResidentUSD: { baseline: '50', remaining: '40', avoided: '10' },
+        paired: pairedLosses([source], now)!,
+        sourceIds: {
+          study: 's',
+          supplement: 'a',
+          thesis: 't',
+          population: 'p',
+          review: 'r',
+        },
+        scientificallyQualified: false as const,
+        limitations: [],
+      },
+    },
+  };
+}
+
+it('shows national totals and reduction changes even if avoided loss stays constant', () => {
+  const before = projection(uploaded(paired));
+  const after = projection(uploaded(paired));
+  Object.assign(after.assessment.peatland, {
+    baselineUSD: 1_250_000_000,
+    remainingUSD: 1_050_000_000,
+    reductionPercent: 16,
+    perResidentUSD: { baseline: '62.50', remaining: '52.50', avoided: '10' },
+  });
+  const delta = revisionComparison(before, {
+    ...after,
+    predecessor: before.id,
+  });
+  expect(delta?.rows).toEqual([
+    {
+      label: 'Approximate national baseline loss (2015 USD)',
+      before: '1,000,000,000',
+      after: '1,250,000,000',
+    },
+    {
+      label: 'Approximate national remaining loss (2015 USD)',
+      before: '800,000,000',
+      after: '1,050,000,000',
+    },
+    { label: 'Approximate national reduction', before: '20%', after: '16%' },
+  ]);
+  expect(delta?.note).toBeUndefined();
+});
+
+it('distinguishes changed paired inputs with identical extrema from a new capture of identical content', () => {
+  const original = uploaded(paired);
+  const before = projection(original);
+  const again = projection(uploaded(paired));
+  expect(
+    revisionComparison(before, { ...again, predecessor: before.id }),
+  ).toEqual({ previous_id: before.id, rows: [] });
+  const changed = uploaded({
+    ...paired,
+    draws: [
+      { id: 'a', baseline: 950, remaining: 760 },
+      ...paired.draws.slice(1),
+    ],
+  });
+  const delta = revisionComparison(before, {
+    ...projection(changed),
+    predecessor: before.id,
+  });
+  expect(delta?.rows).toEqual([
+    {
+      label: 'Supplied paired input (SHA-256)',
+      before: original.sha256,
+      after: changed.sha256,
+    },
+  ]);
+  expect(delta?.note).toMatch(
+    /submitted pairs.*published national.*unchanged/i,
+  );
 });
 
 it.runIf(process.env.HAZE_MY_2015_DIRECTORY)(
@@ -284,6 +447,128 @@ it.runIf(process.env.HAZE_MY_2015_DIRECTORY)(
       original.peatland!.sourceIds,
     );
     expect(reused.valid_until).toBe(decision.expires_at);
+    const draws = save(paired);
+    const pins = [exactEvidenceRef(record), exactEvidenceRef(draws)];
+    const withPairs = () =>
+      service.mutation(identity, randomUUID(), question, (store) =>
+        service.investigate(store, question, 'public_health', prepared, {
+          context_refs: pins,
+        }),
+      );
+    const updated = await finished(withPairs().task_id);
+    // The review-only task cannot provide a match for the new input set.
+    expect(
+      runtime.store.read(updated.task_id, identity).original_request,
+    ).toMatchObject({ context_refs: pins });
+    expect(
+      runtime.store.read(updated.task_id, identity).original_request.scope,
+    ).not.toHaveProperty('reuse');
+    const repeated = await finished(withPairs().task_id);
+    const repeatedRequest = runtime.store.read(
+      repeated.task_id,
+      identity,
+    ).original_request;
+    expect(repeatedRequest.scope).toMatchObject({
+      reuse: { kind: 'discovery', investigationId: updated.id },
+    });
+    expect(repeatedRequest.context_refs).toHaveLength(7);
+    expect(repeatedRequest.context_refs.slice(0, 2)).toEqual(pins);
+    expect(repeated.assessment?.peatland).toEqual(updated.assessment!.peatland);
+    expect(repeated.assessment?.screening?.votes).toHaveLength(4);
+    expect(repeated.assessment?.screening?.votes).not.toEqual(
+      updated.assessment!.screening!.votes,
+    );
+    expect(repeated.valid_until).toBe(decision.expires_at);
+    expect(repeated.charged.tool_calls).toBe(0);
+    const assessed = researchInvestigationSchema.parse(updated).assessment;
+    expect(assessed).toMatchObject({
+      status: 'gap',
+      highestPotential: [],
+      mostRobust: [],
+      peatland: {
+        avoidedUSD: 320000000,
+        scientificallyQualified: false,
+        review: { state: 'recorded' },
+        paired: {
+          state: 'reported',
+          sourceIds: [draws.id],
+          minReduction: -10,
+          maxReduction: 20,
+        },
+      },
+    });
+    expect(
+      assessed?.history.some(
+        (h) => /statistics/i.test(h.action) && h.sources?.includes(draws.id),
+      ),
+    ).toBe(true);
+    expect(
+      runtime.store.read(updated.task_id, identity).result?.answer,
+    ).toMatch(/3 paired.*unverified/i);
+    const altered = structuredClone(updated.assessment!);
+    const summary = altered.peatland!.paired!;
+    if (summary.state !== 'reported') throw new Error('Expected paired data');
+    summary.maxAvoidedUSD += 1;
+    expect(() => registeredCheck('statistics', altered, [draws])).toThrow(
+      /paired/i,
+    );
+    for (const kind of ['action', 'simulation'] as const) {
+      const [row] = service.library.search(repo.scope, updated.id, {
+        kind,
+      }).items;
+      expect(row?.sources).toContainEqual(exactEvidenceRef(draws));
+      expect(row?.projectedResult).toMatch(/3 paired.*unverified/i);
+      expect(row?.status).toBe('gap');
+    }
+    const screen = updated.assessment!.screening!;
+    const all = [
+      ...updated.assessment!.input.evidence!,
+      screen.calculation,
+      screen.proposal,
+      ...screen.votes,
+    ].map((ref) => runtime.store.artifact(ref.id, identity, ref));
+    const fingerprint = updated.assessment!.input.evidenceFingerprint;
+    expect(verifyResearch(updated.assessment!, fingerprint, all)).toBe(true);
+    const oldVersion = {
+      ...updated,
+      id: randomUUID(),
+      assessment: {
+        ...updated.assessment!,
+        peatland: {
+          ...updated.assessment!.peatland!,
+          paired: pairedLosses(
+            [
+              uploaded({
+                ...paired,
+                draws: [
+                  paired.draws[0]!,
+                  paired.draws[1]!,
+                  { id: 'c', baseline: 2000, remaining: 1500 },
+                ],
+              }),
+            ],
+            now,
+          )!,
+        },
+      },
+    };
+    const difference = revisionComparison(oldVersion, {
+      ...updated,
+      predecessor: oldVersion.id,
+    });
+    expect(difference?.rows).toContainEqual({
+      label: 'Supplied paired range of avoided losses (2015 USD)',
+      before: '-50 to 500',
+      after: '-50 to 300',
+    });
+    expect(
+      verifyResearch(
+        updated.assessment!,
+        fingerprint,
+        all.filter((a) => a.id !== draws.id),
+      ),
+    ).toBe(false);
+    expect(searches).toEqual([]);
   },
   90000,
 );

@@ -23,6 +23,8 @@ import {
 } from './assessment/review.ts';
 import { fraction } from './assessment/exact.ts';
 import {
+  applyResearchConstraints,
+  constraintClarification,
   invalidComparisonConstraints,
   researchConstraints,
 } from './assessment/constraints.ts';
@@ -41,7 +43,7 @@ import { acquisitionSteps } from './assessment/originals.js';
 import { regionalStep } from './assessment/regional.js';
 import { ambientComparison } from './assessment/ambient.js';
 import {
-  isPeatlandReview,
+  isPeatlandInput,
   peatlandComparison,
   peatlandQuestion,
 } from './assessment/peatland.js';
@@ -100,6 +102,7 @@ interface Assessment {
   input: AssessmentInput;
   settingsRevision: number;
   targetPercent: number;
+  targetRelation?: 'greater_than';
   tolerancePercent: number;
   caseCount: number;
   gaps: string[];
@@ -169,13 +172,7 @@ export function assessResearch(
   criticReviewedAt?: number,
 ): ResearchAssessment {
   const input = structuredClone(request);
-  const constraints = researchConstraints(input.question, input.targetPercent);
-  input.targetPercent = constraints.targetPercent;
-  if (constraints.budgetMYR !== undefined)
-    input.budgetMYR = Math.min(
-      input.budgetMYR ?? Infinity,
-      constraints.budgetMYR,
-    );
+  applyResearchConstraints(input);
   const {
     mode,
     category,
@@ -203,6 +200,7 @@ export function assessResearch(
             ? 'workdays'
             : 'unresolved',
     targetPercent,
+    ...(input.targetRelation ? { targetRelation: input.targetRelation } : {}),
     tolerancePercent,
     caseCount,
     settingsRevision,
@@ -249,6 +247,10 @@ export function assessResearch(
       return seal(output);
     }
   }
+  if (invalidComparisonConstraints(input.question)) {
+    output.gaps.push(constraintClarification);
+    return seal(output);
+  }
   if (!synthetic) {
     const gap = mode === 'live' && historicalScopeGap(input.question, now);
     if (gap) {
@@ -278,12 +280,6 @@ export function assessResearch(
       rationale: 'Numerical methods are gated pending historical validation.',
       sources: output.sources.map((s) => s.id),
     });
-    if (invalidComparisonConstraints(input.question)) {
-      output.gaps.unshift(
-        'Specify one reduction target of at most 100% and, if needed, a single feasible MYR budget.',
-      );
-      return seal(output);
-    }
     if (mode !== 'live' || invalidPolicy(input) || now >= deadline)
       return seal(output);
     if (input.articleReviewHash) {
@@ -329,7 +325,7 @@ export function assessResearch(
     const peatlandScope = peatlandQuestion(input.question, input.category);
     const suppliedStudy = pinned.some(
       (a) =>
-        !(peatlandScope && isPeatlandReview(a)) &&
+        !(peatlandScope && isPeatlandInput(a)) &&
         (a.producer.kind === 'user' ||
           ![
             'damage.evidence.capture',
@@ -342,6 +338,7 @@ export function assessResearch(
         pinned,
         now,
         input.chartMethod === 'chart-resolution.v1' ? targetPercent : undefined,
+        input.targetRelation,
       );
       if (!peatland) {
         output.gaps = [
@@ -415,6 +412,20 @@ export function assessResearch(
         : [
             'Independent expert assessment of this Malaysia-specific application and a paired uncertainty estimate are missing. No operational recommendation is issued.',
           ];
+      const pairs = peatland.paired;
+      if (pairs?.state === 'reported') {
+        output.gaps = [
+          reviewStatus,
+          pairs.draws +
+            ' paired draws supplied. The source and pairing remain unverified. Independent review of these inputs is required before using them as uncertainty evidence. No operational recommendation is issued.',
+        ];
+      } else if (pairs) {
+        output.gaps.push(
+          pairs.state === 'conflict'
+            ? 'Conflicting paired submissions. Supply a single reconciled national release.'
+            : 'Invalid paired submission. Check the original study, release date, units and matched draw IDs.',
+        );
+      }
       return seal(output);
     }
     const ambient = suppliedStudy

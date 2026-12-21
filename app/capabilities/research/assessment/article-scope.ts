@@ -2,6 +2,7 @@ import { publicEpisode } from '../policy.js';
 import {
   invalidComparisonConstraints,
   normaliseOptimisationIntent,
+  targetPattern,
 } from './constraints.js';
 import { historicalPeriod, researchGeography } from './materials.js';
 
@@ -18,7 +19,7 @@ const counts = new Map([
 export function articlePairScope(question: string, category: string): boolean {
   const count = counts.get(category);
   if (!count || invalidComparisonConstraints(question)) return false;
-  const text = normaliseOptimisationIntent(question)
+  const text = normaliseOptimisationIntent(question.normalize('NFKC'))
     .toLowerCase()
     .trim()
     .replace(/\s+/g, ' ')
@@ -27,7 +28,7 @@ export function articlePairScope(question: string, category: string): boolean {
       '',
     )
     .replace(/[?.]$/, '')
-    .replace(/ by (?:at least )?\d+(?:\.\d+)?\s*(?:%|per\s*cent)$/, '');
+    .replace(new RegExp(' by ' + targetPattern.source + '$', 'i'), '');
   const { period } = publicEpisode(text);
   const geography = researchGeography(text);
   if (!geography || !period || !historicalPeriod(text)) return false;

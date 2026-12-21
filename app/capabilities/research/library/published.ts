@@ -81,7 +81,11 @@ export function publishedScenarios(
   const p = result.peatland;
   if (p) {
     const ids = Object.values(p.sourceIds);
-    const sources = originals([...ids, ...(p.review?.sourceIds ?? [])]);
+    const sources = originals([
+      ...ids,
+      ...(p.review?.sourceIds ?? []),
+      ...(p.paired?.sourceIds ?? []),
+    ]);
     if (!sources || new Set(ids).size !== 5) return [];
     const verdict =
       p.review?.state === 'recorded'
@@ -93,6 +97,14 @@ export function publishedScenarios(
         : p.review
           ? 'Review status · ' + p.review.state + '. '
           : 'Independent review pending. ';
+    const pairs =
+      p.paired?.state === 'reported'
+        ? 'Separate submission of ' +
+          p.paired.draws +
+          ' paired draws (unverified). '
+        : p.paired
+          ? 'Paired submission status · ' + p.paired.state + '. '
+          : '';
     const entry: LibraryEntry = {
       ...conditional,
       sources,
@@ -104,6 +116,7 @@ export function publishedScenarios(
         'Prior restoration of 2.49 million hectares in Sumatra and Kalimantan',
       projectedResult:
         verdict +
+        pairs +
         'About ' +
         p.reductionPercent.toFixed(1) +
         '% lower modelled health losses, USD ' +
@@ -127,7 +140,9 @@ export function publishedScenarios(
         id: item.id + '/simulation/peatland',
         kind: 'simulation',
         summary:
-          'Malaysia, 2015 · Published peatland restoration simulation for health losses. Figure 5 gives approximate 2015 USD values without paired uncertainty. These values cannot establish deaths avoided.',
+          'Malaysia, 2015 · Published peatland restoration simulation for health losses. Figure 5 gives approximate 2015 USD values without paired uncertainty. ' +
+          pairs +
+          'These values cannot establish deaths avoided.',
       },
     ];
   }

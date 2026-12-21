@@ -1,5 +1,9 @@
 # Local research workflow and validation
 
+[21 December sandbox instructions](research-workflow-continuation-2026-12-21.md) · [OpenAI results](malaysia-sandbox-2026-12-21.html) · [Seven-question replay](malaysia-openai-replay-2026-12-21.json) · [Manager chat run](malaysia-openai-chat-2026-12-21.json)
+
+**Current evaluation uses the OpenAI API only.** Run `npm.cmd run research:sandbox` after building. This command uses GPT-6 Luna in a fresh store with local publications and no literature searches. The local-model examples below are historical records, excluded from the current evaluation. Legacy local inference checks are disabled while the research cloud profile is configured.
+
 18 December 2026 · [Agreed design](../superpowers/specs/2026-12-17-autonomous-haze-research-design.md) · [Historical evidence](research-matched-evidence.md)
 
 **Release status — local research preview.** The application can investigate a historical question and preserve a conditional result. Independent approval, paired uncertainty and a genuine revision to the national calculation remain open. The operator has excluded checks that require waiting for a timer. Day-long reliability remains unmeasured.
@@ -178,6 +182,8 @@ A close paraphrase of a reviewed evidence gap can reuse the exact public search 
 For example, after the 2015 national comparison, asking “Which actions could have reduced health losses from haze in Malaysia in 2015 by at least 10%?” reopened all five verified records in the [Manager replay](../../tests/unit/research-peatland-workflow.test.ts). This used zero new retrieval calls. The team repeated the calculation and all four specialist checks. The second question inherited no verdict or ranking. A per-resident request retained its own acquisition record. When the population release changed, the older comparisons lost current status.
 
 The [article checks](../../tests/unit/research-discovery-memory.test.ts) prevent a mechanism mentioned only in a study of Klang from becoming a nationwide suggestion. The team can keep an eligible topic after a search budget edit, subject to fresh checks of the evidence and the applicable assessment settings. Changing the target in the test removed the earlier suggestion.
+
+In the Klang exercise, searching the library for “no benefit” finds the possible null result linked to staggered shifts. For a related question, the Manager receives links to separate local records for staggered shifts and paid breaks, the approved topics and a prompt to check the conflicting finding. The search provider receives no text copied from the paper. If the second paper is missing, the Manager still receives the paid-breaks lead. A close paraphrase reopens both originals and sends the comparison to three automated specialist reviewers. Both proposals remain unranked.
 
 New 2015 library summaries include the [regional emissions question](malaysia-2015-peatland-replay.md#a-separate-question-about-the-physical-model) in `nextEvidence`. In the [independent literature follow-up](../../tests/unit/research-autonomous-case.test.ts), Manager receives the public dataset identifier and a request to check how emissions were calculated. The external search keeps its original query. The prompt contributes no figures, scientific authority or ranking to the next assessment.
 
@@ -372,7 +378,7 @@ To reproduce the combined run after building, use the directory settings above a
 
 The [seven-question local model run](../../output/research/malaysia-seven-local-model.json) used the installed 1.5B model for 16 decisions. It saved 12 conditional simulations and 22 automated checks with zero external attempts and returned to Stopped. The first attempt showed an estimate in the library but only the gap in four Manager responses. After the reporting change, all seven published answers included their reviewed figures. The scheduled Manager must select a current, supported calculation when one is available, even when the proposal remains on hold. A stale or ambiguous review cannot trigger this requirement. The software requests a corrected decision for an omission. It never inserts a missing selection on the model's behalf.
 
-Use the same command with `--ollama` and the model setting above for local inference. The verifier compares the published answers with the saved scenarios in both modes. In local model mode it also checks the model, route and receipts for each task.
+Use the same command with `--openai` for the seven-question OpenAI evaluation. The verifier checks the published answers against the saved scenarios, then checks the selected route, model, unique response IDs and token counts for each task. The earlier local inference flag has been retired for this verifier.
 
 The [repeat run on the final build](../../output/research/malaysia-seven-local-replay.json) made 16 fresh model calls. The seven investigation IDs were new. Matching originals by locator and SHA-256 instead of the new database IDs gave identical comparisons, including all 12 simulation results, descriptions and review states. A locally derived record was treated as an internal reference. Both runs ended with zero external attempts and no qualified plan. The original preview retained its own investigation links.
 

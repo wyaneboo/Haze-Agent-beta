@@ -16,6 +16,19 @@ const fraction = quantity.refine(
 );
 const conditions = z.array(text).min(1).max(16);
 
+/** All capacity quantities use the same unit for this proposed action. */
+export const operationalFeasibilitySchema = z.strictObject({
+  availableCapacity: quantity,
+  requiredCapacity: quantity,
+  capacityUnit: text,
+  approval: z.enum(['granted', 'not-required', 'pending', 'denied']),
+  dependencies: z.enum(['ready', 'missing', 'unknown']),
+  availableFrom: z.iso.date(),
+});
+export type OperationalFeasibility = z.infer<
+  typeof operationalFeasibilitySchema
+>;
+
 /** Evidence captured for a mechanism. The calculation creates all scenario rows. */
 const study = z.strictObject({
   schema_version: z.literal('haze.research.intervention-study.v1'),
@@ -29,6 +42,7 @@ const study = z.strictObject({
   action: text,
   owner: text,
   trigger: text,
+  feasibility: operationalFeasibilitySchema.optional(),
   approvals: conditions,
   dependencies: conditions,
   constraints: conditions,

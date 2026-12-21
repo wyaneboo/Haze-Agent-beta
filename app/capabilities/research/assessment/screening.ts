@@ -70,7 +70,7 @@ export function screeningDecision(
     sources.add(primary.supplementId);
   }
   let reason: string;
-  const registered = registeredCheck(area, value);
+  const registered = registeredCheck(area, value, artifacts);
   const review = reviewScope(value.input);
   if (area === 'operations' || area === 'behaviour') {
     const implementation = implementationCheck(area, value, artifacts);

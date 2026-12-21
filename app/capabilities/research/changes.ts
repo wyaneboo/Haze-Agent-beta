@@ -40,7 +40,14 @@ export function revisionComparison(
     if (before !== after) comparison.rows.push({ label, before, after });
   }
   change('Assessment', a.status, b.status);
-  change('Minimum reduction', a.targetPercent + '%', b.targetPercent + '%');
+  const target = (result: ResearchAssessment) =>
+    (result.targetRelation ? '>' : '') + result.targetPercent + '%';
+  change('Minimum reduction', target(a), target(b));
+  change(
+    'Budget (MYR)',
+    String(a.input.budgetMYR ?? 'Unspecified'),
+    String(b.input.budgetMYR ?? 'Unspecified'),
+  );
   change('Maximum misses', a.tolerancePercent + '%', b.tolerancePercent + '%');
   change('Planned cases', String(a.caseCount), String(b.caseCount));
   change(
@@ -74,9 +81,24 @@ export function revisionComparison(
       current?.perResidentUSD.avoided ?? 'Unavailable',
     );
     change(
+      'Approximate national baseline loss (2015 USD)',
+      format(old?.baselineUSD),
+      format(current?.baselineUSD),
+    );
+    change(
+      'Approximate national remaining loss (2015 USD)',
+      format(old?.remainingUSD),
+      format(current?.remainingUSD),
+    );
+    change(
       'Approximate national avoided loss (2015 USD)',
       format(old?.avoidedUSD),
       format(current?.avoidedUSD),
+    );
+    change(
+      'Approximate national reduction',
+      old ? format(old.reductionPercent) + '%' : 'Unavailable',
+      current ? format(current.reductionPercent) + '%' : 'Unavailable',
     );
     function opinion(p: typeof old) {
       const review = p?.review;
@@ -88,16 +110,56 @@ export function revisionComparison(
         : (review?.state ?? 'None');
     }
     change('Submitted review', opinion(old), opinion(current));
+    function paired(result: ResearchAssessment) {
+      const data = result.peatland?.paired;
+      if (data?.state !== 'reported') return { release: data?.state ?? 'None' };
+      return {
+        sha256: result.input.evidence?.find(
+          (pin) => pin.id === data.sourceIds[0],
+        )?.sha256,
+        release: data.issuedAt + ' · ' + data.draws + ' draws',
+        avoided:
+          format(data.minAvoidedUSD) + ' to ' + format(data.maxAvoidedUSD),
+        reduction: data.minReduction + '% to ' + data.maxReduction + '%',
+      };
+    }
+    const earlier = paired(a);
+    const latest = paired(b);
+    const beforePairs = comparison.rows.length;
+    change('Supplied paired release', earlier.release, latest.release);
+    // Interior draws can change without moving the extrema. A new artifact
+    // ID for the same content, by itself, is not a change to the submission.
+    if (earlier.sha256 && latest.sha256)
+      change('Supplied paired input (SHA-256)', earlier.sha256, latest.sha256);
+    change(
+      'Supplied paired range of avoided losses (2015 USD)',
+      earlier.avoided ?? 'Unavailable',
+      latest.avoided ?? 'Unavailable',
+    );
+    change(
+      'Supplied paired reduction range',
+      earlier.reduction ?? 'Unavailable',
+      latest.reduction ?? 'Unavailable',
+    );
     if (
       old &&
       current &&
-      old.population !== current.population &&
       old.baselineUSD === current.baselineUSD &&
       old.avoidedUSD === current.avoidedUSD &&
-      old.remainingUSD === current.remainingUSD
-    )
-      comparison.note =
-        'The population release changed the per-resident calculation. The national loss estimates are unchanged.';
+      old.remainingUSD === current.remainingUSD &&
+      old.reductionPercent === current.reductionPercent
+    ) {
+      const populationChanged = old.population !== current.population;
+      const pairsChanged = comparison.rows.length > beforePairs;
+      if (populationChanged || pairsChanged)
+        comparison.note =
+          (populationChanged
+            ? 'The population release changed the per-resident calculation. '
+            : '') +
+          (pairsChanged
+            ? 'Submitted pairs leave the published national loss estimates unchanged.'
+            : 'The national loss estimates are unchanged.');
+    }
   }
   const response = (r: ResearchAssessment) => {
     const c = r.coverage?.articleComparison;

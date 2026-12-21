@@ -1,0 +1,93 @@
+{
+  "scope": "One operator request from the dashboard to both damage previews. No scheduled work, online retrieval, human approval or field action.",
+  "provider": "openai",
+  "model": "gpt-6-luna",
+  "apiCalls": 4,
+  "structuredCalls": 2,
+  "blockedRequests": 0,
+  "state": "stopped",
+  "message": "@task How could Malaysia have reduced health losses from haze in 2015 by at least 10%?",
+  "task": "740bacab-2cf1-46ad-82c6-ee24a0809ddb",
+  "investigation": "502c7a0f-16a5-4bfd-ae09-8e3fca50d556",
+  "started": "2026-12-21T07:52:46.771Z",
+  "finished": "2026-12-21T07:52:59.443Z",
+  "charged": {
+    "model_calls": 4,
+    "tool_calls": 5,
+    "searches": 0
+  },
+  "routeId": "route-a004f369df4b4fed9d8c88ecb6e2af5196e33afb4d2dce6814415afb6c4d085b",
+  "decisions": ["apply_plan", "wait", "inspect", "finalize"],
+  "tokens": [
+    {
+      "model": "gpt-6-luna",
+      "input": 4925,
+      "output": 174
+    },
+    {
+      "model": "gpt-6-luna",
+      "input": 6015,
+      "output": 148
+    },
+    {
+      "model": "gpt-6-luna",
+      "input": 4981,
+      "output": 151
+    },
+    {
+      "model": "gpt-6-luna",
+      "input": 4534,
+      "output": 323
+    }
+  ],
+  "publishedAnswer": "Malaysia · August to October 2015 haze · modeled health losses in 2015 USD\n- Kiely et al. estimated about USD 1.3 billion in losses. With 2.49 million hectares already restored in Sumatra and Kalimantan, about USD 980 million would remain.\n- The Malaysia segment of Figure 5 suggests about USD 320 million avoided. The approximate 24.6% reduction meets the 10% numerical target on the central estimate alone.\n- Varying each measured span by one pixel and the rounded baseline by USD 50 million gives about 23.2% to 26.4%. This checks chart precision only. Both ends meet the target.\n- Using the 2017 Health Facts final 2015 population, the per-resident figures are USD 41.69 before restoration, USD 31.42 with restoration and USD 10.26 avoided. Each is rounded independently.\n- The paper values lost healthy life. These amounts do not measure realized savings or deaths.\n- Independent expert assessment of this Malaysia-specific application and a paired uncertainty estimate are missing. No operational recommendation is issued.\n\nOriginals used for this estimate\n- Kiely et al. (2021), Assessing costs of Indonesian fires and the benefits of restoring peatland · PDF p. 2, pp. 4–5, p. 6 Figure 5 and pp. 7–8 · https://link.springer.com/content/pdf/10.1038/s41467-021-27353-x.pdf\n- Kiely et al. (2021), supplementary information · PDF pp. 4–5, sections 4–5 and Table 5 · https://static-content.springer.com/esm/art%3A10.1038%2Fs41467-021-27353-x/MediaObjects/41467_2021_27353_MOESM1_ESM.pdf\n- Nature Communications (2021), peer review file for Kiely et al. · PDF pp. 3–5, 14–15, 17–18 and 24, referees 2 and 3 · https://static-content.springer.com/esm/art%3A10.1038%2Fs41467-021-27353-x/MediaObjects/41467_2021_27353_MOESM2_ESM.pdf\n- Laura Frances Kiely (2020), Peat and vegetation fires in Equatorial Asia · PDF pp. 140, 144 and 150–151, chapter 4 · https://etheses.whiterose.ac.uk/id/eprint/28571/1/Kiely_L_SEE_PhD_2020.pdf\n- Ministry of Health Malaysia, Health Facts 2017 · PDF p. 2, Population and Vital Statistics, total population (thousands), 2015 total and footnote (a) · https://myhdw.moh.gov.my/public/documents/20186/150084/HEALTH+FACTS+2017/98041185-ce34-4877-9ea1-4d5341e43187?version=1.1&download=true\n\nSources\n- [E1] damage.evidence.capture\n- [E2] damage.evidence.capture\n- [E3] damage.evidence.capture\n- [E4] damage.evidence.capture\n- [E5] damage.evidence.capture\n\nLimitations\n- Annualized fire PM2.5 exposure represents long-term health loss, including disability. The baseline includes fires outside Indonesia.\n- The 2015 USD 4,710 value per DALY was transferred from Indonesia. It may understate Malaysian losses.\n- Restoration was simulated using protected areas as a proxy. Actual fire risk could differ.\n- Figure 5 supports an approximate value only. No Malaysia-specific paired uncertainty interval was published.\n- The population release affects only the supplementary per-resident calculation. The study used gridded population.\n- Reference 97 names GPWv4 Population Count, but its DOI (10.7927/H4NP22DQ) identifies Population Density. Confirm which grid was used and how people per cell were calculated before reconstructing the effect.\n- The review checks the calculation or records a gap. It grants no human qualification or operational authority.",
+  "comparison": {
+    "baselineUSD": 1300000000,
+    "remainingUSD": 980000000,
+    "avoidedUSD": 320000000,
+    "reductionPercent": 24.615384615384617,
+    "precision": {
+      "method": "chart-resolution.v1",
+      "study": {
+        "segment": 40,
+        "scale": 498
+      },
+      "thesis": {
+        "segment": 18,
+        "scale": 219
+      },
+      "rangeOverlap": true,
+      "lowerPercent": 23.157425963037184,
+      "upperPercent": 26.398390342052313,
+      "outcome": "above"
+    },
+    "population": 31186100,
+    "edition": 2017,
+    "perResidentUSD": {
+      "baseline": "41.69",
+      "remaining": "31.42",
+      "avoided": "10.26"
+    },
+    "sourceIds": {
+      "study": "e5fd30df-0984-4f6a-98e7-1c5978477385",
+      "supplement": "ce36b5ce-81af-4abe-a095-82bdc66fa35d",
+      "review": "c2b82871-e12f-44b0-a458-bd5ef7f8fec5",
+      "thesis": "d710bd2e-ef06-4900-ae01-dd73c11fb5b1",
+      "population": "c6331b2c-a669-429c-a54b-94b4df8e73dd"
+    },
+    "scientificallyQualified": false,
+    "limitations": [
+      "Annualized fire PM2.5 exposure represents long-term health loss, including disability. The baseline includes fires outside Indonesia.",
+      "The 2015 USD 4,710 value per DALY was transferred from Indonesia. It may understate Malaysian losses.",
+      "Restoration was simulated using protected areas as a proxy. Actual fire risk could differ.",
+      "Figure 5 supports an approximate value only. No Malaysia-specific paired uncertainty interval was published.",
+      "The population release affects only the supplementary per-resident calculation. The study used gridded population.",
+      "Reference 97 names GPWv4 Population Count, but its DOI (10.7927/H4NP22DQ) identifies Population Density. Confirm which grid was used and how people per cell were calculated before reconstructing the effect."
+    ]
+  },
+  "gaps": [
+    "Independent expert assessment of this Malaysia-specific application and a paired uncertainty estimate are missing. No operational recommendation is issued."
+  ],
+  "qualified": false,
+  "receiptNote": "The browser verifier matched each unique OpenAI response ID to a saved model call. This copy excludes provider response IDs."
+}

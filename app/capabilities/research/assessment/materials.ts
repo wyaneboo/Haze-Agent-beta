@@ -5,6 +5,7 @@ import { contractHash } from '../../../contracts/json.js';
 import { publicationArchiveSchema } from '../../../contracts/research-preview.js';
 import { evidencePeriodSchema } from '../../damage-evidence/contracts.js';
 import { publicEpisode } from '../policy.js';
+import { moneyPattern } from './constraints.js';
 import { europePmcId } from '../../damage-evidence/europe-pmc.js';
 
 /** JATS separates title, abstract and original paragraphs. A date in a
@@ -60,6 +61,7 @@ function contiguous(text: string, matches: RegExpExecArray[]) {
 }
 
 export function historicalPeriod(text: string) {
+  text = text.normalize('NFKC').replace(moneyPattern, ' ');
   const dates = [...text.matchAll(/\b(?:19|20)\d\d-\d\d-\d\d\b/g)];
   const named = [...text.matchAll(monthName)];
   const years = text.match(yearNumber);

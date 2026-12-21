@@ -1,7 +1,8 @@
 // After npm run build and installing frontend dependencies, run
 // npm exec --package=@playwright/cli -- node scripts/verify-research-browser.mjs
 // Use an installed Playwright Chromium or set PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH.
-// Add --ollama to run the 2015 @task with a pinned local model in a fresh store.
+// Add --openai for a question-only 2015 @task with verified OpenAI receipts.
+// With no flags the browser uses only deterministic software tests.
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
@@ -11,23 +12,24 @@ import { tmpdir } from 'node:os';
 import { delimiter, join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { parseArgs } from 'node:util';
 import { createServer as createVite } from 'vite';
 import { createTaskHandler } from '../dist/tasks/http.js';
 import { localTaskIdentity } from '../dist/tasks/runtime.js';
 import { createExecutionRegistry } from '../dist/composition.js';
 import { fixtureDecision } from '../dist/agents/manager/fixture.js';
-import {
-  installLocalCheck,
-  interactiveModel as model,
-  verifyManager,
-} from './research-ollama-check.mjs';
+import { installResearchCheck } from './research-openai-check.mjs';
 
-const interactive = process.argv.includes('--ollama');
+const interactive = !!parseArgs({
+  options: { openai: { type: 'boolean' } },
+}).values.openai;
 if (interactive)
   assert.ok(
     process.env.HAZE_MY_2015_DIRECTORY?.trim(),
-    'Set HAZE_MY_2015_DIRECTORY to run the local chat exercise.',
+    'Set HAZE_MY_2015_DIRECTORY to run the OpenAI chat exercise.',
   );
+const check = installResearchCheck({ openai: interactive });
+const apiFetch = globalThis.fetch;
 if (interactive) await mkdir('tmp', { recursive: true });
 
 const require = createRequire(import.meta.url);
@@ -53,8 +55,7 @@ function backend({
   queued,
   article = false,
   reopen = false,
-  localModel,
-  taskModel,
+  openai = false,
 } = {}) {
   // A fixture can finish between two renders without making a model call.
   // Hold its first assignment at a cancellable boundary until the pause.
@@ -84,7 +85,7 @@ function backend({
         ? 'follow-up'
         : article
           ? 'article'
-          : taskModel
+          : openai
             ? 'interactive'
             : folder
               ? 'originals'
@@ -102,14 +103,7 @@ function backend({
         }
       : {}),
     env: {
-      ...(localModel ? { HAZE_RESEARCH_OLLAMA_MODEL: localModel } : {}),
-      ...(taskModel ? { HAZE_RESEARCH_TASK_OLLAMA_MODEL: taskModel } : {}),
-      ...(taskModel
-        ? {
-            HAZE_RESEARCH_OLLAMA_CPU_ONLY:
-              process.env.HAZE_RESEARCH_OLLAMA_CPU_ONLY,
-          }
-        : {}),
+      ...(openai ? check.env : {}),
       HAZE_TRACE_FILES: 'off',
       HAZE_TRACE_STDOUT: 'off',
       ...(folder || article
@@ -120,7 +114,7 @@ function backend({
           }
         : {}),
     },
-    ...((folder || article) && !localModel && !taskModel
+    ...((folder || article) && !openai
       ? {
           model: {
             selection: { provider: 'scripted', model: 'browser-test-manager' },
@@ -349,13 +343,16 @@ async function checkArticleReview(page, catalog) {
 const malaysiaPrompt =
   '@task How could Malaysia have reduced health losses from haze in 2015 by at least 10%?';
 
-async function sendLocalTask(page) {
+async function sendOpenAITask(page) {
   const service = handler.runtime.extension('research').service;
   const status = service.status(service.repository(localTaskIdentity));
   assert.equal(status.state, 'stopped');
-  assert.equal(status.manager_models.one_off.provider, 'ollama');
-  assert.equal(status.manager_models.one_off.model, model);
-  assert.notEqual(status.manager_models.scheduled.provider, 'ollama');
+  for (const role of ['one_off', 'scheduled'])
+    assert.deepEqual(status.manager_models[role], {
+      provider: 'openai',
+      model: check.model,
+      connection: 'network',
+    });
   const [response] = await Promise.all([
     page.waitForResponse(
       (r) =>
@@ -374,7 +371,7 @@ async function sendLocalTask(page) {
   return reply.task.task_id;
 }
 
-async function waitForLocalTask(taskId) {
+async function waitForOpenAITask(taskId) {
   const { runtime } = handler;
   const service = runtime.extension('research').service;
   const repo = service.repository(localTaskIdentity);
@@ -403,10 +400,10 @@ async function waitForLocalTask(taskId) {
     }
     await sleep(750);
   }
-  throw new Error('The local chat exercise exceeded its deadline.');
+  throw new Error('The OpenAI chat exercise exceeded its deadline.');
 }
 
-function localProof(item, record) {
+function openAIProof(item, record) {
   assert.equal(record.task_id, item.task_id);
   assert.equal(record.id, item.id);
   assert.deepEqual(record.assessment.peatland, item.assessment.peatland);
@@ -419,7 +416,7 @@ function localProof(item, record) {
       db.prepare('SELECT COUNT(*) AS n FROM research_investigations').get().n,
       1,
     );
-    const proof = verifyManager(db, item, { interactive: true });
+    const proof = check.verifyManager(db, item);
     const routes = handler.runtime.store.modelRoutes.snapshot(
       item.run_id,
     ).routes;
@@ -428,13 +425,18 @@ function localProof(item, record) {
         Object.values(routes).every(
           (route) => route.route_id === proof.routeId,
         ),
-      'Every admitted role must use the verified local route.',
+      'Every admitted role must use the verified OpenAI route.',
     );
     assert.ok(proof.publishedAnswer.includes(item.assessment.gaps[0]));
     return {
       scope:
         'One operator request from the dashboard to both damage previews. No scheduled work, online retrieval, human approval or field action.',
-      model,
+      provider: 'openai',
+      model: check.model,
+      apiCalls: check.apiCalls,
+      structuredCalls: check.structuredCalls,
+      blockedRequests: check.externalAttempts,
+      state: 'stopped',
       message: malaysiaPrompt,
       task: item.task_id,
       investigation: item.id,
@@ -457,7 +459,7 @@ async function checkMalaysianOriginals(page) {
   await page
     .getByRole('textbox', { name: 'Your message to the Manager' })
     .fill(malaysiaPrompt);
-  const taskId = interactive ? await sendLocalTask(page) : undefined;
+  const taskId = interactive ? await sendOpenAITask(page) : undefined;
   if (!interactive) await button(page, 'Send').click();
   await link(page, 'Open Manager workspace').first().click();
   const panel = workspace(page);
@@ -468,9 +470,10 @@ async function checkMalaysianOriginals(page) {
     const label = panel
       .locator('p')
       .filter({ hasText: 'One-off haze research' });
-    assert.ok((await label.innerText()).includes(model));
+    const text = await label.innerText();
+    assert.ok(text.includes('OpenAI') && text.includes(check.model));
   }
-  const item = interactive ? await waitForLocalTask(taskId) : undefined;
+  const item = interactive ? await waitForOpenAITask(taskId) : undefined;
   await link(panel, 'Damage Appraisal').click();
   const title = page.getByRole('heading', {
     name: /2015 peatland restoration scenario/,
@@ -624,9 +627,158 @@ async function checkMalaysianOriginals(page) {
   await title.waitFor();
   assert.equal(page.url(), expected);
   await checkReviewDraft(page);
-  if (item) return localProof(item, record);
+  if (item) return openAIProof(item, record);
+  await checkPairedSubmission(page, record);
   console.log(
     'Passed Malaysia 2015 chat, both previews, original references, JSON download and conditional library reopen with a scripted Manager and the local evidence folder.',
+  );
+}
+
+// Exercise an ordinary attachment independently of the expert form. Keep the
+// invented outcomes confined to the disposable scripted browser workspace.
+async function checkPairedSubmission(page, previous) {
+  const draft = page.getByRole('textbox', {
+    name: 'Your message to the Manager',
+  });
+  await draft.fill(malaysiaPrompt);
+  await page
+    .getByText('Attach public evidence to @task', { exact: false })
+    .click();
+  const data = {
+    schema_version: 'haze.research.peatland-pairs.v1',
+    case: 'MY-2015-haze-peat-restoration',
+    study_sha256:
+      '7fb5580161a45f9a4759a8876081dc0405d4ed0daa66bb8793b8844a5dc53f86',
+    unit: '2015 USD',
+    source_locator: 'Fictional browser exercise only',
+    issued_at: '2025-01-01T00:00:00Z',
+    pairing_basis: 'same-model-draw',
+    draws: [
+      { id: 'A', baseline: 500, remaining: 550 },
+      { id: 'B', baseline: 1000, remaining: 800 },
+    ],
+  };
+  const [upload] = await Promise.all([
+    page.waitForResponse((r) => new URL(r.url()).pathname === '/api/artifacts'),
+    page.locator('#manager-task-source').setInputFiles({
+      name: 'fictional-pairs.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify(data)),
+    }),
+  ]);
+  const { id, version, sha256 } = await upload.json();
+  await button(page, 'Remove').first().waitFor();
+  const [request] = await Promise.all([
+    page.waitForRequest(
+      (r) => new URL(r.url()).pathname === '/api/manager/chat',
+    ),
+    button(page, 'Send').click(),
+  ]);
+  assert.deepEqual(request.postDataJSON().context_refs, [
+    { id, version, sha256 },
+  ]);
+  await link(page, 'Open Manager workspace')
+    .and(page.locator('a:not([href="/manager/' + previous.task_id + '"])'))
+    .first()
+    .click();
+  await link(workspace(page), 'Damage reduction').click();
+  await page
+    .getByText(/2 paired draws issued 2025-01-01.*-10\.00% to 20\.00%/)
+    .waitFor();
+  await page
+    .getByText(/source and pairing remain unverified. These ranges/)
+    .waitFor();
+  assert.equal(
+    await link(page, 'Submitted draws 1').getAttribute('href'),
+    '#source-' + id,
+  );
+  assert.equal(await page.locator('#source-' + id).count(), 1);
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    link(page, 'Download research JSON').click(),
+  ]);
+  const first = JSON.parse(await readFile(await download.path(), 'utf8'));
+  const { assessment } = first;
+  assert.equal(first.paired_update, true);
+  assert.equal(assessment.status, 'gap');
+  assert.equal(assessment.scientificallyQualified, false);
+  assert.deepEqual(assessment.highestPotential, []);
+  assert.deepEqual(assessment.mostRobust, []);
+  assert.equal(
+    assessment.peatland.avoidedUSD,
+    previous.assessment.peatland.avoidedUSD,
+  );
+  assert.deepEqual(assessment.peatland.paired.sourceIds, [id]);
+  assert.equal(assessment.peatland.paired.minAvoidedUSD, -50);
+  assert.equal(assessment.peatland.paired.maxAvoidedUSD, 200);
+  console.log(
+    'Passed fictional paired submission, conditional preview and source-linked export.',
+  );
+  const initialUrl = page.url();
+  const route = '/api/research/objectives/' + first.objective_id + '/paired';
+  const posts = [];
+  const track = (request) => {
+    const path = new URL(request.url()).pathname;
+    if (request.method() === 'POST' && ['/api/artifacts', route].includes(path))
+      posts.push(path);
+  };
+  page.on('request', track);
+  await page.getByText('Update paired evidence', { exact: true }).click();
+  const uploadNext = page.getByLabel('Paired model results (JSON)');
+  await uploadNext.setInputFiles({
+    name: 'revised-pairs.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(
+      JSON.stringify({
+        ...data,
+        issued_at: '2025-02-01T00:00:00Z',
+        draws: [{ id: 'A', baseline: 500, remaining: 250 }, data.draws[1]],
+      }),
+    ),
+  });
+  assert.deepEqual(posts, []);
+  const [admission] = await Promise.all([
+    page.waitForResponse((r) => new URL(r.url()).pathname === route),
+    button(page, 'Start reassessment').click(),
+  ]);
+  assert.equal(admission.status(), 201);
+  const { task_id } = await admission.json();
+  assert.deepEqual(posts, ['/api/artifacts', route]);
+  page.off('request', track);
+  await link(page, 'Open reassessment in Manager').click();
+  await page.waitForURL('/manager/' + task_id);
+  await link(workspace(page), 'Damage reduction').click();
+  await page.getByRole('heading', { name: 'What changed' }).waitFor();
+  const row = page
+    .getByRole('row')
+    .filter({ hasText: 'Supplied paired range of avoided losses' });
+  assert.deepEqual(await row.locator('td').allTextContents(), [
+    '-50 to 200',
+    '200 to 250',
+  ]);
+  const [newDownload] = await Promise.all([
+    page.waitForEvent('download'),
+    link(page, 'Download research JSON').click(),
+  ]);
+  const revised = JSON.parse(await readFile(await newDownload.path(), 'utf8'));
+  assert.equal(revised.predecessor, first.id);
+  assert.equal(revised.objective_id, first.objective_id);
+  assert.equal(revised.objective_revision, first.objective_revision + 1);
+  assert.equal(
+    revised.assessment.peatland.avoidedUSD,
+    assessment.peatland.avoidedUSD,
+  );
+  assert.equal(revised.assessment.scientificallyQualified, false);
+  await page.goto(initialUrl);
+  await page
+    .getByText(/2 paired draws issued 2025-01-01.*-10\.00% to 20\.00%/)
+    .waitFor();
+  assert.equal(
+    await page.getByText('Update paired evidence', { exact: true }).count(),
+    0,
+  );
+  console.log(
+    'Passed a linked paired release, comparison, fresh export and preserved prior URL.',
   );
 }
 
@@ -1003,16 +1155,16 @@ async function checkFollowUp(page, report) {
   const repo = service.repository(localTaskIdentity);
   assert.equal(service.status(repo).state, 'stopped');
   if (report.manager && report.manager !== 'scripted') {
-    assert.equal(
-      service.status(repo).manager_models.scheduled.model,
-      report.manager,
-    );
+    // Historical receipts stay on the earlier investigation. Reopening them
+    // must never activate the archived inference provider.
+    const active = service.status(repo).manager_models.scheduled;
+    assert.equal(active.provider, 'injected');
     await page.goto('/manager');
     const panel = workspace(page);
     await button(panel, 'Start Research').waitFor();
     await panel.getByText('Scheduled Manager', { exact: true }).waitFor();
     const label = panel.locator('p').filter({ hasText: 'Scheduled Manager' });
-    assert.ok((await label.innerText()).includes(report.manager));
+    assert.ok((await label.innerText()).includes('Injected test model'));
     for (const width of [1280, 390]) {
       await page.setViewportSize({
         width,
@@ -1027,7 +1179,7 @@ async function checkFollowUp(page, report) {
         });
     }
     console.log(
-      'Verified local scheduled Manager and stopped state after reopening the saved run.',
+      'Verified an isolated, stopped workspace after reopening the saved run.',
     );
   }
   const prior = service.detail(repo, report.comparison);
@@ -1102,8 +1254,8 @@ async function checkFollowUp(page, report) {
   );
 }
 
-let handler, vite, server, browser, page, catalog, localFetch, report;
-let modelRequests = 0;
+let handler, vite, server, browser, page, catalog, report;
+let allowInference = false;
 try {
   globalThis.fetch = async (input, init) => {
     const url = new URL(input instanceof Request ? input.url : input);
@@ -1111,12 +1263,7 @@ try {
       init?.method ?? (input instanceof Request ? input.method : 'GET');
     const fixture = method === 'GET' && catalog?.response(url);
     if (fixture) return fixture;
-    if (localFetch && url.origin === 'http://127.0.0.1:11434') {
-      // The shared check also validates method, exact path, credentials and
-      // redirect policy before the request can reach the local model.
-      if (method === 'POST') modelRequests++;
-      return localFetch(input, init);
-    }
+    if (allowInference) return apiFetch(input, init);
     const { origin } = url;
     const caller = new Error().stack.split('\n').slice(2, 6).join(' ');
     errors.push(
@@ -1127,7 +1274,7 @@ try {
     );
     throw new Error(errors.at(-1));
   };
-  handler = backend();
+  if (!interactive) handler = backend();
   // Exclude the normal dev plugins, dotenv files and external proxies.
   vite = await createVite({
     root: resolve(import.meta.dirname, '../frontend'),
@@ -1164,48 +1311,59 @@ try {
     });
     return next;
   };
-  page = await freshPage();
-  const expected = await investigate(page);
-  await changePolicy(page);
-  await page.close();
-  await handler.close();
-  handler = backend();
-  page = await freshPage();
-  await reopen(page, expected);
-  await page.close();
-  await handler.close();
-  const queued = [];
-  handler = backend({ queued });
-  page = await freshPage();
-  await checkBudgetRecovery(page, queued);
-  await page.close();
-  await handler.close();
-  catalog = articleCatalog();
-  handler = backend({ article: true });
-  page = await freshPage();
-  await checkArticleReview(page, catalog);
-  catalog = undefined;
-  if (process.env.HAZE_MY_2015_DIRECTORY) {
+  if (!interactive) {
+    page = await freshPage();
+    const expected = await investigate(page);
+    await changePolicy(page);
     await page.close();
     await handler.close();
-    if (interactive) {
-      // Keep the deny-all wrapper in place, including during backend setup.
-      const denyExternal = globalThis.fetch;
-      installLocalCheck({ publicLiterature: false });
-      localFetch = globalThis.fetch;
-      globalThis.fetch = denyExternal;
-    }
+    handler = backend();
+    page = await freshPage();
+    await reopen(page, expected);
+    await page.close();
+    await handler.close();
+    const queued = [];
+    handler = backend({ queued });
+    page = await freshPage();
+    await checkBudgetRecovery(page, queued);
+    await page.close();
+    await handler.close();
+    catalog = articleCatalog();
+    handler = backend({ article: true });
+    page = await freshPage();
+    await checkArticleReview(page, catalog);
+    catalog = undefined;
+    await page.close();
+    await handler.close();
+    handler = undefined;
+  }
+  if (process.env.HAZE_MY_2015_DIRECTORY) {
     handler = backend({
       folder: process.env.HAZE_MY_2015_DIRECTORY,
-      taskModel: interactive ? model : undefined,
+      openai: interactive,
     });
     page = await freshPage();
-    report = await checkMalaysianOriginals(page);
-    if (interactive) {
-      localFetch = undefined;
-      assert.equal(modelRequests, report.charged.model_calls);
+    try {
+      allowInference = interactive;
+      report = await checkMalaysianOriginals(page);
+    } finally {
+      allowInference = false;
     }
-    const followUp = process.env.HAZE_CHECK_FOLLOWUP;
+    if (interactive) {
+      const service = handler.runtime.extension('research').service;
+      assert.equal(
+        service.repository(localTaskIdentity).state().state,
+        'stopped',
+      );
+      assert.equal(check.apiCalls, report.charged.model_calls);
+      assert.equal(check.apiCalls, report.tokens.length);
+      assert.ok(
+        check.structuredCalls > 0,
+        'Expected the OpenAI API to receive a strict final answer schema.',
+      );
+      assert.equal(check.externalAttempts, 0);
+    }
+    const followUp = !interactive && process.env.HAZE_CHECK_FOLLOWUP;
     if (followUp) {
       assert.match(followUp, /^local-literature-[a-zA-Z0-9]{6}$/);
       const run = resolve(import.meta.dirname, '../.state', followUp);
@@ -1221,10 +1379,6 @@ try {
       handler = backend({
         folder: process.env.HAZE_MY_2015_DIRECTORY,
         reopen: true,
-        localModel:
-          report.manager && report.manager !== 'scripted'
-            ? report.manager
-            : undefined,
       });
       page = await freshPage();
       await checkFollowUp(page, report);
@@ -1232,10 +1386,10 @@ try {
   }
   assert.deepEqual(errors, []);
   if (interactive) {
-    const path = 'tmp/malaysia-2015-interactive-manager.json';
+    const path = 'tmp/malaysia-2015-openai-manager.json';
     await writeFile(path, JSON.stringify(report, null, 2) + '\n');
     console.log(
-      'Verified a local interactive Manager from @task through appraisal, reduction, JSON download and library reopen.',
+      'Verified the OpenAI Manager from @task through appraisal, reduction, JSON download and library reopen.',
       path,
     );
   }
@@ -1253,5 +1407,7 @@ try {
   server?.closeAllConnections();
   await handler?.close();
   await vite?.close();
+  globalThis.fetch = apiFetch;
+  check.restore();
   await rm(temp, { recursive: true, force: true, maxRetries: 4 });
 }

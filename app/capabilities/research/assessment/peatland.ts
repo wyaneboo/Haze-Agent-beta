@@ -8,6 +8,9 @@ import {
 import { contractHash } from '../../../contracts/json.js';
 import {
   peatlandDecisionSchema,
+  peatlandPairsSchema,
+  peatlandPairsVersion,
+  type PairedSummary,
   peatlandReviewVersion,
   type PeatlandReview,
 } from '../../../contracts/peatland-review.js';
@@ -17,7 +20,12 @@ import {
 } from '../../damage-evidence/tools.js';
 import { exactEvidenceRef } from '../../damage-evidence-review/science.js';
 import { original } from './materials.js';
-import { actionRequest, normaliseOptimisationIntent } from './constraints.js';
+import {
+  actionRequest,
+  invalidComparisonConstraints,
+  normaliseOptimisationIntent,
+  targetPattern,
+} from './constraints.js';
 import {
   studyFigure,
   thesisFigure,
@@ -36,7 +44,8 @@ const vocabulary = new Set(
 
 /** No transposition to a shorter episode, locality, death count or medical bill. */
 export function peatlandQuestion(question: string, category: string) {
-  if (category !== 'public_health') return false;
+  if (category !== 'public_health' || invalidComparisonConstraints(question))
+    return false;
   const text = normaliseOptimisationIntent(question.normalize('NFKC'))
     .toLowerCase()
     .replace(/[’']s\b/g, '');
@@ -69,7 +78,7 @@ export function peatlandQuestion(question: string, category: string) {
     )
     .replace(/\b2015\b/, ' ')
     .replace(/\baug(?:ust)?\s*(?:to|through|[-–—])\s*oct(?:ober)?\b/, ' ')
-    .replace(/\b\d+(?:\.\d+)?\s*%/, ' ')
+    .replace(targetPattern, ' ')
     .replace(/\b(?:fire )?pm\s*2\.?5\b/, ' ');
   return remaining
     .split(/[\s,.:?!()/-]+/)
@@ -94,15 +103,21 @@ export function nationalHealthLoss() {
 
 // Test the resolution of the printed inputs only. Each endpoint can move
 // half a pixel. The text reports the baseline to the nearest USD 0.1 billion.
-export function chartPrecision(targetPercent: number) {
+export function chartPrecision(
+  targetPercent: number,
+  relation?: 'greater_than',
+) {
   const { segment, scale } = studyFigure;
   const low = (segment - 1) * 4000;
   const high = (segment + 1) * 4000;
   const lowDenominator = (scale + 1) * 1350;
   const highDenominator = (scale - 1) * 1250;
   const target = exact(fraction(targetPercent))!;
-  const meets = (numerator: number, denominator: number) =>
-    BigInt(numerator) * EXACT_DECIMAL_SCALE >= BigInt(denominator) * target;
+  const meets = (numerator: number, denominator: number) => {
+    const delta =
+      BigInt(numerator) * EXACT_DECIMAL_SCALE - BigInt(denominator) * target;
+    return relation ? delta > 0n : delta >= 0n;
+  };
   const outcome = meets(low, lowDenominator)
     ? ('above' as const)
     : meets(high, highDenominator)
@@ -233,7 +248,7 @@ export function regionalMortalityCheck(
 
 /** Routing by envelope is separate from validating the contents. A malformed
  * form must lead to a visible gap without suppressing the published evidence. */
-export function isPeatlandReview(a: Artifact) {
+function isSubmission(a: Artifact, version: string) {
   const { content } = a;
   return (
     a.kind === 'source.import' &&
@@ -241,8 +256,82 @@ export function isPeatlandReview(a: Artifact) {
     !!content &&
     typeof content === 'object' &&
     !Array.isArray(content) &&
-    content.schema_version === peatlandReviewVersion
+    content.schema_version === version
   );
+}
+
+export function isPeatlandInput(a: Artifact) {
+  return (
+    isSubmission(a, peatlandReviewVersion) ||
+    isSubmission(a, peatlandPairsVersion)
+  );
+}
+
+function originalSubmission(a: Artifact) {
+  return (
+    a.evidence_origin === 'user_supplied' &&
+    a.producer.id === a.identity.principal &&
+    a.media_type === 'application/json' &&
+    !!a.original_byte_sha256 &&
+    !a.dependencies.length &&
+    a.sha256 === contractHash(a.content)
+  );
+}
+
+// Report the observed spread of paired differences. These are neither
+// independent approvals nor draws from the operational readiness grid.
+export function pairedLosses(
+  artifacts: readonly Artifact[],
+  now: number,
+): PairedSummary | undefined {
+  const records = artifacts.filter((a) =>
+    isSubmission(a, peatlandPairsVersion),
+  );
+  const [first] = records;
+  if (!first) return;
+  const sourceIds = records.map((a) => a.id);
+  if (records.length !== 1) return { state: 'conflict', sourceIds };
+  const parsed = peatlandPairsSchema.safeParse(first.content);
+  if (
+    !parsed.success ||
+    !originalSubmission(first) ||
+    !malaysia2015Sources.some(
+      (s) => s.id === 'my-2015-study' && s.sha256 === parsed.data.study_sha256,
+    ) ||
+    !(
+      Date.parse(parsed.data.issued_at) <=
+      Math.min(now, Date.parse(first.created_at))
+    )
+  )
+    return { state: 'invalid', sourceIds };
+  const { draws, issued_at } = parsed.data;
+  const avoided = draws.map((d) => d.baseline - d.remaining);
+  const percentages = draws.map(
+    (d) => ((d.baseline - d.remaining) * 100) / d.baseline,
+  );
+  return {
+    state: 'reported',
+    sourceIds,
+    draws: draws.length,
+    issuedAt: issued_at,
+    minAvoidedUSD: Math.min(...avoided),
+    maxAvoidedUSD: Math.max(...avoided),
+    minReduction: Math.min(...percentages),
+    maxReduction: Math.max(...percentages),
+  };
+}
+
+// A different filename, row order or issue date alone does not change the
+// evidence. Compare the two arms within each draw, including interior values.
+export function samePairedDraws(previous: Artifact, next: Artifact) {
+  const a = peatlandPairsSchema.parse(previous.content).draws;
+  const b = peatlandPairsSchema.parse(next.content).draws;
+  if (a.length !== b.length) return false;
+  const rows = new Map(a.map((row) => [row.id, row]));
+  return b.every(({ id, baseline, remaining }) => {
+    const before = rows.get(id);
+    return before?.baseline === baseline && before.remaining === remaining;
+  });
 }
 
 export function peatlandReview(
@@ -250,21 +339,13 @@ export function peatlandReview(
   edition: 2016 | 2017,
   now: number,
 ): PeatlandReview | undefined {
-  const forms = artifacts.filter(isPeatlandReview);
+  const forms = artifacts.filter((a) => isSubmission(a, peatlandReviewVersion));
   const first = forms[0];
   if (!first) return;
   const sourceIds = forms.map((a) => a.id);
   if (forms.length !== 1) return { state: 'conflict', sourceIds };
   const parsed = peatlandDecisionSchema.safeParse(first.content);
-  if (
-    !parsed.success ||
-    first.evidence_origin !== 'user_supplied' ||
-    first.producer.id !== first.identity.principal ||
-    first.media_type !== 'application/json' ||
-    !first.original_byte_sha256 ||
-    first.dependencies.length ||
-    first.sha256 !== contractHash(first.content)
-  )
+  if (!parsed.success || !originalSubmission(first))
     return { state: 'invalid', sourceIds };
   const record = parsed.data;
   const decided = Date.parse(record.decided_at);
@@ -307,6 +388,7 @@ export function peatlandComparison(
   artifacts: readonly Artifact[],
   now: number,
   precisionTarget?: number,
+  targetRelation?: 'greater_than',
 ) {
   const sources = {} as Record<Role, string>;
   for (const [role] of checks) {
@@ -318,14 +400,16 @@ export function peatlandComparison(
   const population = denominator.record.normalized_values[0]!.value;
   const edition = denominator.source.edition!;
   const review = peatlandReview(artifacts, edition, now);
+  const paired = pairedLosses(artifacts, now);
   const national = nationalHealthLoss();
   const rate = (amount: number) => (amount / population).toFixed(2);
   return {
     ...national,
     ...(precisionTarget === undefined
       ? {}
-      : { precision: chartPrecision(precisionTarget) }),
+      : { precision: chartPrecision(precisionTarget, targetRelation) }),
     ...(review ? { review } : {}),
+    ...(paired ? { paired } : {}),
     population,
     edition,
     perResidentUSD: {

@@ -4,6 +4,7 @@ import {
   researchControlSchema as control,
   researchSettingsRequestSchema as settings,
   researchPromoteSchema as promote,
+  researchPairedUpdateSchema as pairedUpdate,
   researchReplaceSchema as replace,
   researchObjectiveRequestSchema as create,
 } from '../../contracts/research.js';
@@ -58,7 +59,9 @@ function route(
 ) {
   const { pathname, method, query, identity, key, body } = request;
   const path = pathname.slice(prefix.length);
-  const objective = /^\/objectives\/([^/]+)\/(history|promote)$/.exec(path);
+  const objective = /^\/objectives\/([^/]+)\/(history|promote|paired)$/.exec(
+    path,
+  );
   const detail = /^\/investigations\/([^/]+)$/.exec(path);
   const repo = service.repository(identity);
   const ok = (body: unknown) => ({ status: 200, body });
@@ -133,6 +136,16 @@ function route(
           body: service.investigate(store, input.question, category, prepared, {
             context_refs: input.context_refs ?? [],
           }),
+        };
+      }
+      if (objective && objective[2] === 'paired') {
+        return {
+          status: 201,
+          body: service.updatePairedEvidence(
+            store,
+            parse(uuid, objective[1]),
+            parse(pairedUpdate, body),
+          ),
         };
       }
       if (objective && objective[2] === 'promote') {

@@ -1,4 +1,5 @@
 import { NIGHTSHIFT_CONTRACT_FAILURE } from './nightshift/runtime.js';
+import { openAIResearchSchema } from './research-openai.js';
 import {
   sampleModelAllowsNoCredential,
   sampleModelEnvironment,
@@ -330,11 +331,13 @@ export function resolveAgentModel(
       ) {
         throw new Error();
       }
+      const structuredResearch = luna ? openAIResearchSchema(input) : undefined;
       const nativeSchema =
-        provider === 'nvidia' &&
-        model === NVIDIA_DEFAULT_MODEL &&
-        input.output_schema !== undefined &&
-        !hasCompoundSchema(input.output_schema);
+        structuredResearch !== undefined ||
+        (provider === 'nvidia' &&
+          model === NVIDIA_DEFAULT_MODEL &&
+          input.output_schema !== undefined &&
+          !hasCompoundSchema(input.output_schema));
       if (input.output_schema !== undefined && !isRecord(input.output_schema))
         throw new Error();
       const context = JSON.stringify(input.context);
@@ -383,7 +386,7 @@ export function resolveAgentModel(
                     json_schema: {
                       name: 'haze_action',
                       strict: true,
-                      schema: input.output_schema,
+                      schema: structuredResearch ?? input.output_schema,
                     },
                   }
                 : { type: 'json_object' },

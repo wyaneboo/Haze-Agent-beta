@@ -1,6 +1,8 @@
 // The test only restricts network destinations. The actual registry,
 // Manager contract, model transport, budgets and receipts belong to the backend.
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { parseEnv } from 'node:util';
 import {
   researchOllamaRoute,
   RESEARCH_OLLAMA_MAX_OUTPUT,
@@ -13,11 +15,29 @@ export const interactiveModel =
   process.env.HAZE_RESEARCH_TASK_OLLAMA_MODEL?.trim() || 'qwen2.5:1.5b';
 const nativeFetch = globalThis.fetch;
 const cpuSetting = process.env.HAZE_RESEARCH_OLLAMA_CPU_ONLY?.trim();
+
+// These legacy checks construct their own task environment. A bare node
+// invocation must still respect the research profile in the project .env.
+function researchCloudConfigured() {
+  if (process.env.HAZE_RESEARCH_CLOUD_PROFILE?.trim()) return true;
+  try {
+    const file = fs.readFileSync(new URL('../.env', import.meta.url), 'utf8');
+    return !!parseEnv(file).HAZE_RESEARCH_CLOUD_PROFILE?.trim();
+  } catch (error) {
+    if (error.code === 'ENOENT') return false;
+    throw error;
+  }
+}
+
 export function installLocalCheck({
   publicLiterature = false,
   inference = true,
   observeManager,
 } = {}) {
+  if (inference && researchCloudConfigured())
+    throw new Error(
+      'HAZE_RESEARCH_CLOUD_PROFILE is configured. Local research inference is disabled.',
+    );
   const route = async (request, init) => {
     const url = new URL(request instanceof Request ? request.url : request);
     if (

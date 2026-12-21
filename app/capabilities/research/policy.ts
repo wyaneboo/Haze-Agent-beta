@@ -14,6 +14,7 @@ import { TaskError } from '../../contracts/tasks.js';
 import { phaseoutQuestion } from './assessment/ambient-report.js';
 import {
   actionRequest,
+  moneyPattern,
   normaliseOptimisationIntent,
 } from './assessment/constraints.js';
 import {
@@ -207,7 +208,9 @@ export function authorisesResearch(question: string) {
       /^(?:how (?:could|would|can|might)|would|could|can|compare)\b/i.test(
         intent,
       )) &&
-    /\b(?:19|20)\d{2}\b/.test(intent) &&
+    /\b(?:19|20)\d{2}\b/.test(
+      intent.normalize('NFKC').replace(moneyPattern, ' '),
+    ) &&
     /\b(?:reduc\w*|prevent\w*|avoid\w*|mitigat\w*|fewer|cut|lower)\b/i.test(
       intent,
     ) &&
@@ -239,9 +242,12 @@ export function publicEpisode(question: string) {
   const places = question.match(
     /\b(?:Klang|Kuala Lumpur|Ipoh|Penang|Selangor|George Town|Kuching|Johor Bahru|Kota Kinabalu|Shah Alam|Putrajaya|Melaka|Johor|Kedah|Kelantan|Negeri Sembilan|Pahang|Perak|Perlis|Sabah|Sarawak|Terengganu|Labuan)\b/gi,
   );
-  const periods = question.match(
-    /\b(?:(?:January|February|March|April|May|June|July|August|September|October|November|December)\s+)?(?:19|20)\d\d\b/gi,
-  );
+  const periods = question
+    .normalize('NFKC')
+    .replace(moneyPattern, ' ')
+    .match(
+      /\b(?:(?:January|February|March|April|May|June|July|August|September|October|November|December)\s+)?(?:19|20)\d\d\b/gi,
+    );
   const unique = (tokens: string[] | null) => {
     const values = new Set(
       tokens?.map((s) => s.toLowerCase().replace(/\s+/g, ' ')),

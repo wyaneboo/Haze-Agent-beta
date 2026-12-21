@@ -986,6 +986,18 @@ export function assembleManagerContext(
     }
     status.truncated = true;
   }
+  if (research && currentPlan && bytes(context) > limit) {
+    // Queued panel members often repeat the same objective and capability.
+    // Only omit exact defaults from this view, keeping any differing values.
+    const capability = objectValue(context.request.scope)?.capability;
+    for (const assignment of context.assignments) {
+      if (assignment.objective_revision === context.objective_revision)
+        delete assignment.objective_revision;
+      if (assignment.capability === capability) delete assignment.capability;
+      if (!assignment.gaps?.length) delete assignment.gaps;
+    }
+    status.truncated = true;
+  }
   if (research && !scopedCorrection && bytes(context) > limit)
     referenceDuplicateReview(context, limit, task, currentPlan);
   if (bytes(context) > limit)

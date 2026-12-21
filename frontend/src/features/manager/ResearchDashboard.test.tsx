@@ -17,6 +17,7 @@ import {
 } from './research-api.ts';
 import { ResearchForm } from './ResearchSettings.tsx';
 import { ResearchResult, InvestigationProgress } from './ResearchPreview.tsx';
+import { preparePairedUpdate } from './PairedEvidence.tsx';
 import type { Settings, Status, InvestigationDetail } from './research-api.ts';
 
 const cadence = { min: 2, normal: 10, max: 60 };
@@ -973,6 +974,40 @@ it('shows leaders only while the provisional investigation is current in both vi
     }
   }
 });
+it('shows the operational evidence behind a held proposal when the saved record supplies it', () => {
+  const assessment = detail.assessment!;
+  const saved = researchInvestigationSchema.parse({
+    ...detail,
+    assessment: {
+      ...assessment,
+      status: 'held',
+      highestPotential: [],
+      candidates: [
+        {
+          ...assessment.candidates[0],
+          independentlyChecked: false,
+          feasibility: {
+            availableCapacity: '0',
+            requiredCapacity: '24',
+            capacityUnit: 'shifts',
+            approval: 'denied',
+            dependencies: 'missing',
+            availableFrom: '2019-10-01',
+          },
+        },
+      ],
+    },
+  });
+  const html = render(<ResearchResult detail={saved} view="comparison" />);
+  expect(html).toContain('0 shifts available');
+  expect(html).toContain('24 shifts required');
+  expect(html).toContain('Available from 2019-10-01');
+  expect(html).toContain('Approval denied');
+  expect(html).toContain('Dependencies missing');
+  const legacy = render(<ResearchResult detail={detail} view="comparison" />);
+  expect(legacy).not.toContain('Operational feasibility');
+  expect(legacy).toContain('Union approval');
+});
 it('labels superseded simulations, separates gaps from passes and retains reviews and evidence', () => {
   const html = render(<ResearchResult detail={detail} view="comparison" />);
   for (const item of [
@@ -1805,6 +1840,23 @@ it('keeps a near miss below the target even when the displayed reduction would r
   expect(html).toMatch(/&lt;10%.*Below/);
 });
 
+it('shows a strict target from the saved assessment and excludes an exact tie', () => {
+  const saved = researchInvestigationSchema.parse({
+    ...ambient,
+    assessment: {
+      ...ambient.assessment,
+      targetPercent: 22.5,
+      targetRelation: 'greater_than',
+      input: { budgetMYR: 4000 },
+    },
+  });
+  const html = render(<ResearchResult detail={saved} view="comparison" />);
+  expect(html).toContain('Numeric target &gt; 22.5%');
+  expect(html).toMatch(/22\.5%.*Not reached/);
+  expect(html).toContain('Target &gt; 22.5% reduction');
+  expect(html).toContain('Budget ≤ MYR 4,000');
+});
+
 const peatland = {
   baselineUSD: 1_300_000_000,
   remainingUSD: 980_000_000,
@@ -1841,6 +1893,150 @@ function peatlandCase(report = peatland, targetPercent = 10) {
     },
   });
 }
+
+it('offers an explicit paired update only on an eligible current comparison', () => {
+  const previous = peatlandCase();
+  const eligible = { ...previous, paired_update: true as const };
+  const markup = render(<ResearchResult detail={eligible} view="comparison" />);
+  expect(markup).toContain('Update paired evidence');
+  expect(markup).toContain('Paired model results (JSON)');
+  expect(markup).toContain('Live tasks may use model providers.');
+  expect(markup).toMatch(/disabled[^>]*>Start reassessment/);
+  expect(markup).toMatch(/previous.*history/i);
+  expect(markup).toMatch(/cannot qualify/i);
+  for (const other of [
+    render(<ResearchResult detail={previous} view="comparison" />),
+    render(<ResearchResult detail={eligible} view="appraisal" />),
+    render(
+      <ResearchResult
+        detail={{ ...eligible, current: false }}
+        view="comparison"
+      />,
+    ),
+    render(
+      <ResearchResult
+        detail={{ ...ambient, paired_update: true }}
+        view="comparison"
+      />,
+    ),
+  ])
+    expect(other).not.toContain('Update paired evidence');
+});
+
+const pairedStudy = '7'.repeat(64);
+const pairedRelease = {
+  schema_version: 'haze.research.peatland-pairs.v1',
+  case: 'MY-2015-haze-peat-restoration',
+  study_sha256: pairedStudy,
+  unit: '2015 USD',
+  source_locator: 'Software test only',
+  issued_at: '2025-02-02T00:00:00Z',
+  pairing_basis: 'same-model-draw',
+  draws: [
+    { id: 'first', baseline: 100, remaining: 75 },
+    { id: 'second', baseline: 80, remaining: 95 },
+  ],
+};
+function pairedDetail() {
+  const saved = peatlandCase();
+  saved.assessment!.sources[0].rawHash = pairedStudy;
+  return {
+    ...saved,
+    id: '2078bd48-6d17-4767-a181-948ecf23647a',
+    objective_id: '11718b6e-9585-462c-8b9d-cb46ee19ecce',
+    objective_revision: 3,
+    paired_update: true as const,
+  };
+}
+const pairFile = (content: unknown) =>
+  new File([JSON.stringify(content)], 'paired.json');
+
+it('rejects malformed, mismatched and earlier paired data before storing a file', async () => {
+  const fetcher = vi.fn<typeof fetch>();
+  vi.stubGlobal('fetch', fetcher);
+  const saved = pairedDetail();
+  for (const file of [
+    new File(['{'], 'paired.json'),
+    pairFile({ ...pairedRelease, unit: 'MYR' }),
+    pairFile({ ...pairedRelease, study_sha256: 'a'.repeat(64) }),
+    pairFile({ ...pairedRelease, issued_at: '2099-01-01T00:00:00Z' }),
+    pairFile({ ...pairedRelease, draws: pairedRelease.draws.slice(1) }),
+  ])
+    await expect(preparePairedUpdate(saved, file)).rejects.toThrow();
+  saved.assessment!.peatland!.paired = {
+    state: 'reported',
+    sourceIds: ['db997a3d-89d6-4764-a82e-f4e31f2ce09d'],
+    issuedAt: pairedRelease.issued_at,
+    draws: 2,
+    minAvoidedUSD: -15,
+    maxAvoidedUSD: 25,
+    minReduction: -18.75,
+    maxReduction: 25,
+  };
+  await expect(
+    preparePairedUpdate(saved, pairFile(pairedRelease)),
+  ).rejects.toThrow(/later/i);
+  expect(fetcher).not.toHaveBeenCalled();
+});
+
+it('imports only on confirmation and retries a lost reassessment receipt with the exact source and operation key', async () => {
+  const source = {
+    id: 'db997a3d-89d6-4764-a82e-f4e31f2ce09d',
+    version: 1,
+    sha256: 'f'.repeat(64),
+  };
+  const task_id = '2358a241-49f9-46f2-91e3-fc422abcea6c';
+  const fetcher = vi
+    .fn<typeof fetch>()
+    .mockResolvedValueOnce(
+      Response.json(
+        {
+          schema_version: 'haze.artifact.v3',
+          ...source,
+          identity: { principal: 'test', workspace: 'test' },
+          producer: { kind: 'user', id: 'test' },
+          kind: 'source.import',
+          created_at: '2025-02-03T00:00:00Z',
+          dependencies: [],
+          content: pairedRelease,
+        },
+        { status: 201 },
+      ),
+    )
+    .mockRejectedValueOnce(new Error('Lost receipt'))
+    .mockResolvedValueOnce(
+      Response.json(
+        {
+          task_id,
+          status_url: '/api/tasks/' + task_id,
+          events_url: '/api/tasks/' + task_id + '/events',
+        },
+        { status: 201 },
+      ),
+    );
+  vi.stubGlobal('fetch', fetcher);
+  const saved = pairedDetail();
+  const upload = await preparePairedUpdate(saved, pairFile(pairedRelease));
+  expect(fetcher).not.toHaveBeenCalled();
+  await expect(upload.send()).rejects.toThrow('Lost receipt');
+  await expect(upload.send()).resolves.toBe(task_id);
+  const path = '/api/research/objectives/' + saved.objective_id + '/paired';
+  const calls = fetcher.mock.calls;
+  expect(calls.map(([url]) => url)).toEqual(['/api/artifacts', path, path]);
+  const operations = calls.map(([, init]) =>
+    new Headers(init?.headers).get('Idempotency-Key'),
+  );
+  expect(operations[1]).toBeTruthy();
+  expect(operations[1]).not.toBe(operations[0]);
+  expect(operations[2]).toBe(operations[1]);
+  expect(calls[1][1]?.body).toBe(calls[2][1]?.body);
+  expect(JSON.parse(String(calls[1][1]?.body))).toEqual({
+    schema_version: 'haze.research.paired-update.v1',
+    expected_revision: 3,
+    investigation_id: saved.id,
+    source,
+  });
+});
 
 function screenedCase(
   base = peatlandCase(),
@@ -1987,6 +2183,42 @@ it('keeps unbound history visible without presenting it as a specialist vote', (
     expect(html).not.toContain('<h3>Epidemiology</h3>');
     expect(html).toContain('Screen evidence · epidemiology');
   }
+});
+
+it('reports a supplied range separately from chart precision and operational uncertainty', () => {
+  const detail = peatlandCase();
+  const paired = {
+    state: 'reported',
+    sourceIds: ['cb46cf8f-9933-4a9d-b837-0178a13a0f53'],
+    draws: 3,
+    issuedAt: '2025-01-01T00:00:00Z',
+    minAvoidedUSD: -50,
+    maxAvoidedUSD: 300,
+    minReduction: -10,
+    maxReduction: 20,
+  };
+  const saved = researchInvestigationSchema.parse({
+    ...detail,
+    assessment: {
+      ...detail.assessment,
+      peatland: { ...peatland, paired },
+      sources: [
+        ...detail.assessment!.sources,
+        {
+          id: paired.sourceIds[0],
+          locator: 'pairs.json',
+          sha256: 'pairs-digest',
+        },
+      ],
+    },
+  });
+  const html = render(<ResearchResult detail={saved} view="comparison" />);
+  expect(html).toMatch(/3 paired.*-10.*20.*unverified/i);
+  expect(html).toContain('href="#source-' + paired.sourceIds[0] + '"');
+  expect(html).toContain('id="source-' + paired.sourceIds[0] + '"');
+  expect(html).toContain('Submitted draws');
+  expect(html).toContain('320,000,000');
+  expect(html).not.toMatch(/highest potential|most robust/i);
 });
 
 it('shows the hypothetical Malaysian health valuation without promoting the chart estimate to an approved action', () => {

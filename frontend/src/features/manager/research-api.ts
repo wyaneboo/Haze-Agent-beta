@@ -1,14 +1,19 @@
 import { useEffect, useState } from 'react';
-import type { z } from 'zod';
+import { z } from 'zod';
+import type { ArtifactRef } from '../../../../app/contracts/artifacts.ts';
 import {
   researchControlSchema,
+  researchPairedUpdateSchema,
   researchSettingsRequestSchema,
   researchPromoteSchema,
   researchReplaceSchema,
   type ResearchReplacement,
   type Settings,
 } from '../../../../app/contracts/research.ts';
-import type { Status } from '../../../../app/contracts/research-preview.ts';
+import type {
+  InvestigationDetail,
+  Status,
+} from '../../../../app/contracts/research-preview.ts';
 export type { Settings, Status };
 export type {
   Assessment,
@@ -97,6 +102,40 @@ async function request(path: string, init: RequestInit): Promise<unknown> {
     );
   }
   return data;
+}
+
+const reassessmentReceipt = z.object({
+  task_id: z.uuid(),
+  status_url: z.string(),
+  events_url: z.string(),
+});
+
+export async function startPairedUpdate(
+  detail: InvestigationDetail,
+  source: ArtifactRef,
+  key: string,
+) {
+  const body = researchPairedUpdateSchema.parse({
+    schema_version: 'haze.research.paired-update.v1',
+    expected_revision: detail.objective_revision,
+    investigation_id: detail.id,
+    source,
+  });
+  const receipt = reassessmentReceipt.safeParse(
+    await request(
+      `objectives/${encodeURIComponent(detail.objective_id)}/paired`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key },
+        body: JSON.stringify(body),
+      },
+    ),
+  );
+  if (!receipt.success)
+    throw new Error(
+      'Could not confirm the new task. Retry with the same file.',
+    );
+  return receipt.data.task_id;
 }
 
 export type Replacement = Omit<ResearchReplacement, 'schema_version'>;

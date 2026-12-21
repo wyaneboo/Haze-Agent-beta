@@ -8,9 +8,10 @@ import {
   sameEvidenceRef,
 } from '../../damage-evidence-review/science.js';
 import { type CandidateResult, type Review, leaders } from './candidates.js';
-import { exact } from './exact.js';
+import { exact, withinBudget } from './exact.js';
 import { recordObjection, resolveRound, type Disputes } from './review.js';
 import type { ResearchAssessment } from '../assessment.js';
+import { operationalGaps } from './feasibility.js';
 
 export const disciplines = {
   epidemiology:
@@ -77,13 +78,8 @@ function testClaim(
         )
       );
     case 'economics': {
-      const cost = exact(c.costMYR),
-        budget = exact(String(value.input.budgetMYR));
       return (
-        cost !== null &&
-        cost >= 0n &&
-        (value.input.budgetMYR === undefined ||
-          (budget !== null && cost <= budget)) &&
+        withinBudget(exact(c.costMYR), value.input.budgetMYR) &&
         (value.valuation
           ? value.valuation.proportional &&
             value.valuation.amount === value.baseline &&
@@ -100,7 +96,7 @@ function testClaim(
         c.approvals.length > 0 &&
         c.dependencies.length > 0 &&
         c.constraints.length > 0 &&
-        Number(study.reach) > 0
+        operationalGaps(study, scope.occurrence_period.end).length === 0
       );
     case 'behaviour':
       return (

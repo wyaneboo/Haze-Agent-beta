@@ -1,5 +1,6 @@
 import type { AssessmentInput, ReferenceEvidence, Study } from './evidence.ts';
 import type { PairedResiduals } from '../../../contracts/research-evidence.js';
+import { documentsOverlap, jointCategory } from './joint.ts';
 
 // Independent rational reconstruction. No producer decimal scale, simulation
 // functions or target/comparison helpers are imported here.
@@ -26,6 +27,12 @@ function equal(a: Ratio, b: Ratio) {
 }
 const one = read('1'),
   hundred = read('100');
+
+function meetsTarget(input: AssessmentInput, difference: Ratio) {
+  return input.targetRelation === 'greater_than'
+    ? difference.n > 0n
+    : difference.n >= 0n;
+}
 
 export interface ReplayCandidate {
   id: string;
@@ -64,11 +71,16 @@ export function replayPairs(
   try {
     const usual = read(base);
     const met = (remaining: string) =>
-      minus(
-        times(minus(usual, read(remaining)), hundred),
-        times(usual, read(String(input.targetPercent))),
-      ).n >= 0n;
+      meetsTarget(
+        input,
+        minus(
+          times(minus(usual, read(remaining)), hundred),
+          times(usual, read(String(input.targetPercent))),
+        ),
+      );
     if (
+      study.id !== result.id ||
+      !documentsOverlap(study.category, study.overlap) ||
       usual.n <= 0n ||
       study.cases.length !== input.caseCount ||
       result.cases.length !== input.caseCount ||
@@ -172,7 +184,11 @@ export function replayUptake(
   uptake = study.uptake,
 ): boolean {
   try {
-    if (output.cases.length !== input.caseCount || output.id !== study.id)
+    if (
+      jointCategory(study.category) ||
+      output.cases.length !== input.caseCount ||
+      output.id !== study.id
+    )
       return false;
     const money = input.category === 'financial_losses';
     const base = read(baseline),
@@ -191,7 +207,7 @@ export function replayUptake(
           : times(effect, times(read(study.reach), participation)),
       );
     const meets = (benefit: Ratio) =>
-      minus(times(benefit, hundred), target).n >= 0n;
+      meetsTarget(input, minus(times(benefit, hundred), target));
     const central = saved(
       study.effectBasis === 'population' ? one : read(uptake),
     );

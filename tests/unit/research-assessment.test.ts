@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { canonicalJson, contractHash } from '../../app/contracts/json.js';
 import { revisionComparison } from '../../app/capabilities/research/changes.js';
+import { replayUptake } from '../../app/capabilities/research/assessment/checker.js';
 import {
   assessResearch,
   referenceEvidence,
@@ -174,7 +175,7 @@ describe('Historical reference exercise', () => {
       'in the first week',
       'within USD 1,000',
       'by 110%',
-      'by more than 25%',
+      'by no more than 25%',
       'between MYR 500 and MYR 2000',
     ]) {
       expect(
@@ -352,6 +353,36 @@ describe('Historical reference exercise', () => {
     );
     expect(result.objections.some((o) => o.state === 'open')).toBe(true);
   });
+  it.each([
+    'Joint',
+    ' JOINT ',
+    'Ｊｏｉｎｔ',
+    'joint_action',
+    'Combined interventions',
+  ])(
+    'keeps %s out of both rankings even with a complete single-action effect',
+    (category) => {
+      const evidence = referenceEvidence();
+      const study = evidence.studies[1]!;
+      study.effect = '1';
+      const single = assessResearch(query, evidence).candidates[1]!;
+      expect(single).toMatchObject({
+        independentlyChecked: true,
+        robust: true,
+      });
+      study.category = category;
+      const result = assessResearch(query, evidence);
+      expect(result.candidates[1]).toMatchObject({
+        independentlyChecked: false,
+        remaining: null,
+        centralMet: null,
+      });
+      expect(result.candidates[1]!.gaps.join()).toMatch(/joint.*overlap/i);
+      expect(result.highestPotential).toEqual(['A']);
+      expect(result.mostRobust).toEqual([]);
+      expect(replayUptake(query, '1000', study, single)).toBe(false);
+    },
+  );
   it('allows sourced new categories, preserves ties, and enforces a budget and a stricter target', () => {
     const evidence = referenceEvidence();
     evidence.studies.push({

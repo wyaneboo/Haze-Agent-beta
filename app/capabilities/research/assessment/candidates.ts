@@ -10,9 +10,17 @@ import {
   digest,
   matchesScope,
 } from './evidence.ts';
-import { evaluateBatch, exact, fraction, product } from './exact.ts';
+import {
+  evaluateBatch,
+  exact,
+  fraction,
+  product,
+  withinBudget,
+} from './exact.ts';
 import { independentReview } from './review.ts';
+import { operationalGaps, studyEnd } from './feasibility.js';
 import { replayCandidate } from './checker.ts';
+import { jointCategory } from './joint.ts';
 
 export function manifest(count: number) {
   return {
@@ -59,20 +67,14 @@ export function simulate(
   } = study;
   const participant = effectBasis === 'participant';
   const cost = exact(costMYR);
-  const budget =
-    input.budgetMYR === undefined ? null : exact(String(input.budgetMYR));
-  const feasible =
-    cost !== null &&
-    cost >= 0n &&
-    (input.budgetMYR === undefined || (budget !== null && cost <= budget));
-  if (!feasible)
+  if (!withinBudget(cost, input.budgetMYR))
     gaps.push('Incremental cost is unknown or exceeds the MYR budget.');
   const compatible = reviewed ? input.mode === 'live' : matchesScope(study);
   if (!compatible)
     gaps.push(
       'Mismatch in the population, timing, endpoint, units, exposure or comparator.',
     );
-  if (category === 'joint')
+  if (jointCategory(category))
     gaps.push(
       'No joint method or paired residuals account for overlapping participation.',
     );
@@ -87,6 +89,7 @@ export function simulate(
     !constraints.length
   )
     gaps.push('Missing mechanism, implementation requirements or approvals.');
+  gaps.push(...operationalGaps(study, studyEnd(study)));
   const base = exact(baseline);
   const effect = portion(study.effect),
     reach = portion(study.reach),
@@ -106,7 +109,12 @@ export function simulate(
   const threshold = fraction(input.targetPercent);
   const requested = exact(threshold)!;
   const breakEvenUptake =
-    eligible && participant && relationship && relationship >= requested
+    eligible &&
+    participant &&
+    relationship &&
+    (input.targetRelation
+      ? relationship > requested
+      : relationship >= requested)
       ? (requested * scale) % relationship === 0n
         ? decimal((requested * scale) / relationship)
         : threshold + '/' + decimal(relationship)
@@ -139,7 +147,12 @@ export function simulate(
   const comparison =
     central === null || base === null
       ? null
-      : compareExactResiduals(base, central, threshold, 'at_least');
+      : compareExactResiduals(
+          base,
+          central,
+          threshold,
+          input.targetRelation ?? 'at_least',
+        );
   const rows = eligible
     ? grid.cases.map(({ id, readiness }) => {
         const offset =
@@ -160,6 +173,7 @@ export function simulate(
     input.caseCount,
     input.targetPercent,
     input.tolerancePercent,
+    input.targetRelation,
   );
   if (eligible && batch.unresolved)
     gaps.push('Incomplete operational range or insufficient exact precision.');
@@ -199,6 +213,7 @@ export function simulate(
       ...constraints,
       ...dependencies,
     ],
+    ...(study.feasibility && { feasibility: study.feasibility }),
     ...batch,
     remaining: comparison?.intervention_damage ?? null,
     avoided,
@@ -260,14 +275,12 @@ export function review(
     ],
     [
       'Technology',
-      !!study.dependencies.length && !!study.constraints.length,
+      !operationalGaps(study, studyEnd(study)).length,
       'Identify capacity and dependencies',
     ],
     [
       'Economics',
-      exact(study.costMYR) !== null &&
-        (input.budgetMYR === undefined ||
-          Number(study.costMYR) <= input.budgetMYR),
+      withinBudget(exact(study.costMYR), input.budgetMYR),
       'Check incremental cost and budget',
     ],
     [
@@ -310,7 +323,10 @@ export function leaders(
 ) {
   const eligible = candidates.filter(
     (c) =>
-      c.independentlyChecked && !unresolved.has(c.id) && c.remaining !== null,
+      c.independentlyChecked &&
+      !c.gaps.length &&
+      !unresolved.has(c.id) &&
+      c.remaining !== null,
   );
   function select(pool: CandidateResult[], robust = false) {
     // All candidates share a positive denominator. Minimum residual maximizes

@@ -32,15 +32,13 @@ afterEach(async () => {
 });
 const identity = { principal: 'research', workspace: 'tests' };
 
-function reportFromArticle(
+function articleCapture(
   text: string,
-  category = 'mortality',
-  scope = 'Malaysia haze in 2015',
-  rawSha = '0'.repeat(64),
-  locator = 'JATS article',
-  id = 'PMC123456',
+  rawSha: string,
+  locator: string,
+  id: string,
 ) {
-  const doc = artifact('damage.evidence.capture', {
+  return artifact('damage.evidence.capture', {
     schema_version: 'haze.damage.evidence.capture.v1',
     evidence_origin: 'external_source',
     stage: 'acquired',
@@ -54,6 +52,17 @@ function reportFromArticle(
     normalized_values: [],
     excerpt: { text, locator },
   });
+}
+
+function reportFromArticle(
+  text: string,
+  category = 'mortality',
+  scope = 'Malaysia haze in 2015',
+  rawSha = '0'.repeat(64),
+  locator = 'JATS article',
+  id = 'PMC123456',
+) {
+  const doc = articleCapture(text, rawSha, locator, id);
   return inspectCoverage(
     { category, question: scope, evidence: [exactEvidenceRef(doc)] },
     [doc],
@@ -518,6 +527,47 @@ const shiftStudy =
   'Klang employers provided staggered shifts to reduce workers’ exposure to haze during September 2019.';
 const shiftEvaluation =
   'In Klang during September 2019, staggered shifts during haze showed no benefit for mortality and raised concerns about unpaid overtime and adverse effects.';
+
+it('keeps later no-benefit and harm studies within three linked checks without reshuffling ordinary evidence', () => {
+  const papers = [
+    shiftStudy,
+    ...[
+      'were compared with usual management',
+      'required staffing costs',
+      'required extra capacity',
+      'showed no benefit for mortality',
+      'raised concerns about unpaid overtime',
+    ].map(
+      (finding) =>
+        'In Klang during September 2019, staggered shifts during haze ' +
+        finding +
+        '.',
+    ),
+  ].map((text, i) =>
+    articleCapture(text, contractHash(text), 'JATS article', 'PMC12345' + i),
+  );
+  const checks = (docs: Artifact[]) =>
+    inspectCoverage(
+      { question, category: 'mortality', evidence: docs.map(exactEvidenceRef) },
+      docs,
+    ).leads[0]!.checks!;
+  expect(checks(papers.slice(0, 4)).map((check) => check.sourceId)).toEqual(
+    papers.slice(1, 4).map((doc) => doc.id),
+  );
+  expect(checks(papers.slice(0, 5)).map((check) => check.sourceId)).toEqual([
+    papers[1]!.id,
+    papers[2]!.id,
+    papers[4]!.id,
+  ]);
+  const selected = checks(papers);
+  expect(selected.map((check) => check.sourceId)).toEqual([
+    papers[1]!.id,
+    papers[4]!.id,
+    papers[5]!.id,
+  ]);
+  expect(selected[1]!.flags.join(' ')).toMatch(/null or inconclusive/);
+  expect(selected[2]!.flags.join(' ')).toMatch(/harms/);
+});
 
 async function investigateShiftStudy(evaluation: string) {
   const check = await run({

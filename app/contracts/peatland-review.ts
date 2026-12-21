@@ -62,3 +62,45 @@ export const peatlandReviewSchema = z.discriminatedUnion('state', [
   }),
 ]);
 export type PeatlandReview = z.infer<typeof peatlandReviewSchema>;
+
+export const peatlandPairsVersion = 'haze.research.peatland-pairs.v1';
+// These are supplied model outcomes for the same national valuation and
+// intervention. Never join marginal distributions by row position.
+export const peatlandPairsSchema = z.strictObject({
+  schema_version: z.literal(peatlandPairsVersion),
+  case: z.literal('MY-2015-haze-peat-restoration'),
+  study_sha256: hash,
+  unit: z.literal('2015 USD'),
+  source_locator: text,
+  issued_at: timestampSchema,
+  pairing_basis: z.literal('same-model-draw'),
+  draws: z
+    .array(
+      z.strictObject({
+        id: z.string().trim().min(1).max(128),
+        baseline: z.int().positive(),
+        remaining: z.int().nonnegative(),
+      }),
+    )
+    .min(2)
+    .max(10000)
+    .refine((rows) => new Set(rows.map((d) => d.id)).size === rows.length),
+});
+
+export const pairedSummarySchema = z.discriminatedUnion('state', [
+  z.strictObject({
+    state: z.literal('reported'),
+    sourceIds: z.array(z.uuid()).length(1),
+    issuedAt: timestampSchema,
+    draws: z.int().min(2),
+    minAvoidedUSD: z.int(),
+    maxAvoidedUSD: z.int(),
+    minReduction: z.number(),
+    maxReduction: z.number(),
+  }),
+  z.strictObject({
+    state: z.enum(['invalid', 'conflict']),
+    sourceIds: z.array(z.uuid()).min(1),
+  }),
+]);
+export type PairedSummary = z.infer<typeof pairedSummarySchema>;

@@ -3,6 +3,7 @@ export {
   createManagerReferenceContract,
   unattendedResearch,
   localResearchTask,
+  managedResearchTask,
   alreadyInspected,
   UNATTENDED_QUESTION,
   reviewHold,

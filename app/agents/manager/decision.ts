@@ -10,7 +10,7 @@ import type { ManagerServices } from '../../orchestration/ports.js';
 import {
   createManagerReferenceContract,
   unattendedResearch,
-  localResearchTask,
+  managedResearchTask,
   alreadyInspected,
   UNATTENDED_QUESTION,
   reviewHold,
@@ -377,8 +377,7 @@ function knownInvalidOutput(
   const action = decision.action;
   if (
     action.type === 'inspect' &&
-    (unattendedResearch(context.request.scope) ||
-      localResearchTask(context.request.scope)) &&
+    managedResearchTask(context.request.scope) &&
     action.artifacts.every((ref) => alreadyInspected(context, ref))
   )
     return {

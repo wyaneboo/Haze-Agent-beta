@@ -96,7 +96,10 @@ export function planSummaries(
     ...(!item.current || summary.staleReason ? ['Historical'] : []),
     ...(result.synthetic ? ['Synthetic'] : []),
     (unconfirmed ? 'held' : status) + ' model only',
-    'Target ' + targetPercent + '%',
+    'Target ' + (result.targetRelation ? '>' : '') + targetPercent + '%',
+    ...(input.budgetMYR === undefined
+      ? []
+      : ['Budget ≤ MYR ' + input.budgetMYR]),
     ...(heldCount ? [heldCount + ' held'] : []),
   ].join(' · ');
   function entry(kind: 'plan' | 'simulation'): LibraryEntry {

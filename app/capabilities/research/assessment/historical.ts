@@ -29,7 +29,12 @@ import {
 } from '../../../contracts/research-evidence.js';
 import { renderExactDecimal } from '../../damage-reduction-planning/exact-comparison.js';
 import { replayContrast } from './checker.js';
-import { normaliseOptimisationIntent } from './constraints.js';
+import {
+  invalidComparisonConstraints,
+  moneyPattern,
+  normaliseOptimisationIntent,
+  targetPattern,
+} from './constraints.js';
 
 const outcomes: Record<
   string,
@@ -107,9 +112,12 @@ function matchesExposure(scope: DamageApplicability) {
 }
 
 export function applicable(input: AssessmentInput, scope: DamageApplicability) {
-  if (!matchesExposure(scope)) return false;
+  if (!matchesExposure(scope) || invalidComparisonConstraints(input.question))
+    return false;
   const q = normaliseOptimisationIntent(input.question.normalize('NFKC'))
     .toLowerCase()
+    .replace(targetPattern, ' ')
+    .replace(moneyPattern, ' ')
     .replace(/[’']s\b/g, '');
   const matches = Object.entries(outcomes).filter(([, o]) => o.terms.test(q));
   if (matches.length !== 1) return false;
@@ -180,11 +188,7 @@ export function applicable(input: AssessmentInput, scope: DamageApplicability) {
     .replace(fire, ' ')
     .replace(pm, ' ')
     .replace(/\bmalaysian?\b/g, ' ')
-    .replace(/\b\d+(?:\.\d+)?\s*(?:%|per\s*cent\b)/, ' ')
-    .replace(
-      /\b(?:keep costs? )?(?:(?:below|under|less than|up to|at most) )?(?:myr|rm)\s*(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{1,2})?\b/,
-      ' ',
-    )
+    .replace(/\bkeep costs?\b/, ' ')
     .replace(/[\s,.:?!()–—-]+/g, ' ');
   if (view) {
     const requested =

@@ -127,6 +127,7 @@ describe('chat after crew demo retirement', () => {
       focusItemId: null,
     });
     expect(html).toMatch(/only the completed decision JSON/i);
+    expect(html).toMatch(/paired.*same model draw/i);
     expect(html).not.toContain('Include each original');
     expect(html).not.toMatch(/<button[^>]*disabled[^>]*>Send<\/button>/);
   });

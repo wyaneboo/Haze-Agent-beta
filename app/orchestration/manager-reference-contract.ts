@@ -39,6 +39,20 @@ export function localResearchTask(scope: unknown) {
   );
 }
 
+// Registered interactive research also runs on hosted routes. Compaction
+// can replace repeated research settings with a pointer to a plan input.
+export function managedResearchTask(scope: unknown) {
+  return (
+    unattendedResearch(scope) ||
+    localResearchTask(scope) ||
+    (record(scope) &&
+      scope.capability === 'damage-evidence-research' &&
+      record(scope.research) &&
+      (typeof scope.research.question === 'string' ||
+        typeof scope.research.same_as === 'string'))
+  );
+}
+
 export function alreadyInspected(
   context: unknown,
   ref: z.infer<typeof artifactRefSchema>,
@@ -329,6 +343,7 @@ function referenceHandleOutputSchema(
   catalogue: ReturnType<typeof referenceCatalogue>,
   scheduled: boolean,
   includeCalculation: boolean,
+  citationList: boolean,
 ): JsonSchema {
   const handles = catalogue.map((entry) => entry.handle);
   const { productHandles, sourceHandles } = selections(catalogue, scheduled);
@@ -343,7 +358,7 @@ function referenceHandleOutputSchema(
           (Array.isArray(value.properties.type.enum) &&
             value.properties.type.enum.length === 1 &&
             value.properties.type.enum[0] === 'finalize'));
-      return Object.fromEntries(
+      const mapped = Object.fromEntries(
         Object.entries(value).map(([key, child]) => {
           if (key === 'properties' && finalize && record(child))
             return [
@@ -393,6 +408,46 @@ function referenceHandleOutputSchema(
           ];
         }),
       );
+      if (
+        finalize &&
+        citationList &&
+        sourceHandles.length &&
+        record(mapped.properties) &&
+        mapped.properties.sources &&
+        mapped.properties.answer &&
+        Array.isArray(mapped.required)
+      ) {
+        // The existing parser binds each exact marker once to both the
+        // sentence and its selected source. No inferred or repaired citations.
+        const markers = sourceHandles.map((handle) => '[' + handle + ']');
+        delete mapped.properties.sources;
+        mapped.required = mapped.required.filter(
+          (field) => field !== 'sources',
+        );
+        mapped.properties.answer = {
+          type: 'object',
+          additionalProperties: false,
+          required: ['text', 'citations'],
+          properties: {
+            text: {
+              type: 'string',
+              minLength: 1,
+              maxLength: 360,
+              description:
+                'Use one sentence of at most 30 words and 360 characters without markers. The service publishes the checked comparison separately.',
+            },
+            citations: {
+              type: 'array',
+              items: { type: 'string', enum: markers },
+              uniqueItems: true,
+              maxItems: markers.length,
+              description:
+                'Choose each supporting source once. Omit review and work product handles.',
+            },
+          },
+        };
+      }
+      return mapped;
     }
     return value;
   };
@@ -628,6 +683,7 @@ export function createManagerReferenceContract<
   context: unknown,
   baseSchema: Schema = managerDecisionSchema as unknown as Schema,
   baseOutputSchema?: JsonSchema,
+  options: { citationList?: boolean } = {},
 ) {
   const baseJSON = baseOutputSchema ?? z.toJSONSchema(baseSchema);
   const referenceCatalog = referenceCatalogue(context);
@@ -637,10 +693,13 @@ export function createManagerReferenceContract<
     record(context.request) &&
     unattendedResearch(context.request.scope);
   const researchChoices =
-    unattended ||
-    (record(context) &&
-      record(context.request) &&
-      localResearchTask(context.request.scope));
+    record(context) &&
+    record(context.request) &&
+    managedResearchTask(context.request.scope);
+  const citationList =
+    researchChoices &&
+    options.citationList === true &&
+    selections(referenceCatalog, true).sourceHandles.length > 0;
   const checked = researchChoices
     ? reviewedCalculations(context, referenceCatalog)
     : [];
@@ -665,6 +724,7 @@ export function createManagerReferenceContract<
       constrained,
       version,
       referenceCatalog,
+      citationList: false,
     };
 
   let outputSchema = constrained
@@ -934,10 +994,12 @@ export function createManagerReferenceContract<
           referenceCatalog,
           researchChoices,
           checked.length > 0,
+          citationList,
         )
       : outputSchema,
     constrained,
     version,
     referenceCatalog,
+    citationList,
   };
 }

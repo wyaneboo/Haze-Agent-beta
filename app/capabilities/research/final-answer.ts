@@ -214,7 +214,11 @@ export const researchFinalRenderer: FinalRenderer = {
       const p = value.peatland;
       const rate = p.perResidentUSD;
       const relation =
-        p.reductionPercent >= value.targetPercent ? 'meets' : 'falls below';
+        value.targetRelation && p.reductionPercent === value.targetPercent
+          ? 'does not meet'
+          : p.reductionPercent >= value.targetPercent
+            ? 'meets'
+            : 'falls below';
       return {
         sections: [
           {
@@ -233,6 +237,7 @@ export const researchFinalRenderer: FinalRenderer = {
                 '% reduction ' +
                 relation +
                 ' the ' +
+                (value.targetRelation ? '>' : '') +
                 value.targetPercent +
                 '% numerical target on the central estimate alone.',
               ...(p.precision
@@ -319,7 +324,12 @@ export const researchFinalRenderer: FinalRenderer = {
                     : s.phaseoutExposureBenefitPercent +
                       '% of the exposure reduction from a global fossil fuel phaseout';
                 const target =
-                  s.reductionPercent >= value.targetPercent ? 'meets' : 'below';
+                  value.targetRelation &&
+                  s.reductionPercent === value.targetPercent
+                    ? 'does not meet'
+                    : s.reductionPercent >= value.targetPercent
+                      ? 'meets'
+                      : 'below';
                 return (
                   label +
                   ' — ' +
@@ -333,6 +343,7 @@ export const researchFinalRenderer: FinalRenderer = {
                   '% reduction, ' +
                   target +
                   ' the ' +
+                  (value.targetRelation ? '>' : '') +
                   value.targetPercent +
                   '% target).'
                 );
@@ -582,9 +593,13 @@ export const researchFinalRenderer: FinalRenderer = {
         (value.valuation
           ? 'MYR at ' + value.valuation.priceYear + ' prices'
           : value.unit) +
-        '. Target reduction of at least ' +
+        '. Target reduction of ' +
+        (value.targetRelation ? 'over ' : 'at least ') +
         value.targetPercent +
-        '%.',
+        '%.' +
+        (value.input.budgetMYR !== undefined
+          ? ' Budget up to MYR ' + value.input.budgetMYR + '.'
+          : ''),
     ];
     for (const item of value.candidates) {
       if (

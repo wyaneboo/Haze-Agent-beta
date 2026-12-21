@@ -61,6 +61,14 @@ export const settingsSchema = z.strictObject({
 export type Settings = z.infer<typeof settingsSchema>;
 
 const expected_revision = z.int().positive();
+export const researchPairedUpdateSchema = z.strictObject({
+  schema_version: z.literal('haze.research.paired-update.v1'),
+  expected_revision,
+  investigation_id: z.uuid(),
+  source: artifactRefSchema,
+});
+export type ResearchPairedUpdate = z.infer<typeof researchPairedUpdateSchema>;
+
 export const researchControlSchema = z.strictObject({
   schema_version: z.literal('haze.research.control.v1'),
   expected_revision,

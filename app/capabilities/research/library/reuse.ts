@@ -45,6 +45,7 @@ import { knownIntervention } from '../assessment/hypotheses.js';
 import { captureFingerprint } from '../capture.js';
 import { damageEvidenceSource } from '../../damage-evidence/registry.js';
 import type { LibraryHit, ResearchLibrary } from '../library.js';
+import { exploratoryEvidence } from './exploratory.js';
 import type {
   Researcher,
   ResearchRepository,
@@ -151,6 +152,7 @@ function compatibleHint(input: AssessmentInput, { settings }: Researcher) {
   const constraints = researchConstraints(input.question, settings.target);
   return (
     input.targetPercent === constraints.targetPercent &&
+    input.targetRelation === constraints.targetRelation &&
     input.budgetMYR === constraints.budgetMYR &&
     input.tolerancePercent === settings.tolerance &&
     input.caseCount === settings.cases &&
@@ -211,6 +213,10 @@ function reviewedOriginals(
     return;
   const rephrased = owner.question !== objective.question;
   if (rephrased) {
+    const limits = researchConstraints(
+      objective.question,
+      state.settings.target,
+    );
     if (
       repo.scope.mode !== 'live' ||
       result.synthetic ||
@@ -223,9 +229,9 @@ function reviewedOriginals(
       result.candidates.length ||
       result.objections.length ||
       result.input.dispute ||
-      result.targetPercent !==
-        researchConstraints(objective.question, state.settings.target)
-          .targetPercent
+      result.targetPercent !== limits.targetPercent ||
+      result.targetRelation !== limits.targetRelation ||
+      result.input.budgetMYR !== limits.budgetMYR
     )
       return;
     if (result.peatland) {
@@ -463,6 +469,7 @@ function liveReplay({ result, artifacts }: Reviewed, request: Request) {
     input.caseCount !== settings.cases ||
     input.tolerancePercent !== settings.tolerance ||
     input.targetPercent !== constraints.targetPercent ||
+    input.targetRelation !== constraints.targetRelation ||
     input.budgetMYR !== constraints.budgetMYR ||
     input.maxIterations !== settings.iterations ||
     input.objectionMinutes !== settings.objectionMinutes ||
@@ -730,13 +737,32 @@ function discovery(saved: Reviewed, request: Request) {
   if (saved.result.objections.some((o) => o.state !== 'resolved')) return;
   // Reuse only the original bytes. The new assignment repeats every scope,
   // chart, denominator and review check and produces a fresh assessment.
-  if (
-    saved.result.peatland &&
-    request.objective.inputs.every((ref) =>
-      saved.result.peatland?.review?.sourceIds.includes(ref.id),
+  if (saved.result.peatland) {
+    const { review, paired, sourceIds } = saved.result.peatland;
+    const supplied = [
+      ...(review?.sourceIds ?? []),
+      ...(paired?.sourceIds ?? []),
+    ];
+    const pins = request.objective.inputs;
+    // Only the five publication records travel through discovery. The
+    // current request must itself supply every exact submission again.
+    if (
+      (review &&
+        (review.state !== 'recorded' ||
+          !(Date.parse(review.expiresAt) > request.now))) ||
+      (paired && paired.state !== 'reported') ||
+      !isDeepStrictEqual(pins, request.original.context_refs) ||
+      pins.length !== supplied.length ||
+      !supplied.every((id) =>
+        pins.some(
+          (pin) =>
+            pin.id === id &&
+            saved.result.input.evidence?.some((r) => isDeepStrictEqual(r, pin)),
+        ),
+      )
     )
-  ) {
-    const ids = new Set(Object.values(saved.result.peatland.sourceIds));
+      return;
+    const ids = new Set(Object.values(sourceIds));
     const originals = saved.artifacts.filter((a) => ids.has(a.id));
     if (
       originals.length === 5 &&
@@ -797,6 +823,18 @@ function discovery(saved: Reviewed, request: Request) {
   }
   // A reviewed evidence gap can save a query. Its snippet remains a lead.
   // Acquisition and all quantitative and review stages still run afresh.
+  const exploratory = saved.result.leads?.filter(
+    (lead) => lead.design || lead.searchTopic,
+  );
+  const ids = new Set([...chain].map((a) => a.id));
+  if (
+    exploratory?.some(
+      (lead) =>
+        !ids.has(lead.sourceId) ||
+        lead.checks?.some((check) => !ids.has(check.sourceId)),
+    )
+  )
+    return;
   if (
     saved.rephrased &&
     ![...chain].some((a) => a.kind === 'damage.evidence.capture')
@@ -806,6 +844,7 @@ function discovery(saved: Reviewed, request: Request) {
     investigationId: saved.previous.id,
     kind: 'discovery' as const,
     synthetic: false,
+    ...(exploratory?.length ? { exploratory: true } : {}),
     ...(saved.rephrased ? {} : { review: saved.review }),
     sources: [...chain].map(ref),
   };
@@ -983,17 +1022,6 @@ function mechanismToRecheck(saved: Reviewed, request: Request) {
       ? 'global fossil fuel phaseout'
       : 'ambient fine particle reduction';
   }
-  // Never forward a discovery passage or a phrase invented by the paper.
-  if (result.baseline) return;
-  for (const lead of result.leads ?? []) {
-    const design = knownIntervention(lead.mechanism);
-    // A paper may mention a mechanism outside the requested episode.
-    if (!design || (lead.design?.topic ?? lead.searchTopic) !== design.topic)
-      continue;
-    const source = artifacts.find((a) => a.id === lead.sourceId);
-    if (source && reviewedChain(request, saved, ref(source)))
-      return design.topic;
-  }
 }
 
 // A similar question can suggest a mechanism, never an answer. Reopen the
@@ -1003,9 +1031,68 @@ type MemoryLead = {
   investigationId: string;
   match: 'similar wording' | 'shared terms';
   subject: string;
+  actionId?: string;
   nextEvidence?: string;
   use: 'untrusted lead for fresh review only';
 };
+
+function* topicsToRecheck(saved: Reviewed, request: Request) {
+  const { result, previous, artifacts } = saved;
+  if (result.candidates.length || result.peatland || result.ambient) {
+    const subject = mechanismToRecheck(saved, request);
+    if (subject) yield { key: subject, subject };
+    return;
+  }
+  if (
+    !request.state.settings.investigate_uncertainty ||
+    result.baseline ||
+    !result.leads?.length
+  )
+    return;
+  // Reconstruct topics and reading prompts from the original passages, even
+  // for older investigations that predate specialist screening. Only fixed
+  // topics, prompts and opaque local pointers may reach the Manager.
+  const { leads } = inspectCoverage(result.input, artifacts);
+  if (!isDeepStrictEqual(leads, result.leads)) return;
+  const checked = new Map<ReturnType<typeof ref>, boolean>();
+  function current(source: ReturnType<typeof ref>) {
+    if (!checked.has(source)) {
+      try {
+        checked.set(source, !!reviewedChain(request, saved, source));
+      } catch {
+        // A missing archive file disqualifies only the leads that need it.
+        checked.set(source, false);
+      }
+    }
+    return checked.get(source);
+  }
+  for (const lead of leads) {
+    const subject = lead.design?.topic ?? lead.searchTopic;
+    if (!subject) continue;
+    const evidence = exploratoryEvidence(previous.id, previous.sources, lead);
+    if (!evidence) continue;
+    const entry = request.library.detail(request.repo.scope, evidence.id);
+    if (
+      entry?.kind !== 'action' ||
+      entry.investigationId !== previous.id ||
+      entry.mechanism !== lead.mechanism ||
+      !isDeepStrictEqual(entry.sources, evidence.sources) ||
+      !evidence.sources.every(current)
+    )
+      continue;
+    yield {
+      key:
+        knownIntervention(lead.mechanism)?.topic ??
+        lead.mechanism.toLowerCase(),
+      subject,
+      actionId: evidence.id,
+      ...(evidence.prompts.length
+        ? { nextEvidence: evidence.prompts.join(' ') }
+        : {}),
+    };
+  }
+}
+
 export function memoryLeads(hits: LibraryHit[], request: Request) {
   const { objective, repo, original } = request;
   const leads: MemoryLead[] = [];
@@ -1052,23 +1139,25 @@ export function memoryLeads(hits: LibraryHit[], request: Request) {
         saved.result.objections.some((o) => o.state !== 'resolved')
       )
         continue;
-      const subject = mechanismToRecheck(saved, request);
-      if (!subject || seen.has(subject)) continue;
-      seen.add(subject);
-      leads.push({
-        investigationId: saved.previous.id,
-        match: hit.reasons.includes('embedding')
-          ? 'similar wording'
-          : 'shared terms',
-        subject,
-        ...(saved.result.peatland &&
-        saved.previous.owned &&
-        objective.literatureFor === owner.id &&
-        publicationFor(objective)?.pmcid === 'PMC8639972'
-          ? { nextEvidence: emissionsFollowUp }
-          : {}),
-        use: 'untrusted lead for fresh review only',
-      });
+      for (const { key, ...brief } of topicsToRecheck(saved, request)) {
+        if (seen.has(key)) continue;
+        seen.add(key);
+        leads.push({
+          investigationId: saved.previous.id,
+          match: hit.reasons.includes('embedding')
+            ? 'similar wording'
+            : 'shared terms',
+          ...brief,
+          ...(saved.result.peatland &&
+          saved.previous.owned &&
+          objective.literatureFor === owner.id &&
+          publicationFor(objective)?.pmcid === 'PMC8639972'
+            ? { nextEvidence: emissionsFollowUp }
+            : {}),
+          use: 'untrusted lead for fresh review only',
+        });
+        if (leads.length === 3) return leads;
+      }
     } catch {
       // Missing or inaccessible prior work must not prevent a fresh search.
     }
