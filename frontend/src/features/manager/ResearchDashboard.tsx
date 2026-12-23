@@ -11,6 +11,7 @@ import {
   ResearchIntent,
   advanceFor,
   replacementFor,
+  runNextFor,
   keys,
   problem,
   when,
@@ -25,6 +26,7 @@ import {
   type Status,
   type Advance,
   type Replacement,
+  type RunNext,
   type Settings,
   type Action,
   type Objective,
@@ -72,12 +74,14 @@ function remoteMessage(
 export function ResearchStatus({
   status,
   onControl,
+  onRunNext,
   onAdvance,
   onReplace,
   disabled,
 }: {
   status: Status;
   onControl: (action: Action) => void;
+  onRunNext?: (target: RunNext) => void;
   onAdvance?: (advance: Advance) => void;
   onReplace?: (replacement: Replacement) => void;
   disabled: boolean;
@@ -87,6 +91,8 @@ export function ResearchStatus({
     status.mode === 'live' ? status.discovery_provider : undefined;
   const providerNote = useId();
   const modelNote = useId();
+  const nextNote = useId();
+  const next = runNextFor(status);
   const scheduled = status.manager_models?.scheduled;
   const oneOff = status.manager_models?.one_off;
   const ordinary = status.manager_models?.ordinary;
@@ -226,7 +232,25 @@ export function ResearchStatus({
         <span className={s.note}>
           Last activity · {when(status.last_activity)}
         </span>
-        <span className={s.note}>Next check · {when(status.next_due)}</span>
+        <div className={s.row}>
+          <span className={s.note} id={nextNote}>
+            Next check · {next && <strong>{outcomes[next.category]} · </strong>}
+            {when(next?.payload.next_due ?? status.next_due)}
+          </span>
+          {next && onRunNext && (
+            <Button
+              key={next.payload.objective_id}
+              size="small"
+              disabled={disabled}
+              aria-describedby={[nextNote, description]
+                .filter(Boolean)
+                .join(' ')}
+              onClick={() => onRunNext(next.payload)}
+            >
+              Run next investigation now
+            </Button>
+          )}
+        </div>
       </div>
       {status.remote_pending.length > 0 && (
         <div className={s.alert}>
@@ -724,7 +748,7 @@ export function ResearchDashboard({ taskId }: { taskId?: string }) {
   const [intent] = useState(() => new ResearchIntent());
   const [draft, edit] = useState<{ revision: number; value: Settings }>();
   const [pending, busy] = useState(false);
-  const [advanceFrom, setAdvanceFrom] = useState<Status>();
+  const [scheduleFrom, setScheduleFrom] = useState<Status>();
   const [failure, fail] = useState('');
   const [message, notify] = useState('');
   const disabled = pending || !!error || !status;
@@ -735,12 +759,14 @@ export function ResearchDashboard({ taskId }: { taskId?: string }) {
       | 'settings'
       | 'promote'
       | { replace: Replacement }
+      | { runNext: RunNext }
       | { advance: Advance },
     item?: Objective,
   ) {
     if (disabled) return;
-    setAdvanceFrom(
-      typeof operation === 'object' && 'advance' in operation
+    setScheduleFrom(
+      typeof operation === 'object' &&
+        ('advance' in operation || 'runNext' in operation)
         ? status
         : undefined,
     );
@@ -748,7 +774,10 @@ export function ResearchDashboard({ taskId }: { taskId?: string }) {
     fail('');
     notify('');
     try {
-      if (typeof operation === 'object' && 'advance' in operation) {
+      if (typeof operation === 'object' && 'runNext' in operation) {
+        await intent.send('run-next', operation.runNext);
+        notify('Next check moved to now.');
+      } else if (typeof operation === 'object' && 'advance' in operation) {
         await intent.send('advance', operation.advance);
         notify(
           'Attempt skipped. Its history is saved. The scheduler checks for eligible work.',
@@ -831,14 +860,15 @@ export function ResearchDashboard({ taskId }: { taskId?: string }) {
         <ResearchStatus
           status={status}
           onControl={(action) => void mutate(action)}
+          onRunNext={(runNext) => void mutate({ runNext })}
           onAdvance={(advance) => void mutate({ advance })}
           onReplace={(replace) => void mutate({ replace })}
-          disabled={disabled || status === advanceFrom}
+          disabled={disabled || status === scheduleFrom}
         />
       ) : (
         !error && <p role="status">Loading research status…</p>
       )}
-      {advanceFrom && feedback}
+      {scheduleFrom && feedback}
       {linked.error && <p role="alert">{linked.error}</p>}
       {linked.data?.items.map((item) => card(item, true))}
       <details onToggle={(e) => open(e.currentTarget.open)}>
@@ -896,7 +926,7 @@ export function ResearchDashboard({ taskId }: { taskId?: string }) {
           <NextTaskPermissions />
         </div>
       </details>
-      {!advanceFrom && feedback}
+      {!scheduleFrom && feedback}
     </section>
   );
 }

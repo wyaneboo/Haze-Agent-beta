@@ -2,16 +2,19 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router';
 import { expect, it, vi, afterEach } from 'vitest';
 import {
+  ResearchDashboard,
   ResearchStatus,
   Library,
   LibraryResults,
   librarySearch,
   libraryPath,
 } from './ResearchDashboard.tsx';
+import * as researchApi from './research-api.ts';
 import {
   ResearchIntent,
   advanceFor,
   replacementFor,
+  runNextFor,
   researchHistorySchema,
   researchInvestigationSchema,
   researchLibrarySchema,
@@ -268,6 +271,120 @@ it('offers only eligible controls with daily limits and unresolved remote calls 
   expect(html('stopped')).toContain('14');
   expect(html('stopped')).toContain('27 model calls');
   expect(html('stopped')).toContain('29 tool calls');
+});
+const nextInvestigation = {
+  objective_id: 'ceaaa515-9bd9-4571-8471-1697af755b47',
+  objective_revision: 7,
+  next_due: '2030-07-24T12:30:00.000Z',
+  category: 'productivity',
+};
+function idleStatus(changes: Record<string, unknown> = {}) {
+  return researchStatusSchema.parse({
+    ...budgetStatus(1),
+    reason: 'Waiting for the next scheduled check.',
+    backlog: 0,
+    remote_pending: [],
+    next_due: nextInvestigation.next_due,
+    run_next: nextInvestigation,
+    ...changes,
+  });
+}
+function idlePanel(current: Status, error?: string) {
+  const query = vi
+    .spyOn(researchApi, 'useResearch')
+    .mockImplementation((schema, path) =>
+      path === 'status' ? { data: schema.parse(current), error } : {},
+    );
+  try {
+    return render(<ResearchDashboard />);
+  } finally {
+    query.mockRestore();
+  }
+}
+it('offers the scheduled category for an early investigation alongside the next check', () => {
+  const current = idleStatus();
+  const html = idlePanel(current);
+  expect(html).toMatch(/Next check.*Productivity.*Run next investigation now/);
+  expect(html).toContain('Pause');
+  expect(html).not.toContain('Skip to next scheduled task');
+  expect(html).not.toMatch(
+    /<button[^>]*disabled[^>]*>Run next investigation now/,
+  );
+  expect(idlePanel(current, 'Status refresh failed.')).toMatch(
+    /<button[^>]*disabled[^>]*>Run next investigation now/,
+  );
+});
+it('withholds an early investigation without an idle scheduler and an advertised target', () => {
+  for (const change of [
+    { run_next: undefined },
+    { state: 'stopped' },
+    { state: 'paused' },
+    { active: 1 },
+    { backlog: 1 },
+    { owned_work: waitingStatus().owned_work },
+    { remote_pending: ['external-task'], run_next: undefined },
+  ]) {
+    expect(idlePanel(idleStatus(change))).not.toContain(
+      'Run next investigation now',
+    );
+  }
+});
+it('keeps an eligible early check available alongside a historical provider warning', () => {
+  const html = idlePanel(
+    idleStatus({
+      remote_pending: ['old-task'],
+      remote_attempts: [
+        {
+          task_id: 'old-task',
+          state: 'unknown',
+          paused: false,
+          replacement_authorised: true,
+        },
+      ],
+    }),
+  );
+  expect(html).toContain('Replacement already authorised');
+  expect(html).toContain('Run next investigation now');
+});
+it('posts the advertised schedule and reuses a retry key only for the same early investigation', async () => {
+  const requests: RequestInit[] = [];
+  vi.stubGlobal('fetch', async (path: string, init: RequestInit) => {
+    expect(path).toBe('/api/research/run-next');
+    requests.push(init);
+    return Response.json(
+      { error: { message: 'The schedule has changed.' } },
+      { status: 409 },
+    );
+  });
+  const intent = new ResearchIntent();
+  const changed = {
+    ...nextInvestigation,
+    next_due: '2030-07-24T13:00:00.000Z',
+  };
+  for (const current of [
+    idleStatus(),
+    idleStatus(),
+    idleStatus({ run_next: changed, next_due: changed.next_due }),
+  ]) {
+    const { payload } = runNextFor(current)!;
+    await expect(intent.send('run-next', payload)).rejects.toThrow(
+      'The schedule has changed.',
+    );
+  }
+  expect(requests[0].method).toBe('POST');
+  expect(JSON.parse(String(requests[0].body))).toEqual({
+    schema_version: 'haze.research.run-next.v1',
+    expected_revision: 2,
+    objective_id: 'ceaaa515-9bd9-4571-8471-1697af755b47',
+    objective_revision: 7,
+    next_due: '2030-07-24T12:30:00.000Z',
+  });
+  const keys = requests.map((request) =>
+    new Headers(request.headers).get('Idempotency-Key'),
+  );
+  expect(keys[0]).toBeTruthy();
+  expect(keys[0]).toBe(keys[1]);
+  expect(keys[1]).not.toBe(keys[2]);
 });
 function budgetStatus(maxSearches?: number, limit = 1, reserved = 0) {
   const pool = { limit: 80, charged: 0, reserved: 0, available: 80 };

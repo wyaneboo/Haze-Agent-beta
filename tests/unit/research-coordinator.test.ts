@@ -55,7 +55,9 @@ async function setup(
         }
       : {}),
   });
-  const server = createServer(handler);
+  // Synchronous fixture work can outlast Node's idle socket timeout under
+  // load. Let teardown close the local connections between test cases.
+  const server = createServer({ keepAliveTimeout: 0 }, handler);
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const address = server.address();
   if (!address || typeof address === 'string')
@@ -723,6 +725,127 @@ it('enforces the latest budget and slot limit on automatic and individual resume
   expect(service.status(repo).active).toBe(0);
 });
 
+async function scheduledResearch() {
+  const api = await setup();
+  const { runtime } = api.handler;
+  const service = runtime.extension('research')!.service as ResearchCoordinator;
+  const repo = service.repository(localTaskIdentity);
+  runtime.store.transaction(() => {
+    service.configure(repo, 1, {
+      ...defaults,
+      categories: defaults.categories.map((c) => ({
+        ...c,
+        enabled: ['mortality', 'productivity'].includes(c.id),
+      })),
+    });
+    service.control(repo, 2, 'start');
+  });
+  for (const item of repo.open())
+    runtime.store.stop(item.task_id, 'failed', 'execution_failed', 'Fixture');
+  service.tick(localTaskIdentity);
+  // Mortality has higher scheduling priority, but productivity is due first.
+  const next = repo.ongoing().find((o) => o.category === 'productivity')!;
+  const later = repo.ongoing().find((o) => o.category === 'mortality')!;
+  next.next_due = next.schedule.news = new Date(
+    Date.now() + 300000,
+  ).toISOString();
+  repo.saveObjective(next);
+  const request = {
+    schema_version: 'haze.research.run-next.v1',
+    expected_revision: repo.state().revision,
+    objective_id: next.id,
+    objective_revision: next.revision,
+    next_due: next.next_due,
+  };
+  return { api, service, repo, next, later, request };
+}
+
+it('runs only the earliest future investigation once, retaining its history and other schedules', async () => {
+  const { api, repo, next, later, request } = await scheduledResearch();
+  expect(await api.get()).toMatchObject({
+    active: 0,
+    backlog: 0,
+    next_due: next.next_due,
+    run_next: {
+      category: 'productivity',
+      objective_id: next.id,
+      objective_revision: next.revision,
+      next_due: next.next_due,
+    },
+  });
+  expect(repo.open()).toHaveLength(0);
+  const [receipt, retry] = await Promise.all([
+    api.post('run-next', request, 'early'),
+    api.post('run-next', request, 'early'),
+  ]);
+  expect(receipt.status).toBe(200);
+  expect(retry.status).toBe(200);
+  expect(await retry.json()).toEqual(await receipt.json());
+  expect((await api.post('run-next', request)).status).toBe(409);
+  // A fast fixture may finish before the HTTP response is read.
+  expect(repo.history(next.id, { limit: 5, offset: 0 }).items).toMatchObject([
+    {
+      owned: true,
+      objective_id: next.id,
+      trigger_code: 'news',
+      predecessor: next.investigation_id,
+    },
+    { id: next.investigation_id },
+  ]);
+  expect(api.pending).toHaveLength(3);
+  expect(repo.objective(later.id)).toEqual(later);
+  expect(repo.objective(next.id).schedule.discovery).toBe(
+    next.schedule.discovery,
+  );
+});
+
+it('rejects stale run-next requests even when the scheduler revision has not changed', async () => {
+  const { api, repo, next, later, request } = await scheduledResearch();
+  for (const change of [
+    { objective_id: later.id },
+    { objective_revision: next.revision + 1 },
+    { next_due: later.next_due },
+    { expected_revision: request.expected_revision - 1 },
+  ])
+    expect((await api.post('run-next', { ...request, ...change })).status).toBe(
+      409,
+    );
+  next.grants = [];
+  repo.saveObjective(next);
+  expect((await api.post('run-next', request)).status).toBe(409);
+  expect(repo.open()).toHaveLength(0);
+  expect(repo.objective(later.id)).toEqual(later);
+});
+
+it('withholds run-next during a pause, budget hold, source retry or due backlog', async () => {
+  const { api, repo, service, next, request } = await scheduledResearch();
+  const original = repo.state();
+  for (const change of [
+    { state: 'paused' as const },
+    { state: 'stopped' as const },
+    {
+      settings: {
+        ...original.settings,
+        daily: { ...original.settings.daily, model_calls: 39 },
+      },
+    },
+  ]) {
+    repo.saveState({ ...original, ...change });
+    expect(service.status(repo)).not.toHaveProperty('run_next');
+    expect((await api.post('run-next', request)).status).toBe(409);
+  }
+  repo.saveState(original);
+  repo.saveObjective({ ...next, status: 'held', schedule: {} });
+  expect(service.status(repo)).not.toHaveProperty('run_next');
+  expect((await api.post('run-next', request)).status).toBe(409);
+  expect(repo.open()).toHaveLength(0);
+  next.next_due = next.schedule.news = new Date(0).toISOString();
+  repo.saveObjective(next);
+  const due = service.status(repo);
+  expect(due.backlog).toBe(1);
+  expect(due).not.toHaveProperty('run_next');
+});
+
 async function idleResearch() {
   const registry = createExecutionRegistry({ mode: 'fixture', env: {} });
   const manager = registry.agents.get('Manager')!;
@@ -1142,6 +1265,14 @@ it.each(['running', 'paused then rescheduled', 'new assessment settings'])(
       store.read(successors[0]!.task_id, localTaskIdentity).original_request
         .scope,
     ).toMatchObject({ search: { topic: 'general' } });
+    if (mode === 'running') {
+      for (const item of repo.open())
+        store.stop(item.task_id, 'failed', 'execution_failed', 'Fixture');
+      service.tick(localTaskIdentity);
+      const idle = service.status(repo);
+      expect(idle.remote_pending).toContain(taskId);
+      expect(idle.run_next?.next_due).toBe(idle.next_due);
+    }
   },
 );
 
@@ -1228,6 +1359,25 @@ it('keeps a timed-out investigation off scheduled lookups and source refreshes u
   service.tick(localTaskIdentity);
   expect(service.status(repo)).toMatchObject({ active: 2, remote_pending: [] });
   expect(service.allowRefresh(localTaskIdentity, taskId)).toBe(true);
+});
+
+it('withholds run-next until a blocking remote attempt settles', async () => {
+  const { service, repo, store, taskId, a, other } =
+    await chargedInvestigation();
+  store.stop(taskId, 'timed_out', 'deadline', 'Task deadline elapsed.');
+  store.stop(other.task_id, 'failed', 'execution_failed', 'Fixture');
+  service.tick(localTaskIdentity);
+  const blocked = service.status(repo);
+  expect(blocked).toMatchObject({
+    active: 0,
+    backlog: 0,
+    remote_pending: [taskId],
+  });
+  expect(blocked.next_due).toBeTruthy();
+  expect(blocked).not.toHaveProperty('run_next');
+  store.completeAttempt(taskId, a.id, { error: 'Remote timeout confirmed.' });
+  service.tick(localTaskIdentity);
+  expect(service.status(repo)).toHaveProperty('run_next');
 });
 
 it('explains a remote hold when only that objective is enabled, even after a settings change', async () => {

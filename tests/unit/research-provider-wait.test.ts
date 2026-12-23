@@ -236,6 +236,23 @@ it.each([503, 500, 429, 'offline', 'timeout'] as const)(
   },
 );
 
+it('allows early discovery only after the scheduled provider retry time', async () => {
+  const { finish, repo, status, dispatched } = await setup();
+  for (const objective of repo.ongoing()) {
+    if (objective.investigation_id) continue;
+    objective.next_due = objective.schedule.discovery = new Date(
+      Date.now() + 3600000,
+    ).toISOString();
+    repo.saveObjective(objective);
+  }
+  finish(503);
+  expect(status()).toMatchObject({ active: 0, backlog: 0 });
+  expect(status()).not.toHaveProperty('run_next');
+  await vi.advanceTimersByTimeAsync(60000);
+  expect(dispatched).toHaveLength(1);
+  expect(status()).toHaveProperty('run_next');
+});
+
 it('keeps increasing waits across Stop and restart, then resets after an accepted decision', async () => {
   const f = await setup();
   f.finish(503);

@@ -144,6 +144,12 @@ For a [scored intervention](../../app/capabilities/research/assessment/candidate
 
 ## What happens when work stalls
 
+### Running the next scheduled check early
+
+When **Autonomous research** shows **Running** with zero active and zero queued, look beside **Next check** for the category and time. Choose **Run next investigation now** to bring that check forward. It uses the usual budget and permissions, keeps the objective's history and leaves other scheduled checks in place. After the investigation, normal scheduling continues.
+
+The button appears only when the scheduler is idle and the next check can run early. A provider delay, unresolved call or insufficient budget can keep it hidden. If the schedule changes before you click, refresh to see the updated check.
+
 ### Moving past an idle Manager
 
 Under **Autonomous research**, look for **Waiting · No pending operations** beside a scheduled task. An expanded investigation also links to **Review wait reason and skip option**. Read the Manager's reason, then choose **Skip to next scheduled task** to end this attempt. The attempt is recorded as cancelled and its evidence stays in history. It cannot become the current reviewed result. The research objective stays on the schedule.

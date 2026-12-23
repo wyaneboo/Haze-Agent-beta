@@ -4,6 +4,7 @@ import type {
   ResearchAdvance,
   ResearchPairedUpdate,
   ResearchReplacement,
+  ResearchRunNext,
 } from '../../contracts/research.js';
 import { revisionComparison } from './changes.js';
 import { observeManager, providerWait } from './provider-wait.js';
@@ -593,6 +594,43 @@ export class ResearchCoordinator {
     this.host.afterCommit(() => this.tick(identityOf(repo)));
     return { revision: state.revision, state: state.state, skipped: item.id };
   }
+  runNext(repo: ResearchRepository, input: ResearchRunNext) {
+    // Timer ticks can change the next check without changing the control
+    // revision. Recompute the offer inside the receipt transaction.
+    const { revision, run_next: target } = this.status(repo);
+    if (
+      !target ||
+      revision !== input.expected_revision ||
+      target.objective_id !== input.objective_id ||
+      target.objective_revision !== input.objective_revision ||
+      target.next_due !== input.next_due
+    )
+      conflict(
+        'The next check changed or cannot run now. Refresh the research workspace.',
+      );
+
+    const state = repo.state();
+    const objective = repo.objective(target.objective_id);
+    const now = iso(this.clock());
+    const activity = triggerCode(objective) as Activity;
+    objective.trigger_code = activity;
+    objective.schedule[activity] = now;
+    objective.next_due = now;
+    objective.updated_at = now;
+    objective.reason = 'Operator brought forward scheduled ' + activity + '.';
+    repo.saveObjective(objective);
+    state.revision++;
+    state.last_activity = now;
+    state.reason = 'Checking due work.';
+    repo.saveState(state);
+    // Use normal admission, including reservations and any new provider wait.
+    this.host.afterCommit(() => this.tick(identityOf(repo)));
+    return {
+      revision: state.revision,
+      state: state.state,
+      objective_id: objective.id,
+    };
+  }
   private replacementTarget(
     repo: ResearchRepository,
     item: Investigation,
@@ -737,13 +775,15 @@ export class ResearchCoordinator {
       this.host.mode === 'live'
         ? configuredQuestions(state.settings, this.env)
         : [];
-    const balance = budget(
-      this.host,
-      repo,
-      state.settings,
-      now,
-      due.find((o) => Date.parse(o.next_due!) <= now) ?? due[0],
-    );
+    const queued = due.filter((o) => Date.parse(o.next_due!) <= now);
+    // Priority determines the next queued job. For future work, use the
+    // earliest clock time and retain that same priority for ties.
+    const candidate =
+      queued[0] ??
+      due.toSorted(
+        (a, b) => Date.parse(a.next_due!) - Date.parse(b.next_due!),
+      )[0];
+    const balance = budget(this.host, repo, state.settings, now, candidate);
     // Start has not seeded a fresh workspace yet. Mirror its first eligible
     // local question without creating work or reserving anything on a GET.
     if (
@@ -758,13 +798,14 @@ export class ResearchCoordinator {
     ) {
       balance.minimum.max_searches = 0;
     }
-    const owned = repo.open().filter((i) => i.owned);
+    const open = repo.open();
+    const owned = open.filter((i) => i.owned);
     const active = owned.filter((i) =>
       ['queued', 'running'].includes(i.status),
     ).length;
     // Recheck future work at its own deadline until a due item actually
     // runs into a shared limit. A search-only hold leaves local checks free.
-    const poolHold = due.some((o) => Date.parse(o.next_due!) <= now)
+    const poolHold = queued.length
       ? allowance(balance, 0, searchLimit(this.host))
       : undefined;
     const next = poolHold
@@ -802,7 +843,7 @@ export class ResearchCoordinator {
               : 'A task was paused manually. Open the task to resume it.'
             : 'A task is waiting. Open the task to check what it needs.'
           : undefined;
-    let remoteHold = '';
+    let remoteBlocked = false;
     const remote_attempts = repo.pendingRemote().flatMap((task_id) => {
       const item = repo.byTask(task_id)!;
       const attempts = this.host.store
@@ -811,15 +852,10 @@ export class ResearchCoordinator {
       const unknown = attempts.some((a) => a.status === 'unknown');
       if (!unknown && !attempts.some((a) => a.status === 'started')) return [];
       const replacement = this.replacementTarget(repo, item, attempts);
-      if (
-        state.state === 'running' &&
-        !active &&
-        !due.length &&
-        item.owned &&
-        item.remote_recovery?.blocked !== false
-      )
-        remoteHold =
-          'A remote call is unresolved. Automatic work on the affected objective is on hold.';
+      // A replacement can release the hold while the old receipt is still
+      // unconfirmed. Keep the warning visible in either case.
+      if (item.owned && item.remote_recovery?.blocked !== false)
+        remoteBlocked = true;
       return [
         {
           task_id,
@@ -832,6 +868,32 @@ export class ResearchCoordinator {
         },
       ];
     });
+    const idle =
+      state.state === 'running' &&
+      !this.closed &&
+      !this.blocked() &&
+      !this.lastError &&
+      now >= Math.max(this.retryAt, retry) &&
+      !owned.length &&
+      !queued.length &&
+      !remoteBlocked;
+    // A retry deadline or midnight budget reset is never a scheduled activity.
+    const run_next =
+      idle &&
+      candidate?.next_due &&
+      candidate.schedule[triggerCode(candidate) as Activity] ===
+        candidate.next_due &&
+      !open.some((item) => item.objective_id === candidate.id) &&
+      !historicalScopeGap(candidate.question, now) &&
+      !resolutionExpired(candidate.resolution, now) &&
+      !allowance(balance, balance.minimum.max_searches, searchLimit(this.host))
+        ? {
+            objective_id: candidate.id,
+            objective_revision: candidate.revision,
+            category: candidate.category,
+            next_due: candidate.next_due,
+          }
+        : undefined;
     return {
       ...state,
       mode: this.host.mode,
@@ -870,7 +932,8 @@ export class ResearchCoordinator {
           ...(advance ? { advance } : {}),
         };
       }),
-      backlog: due.filter((d) => Date.parse(d.next_due!) <= now).length,
+      backlog: queued.length,
+      ...(run_next ? { run_next } : {}),
       next_due:
         state.state === 'running' && Number.isFinite(next)
           ? iso(Math.max(this.retryAt, retry, next))
@@ -882,7 +945,9 @@ export class ResearchCoordinator {
           ? 'The scheduled model is unavailable. New investigations will wait until the next check.'
           : '') ||
         waitingReason ||
-        remoteHold ||
+        (remoteBlocked && state.state === 'running' && !active && !due.length
+          ? 'A remote call is unresolved. Automatic work on the affected objective is on hold.'
+          : '') ||
         state.reason,
       remote_pending: remote_attempts.map((a) => a.task_id),
       remote_attempts,

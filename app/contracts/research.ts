@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { artifactRefSchema } from './artifacts.js';
+import { timestampSchema } from './common.js';
 
 export const categories = [
   'mortality',
@@ -87,6 +88,17 @@ export const researchAdvanceSchema = z.strictObject({
   ...researchAdvanceTarget.shape,
 });
 export type ResearchAdvance = z.infer<typeof researchAdvanceSchema>;
+export const researchRunNextTarget = z.object({
+  objective_id: z.uuid(),
+  objective_revision: expected_revision,
+  next_due: timestampSchema,
+});
+export const researchRunNextSchema = z.strictObject({
+  schema_version: z.literal('haze.research.run-next.v1'),
+  expected_revision,
+  ...researchRunNextTarget.shape,
+});
+export type ResearchRunNext = z.infer<typeof researchRunNextSchema>;
 export const researchSettingsRequestSchema = z.strictObject({
   schema_version: z.literal('haze.research.settings.v1'),
   expected_revision,

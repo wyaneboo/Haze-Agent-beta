@@ -8,8 +8,10 @@ import {
   researchSettingsRequestSchema,
   researchPromoteSchema,
   researchReplaceSchema,
+  researchRunNextSchema,
   type ResearchAdvance,
   type ResearchReplacement,
+  type ResearchRunNext,
   type Settings,
 } from '../../../../app/contracts/research.ts';
 import type {
@@ -142,6 +144,22 @@ export async function startPairedUpdate(
 
 export type Replacement = Omit<ResearchReplacement, 'schema_version'>;
 export type Advance = Omit<ResearchAdvance, 'schema_version'>;
+export type RunNext = Omit<ResearchRunNext, 'schema_version'>;
+
+/** The scheduler determines whether a future check can run early. */
+export function runNextFor(status: Status) {
+  if (
+    !status.run_next ||
+    status.state !== 'running' ||
+    status.active ||
+    status.backlog ||
+    status.owned_work?.length
+  )
+    return;
+  const { category, ...target } = status.run_next;
+  const payload: RunNext = { expected_revision: status.revision, ...target };
+  return { category, payload };
+}
 
 /** A waiting label alone can also mean an open question or a pending call. */
 export function advanceFor(
@@ -200,13 +218,15 @@ type Operation = { expected_revision: number } & (
   | { action: Action }
   | { objectiveId: string }
   | Advance
+  | RunNext
   | Replacement
 );
 /** Only an unchanged retry may reuse a receipt. */
 export class ResearchIntent {
   private previous?: { body: string; path: string; key: string };
   async send(
-    operation: 'settings' | 'control' | 'promote' | 'replace' | 'advance',
+    operation:
+      'settings' | 'control' | 'promote' | 'replace' | 'advance' | 'run-next',
     input: Operation,
   ) {
     const { expected_revision } = input;
@@ -220,6 +240,7 @@ export class ResearchIntent {
       promote: researchPromoteSchema,
       replace: researchReplaceSchema,
       advance: researchAdvanceSchema,
+      'run-next': researchRunNextSchema,
     }[operation];
     const parsed = schema.safeParse({
       schema_version: `haze.research.${operation}.v1`,

@@ -6,6 +6,7 @@ import {
   categorySchema,
   settingsSchema,
   researchAdvanceTarget,
+  researchRunNextTarget,
   researchReplacementTarget,
 } from './research.js';
 import {
@@ -142,6 +143,9 @@ export const researchStatusSchema = z.object({
   defaults: settingsSchema,
   last_activity: timestampSchema.nullable(),
   next_due: timestampSchema.nullable(),
+  run_next: researchRunNextTarget
+    .extend({ category: categorySchema })
+    .optional(),
   reason: text,
   backlog: count,
   active: count,
