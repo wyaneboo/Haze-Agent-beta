@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { TaskIdentity } from '../../contracts/tasks.js';
+import type { ResearchFailure } from '../../contracts/research-failure.js';
 import type { ArtifactRef } from '../../contracts/artifacts.js';
 import { contractHash } from '../../contracts/json.js';
 import type { ExecutionMode } from '../../orchestration/ports.js';
@@ -105,6 +106,8 @@ export interface Investigation {
   started_at: string;
   finished_at: string | null;
   summary: string;
+  failure?: ResearchFailure;
+  skipped_by_operator?: true;
   gaps: string[];
   predecessor: string | null;
   settings_revision: number;

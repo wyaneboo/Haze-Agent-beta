@@ -132,6 +132,25 @@ describe('dedicated Manager page', () => {
     );
   });
 
+  it('explains a saved validation failure without showing the issue array', () => {
+    const run = taskRun();
+    const message = JSON.stringify([
+      {
+        code: 'unrecognized_keys',
+        keys: ['artifacts', 'purpose'],
+        path: [],
+        message: 'Unrecognized keys',
+      },
+    ]);
+    run.status = 'failed';
+    run.statusText = message;
+    run.task!.record!.status = 'failed';
+    run.task!.record!.error = { code: 'execution_failed', message };
+    const markup = renderView(run);
+    expect(markup).toMatch(/validation/i);
+    expect(markup).not.toContain('unrecognized_keys');
+  });
+
   it('renders interpretation, replanning, current assignments and complete decision disclosures', () => {
     const run = taskRun();
     const record = run.task!.record!;

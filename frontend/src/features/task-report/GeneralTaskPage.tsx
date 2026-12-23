@@ -8,6 +8,7 @@ import {
   type WorldModelStatusState,
 } from './useWorldModelStatus.ts';
 import type { TaskRecord } from '../../../../app/contracts/tasks.ts';
+import { taskMessage } from '../../../../app/contracts/research-failure.ts';
 import { Badge, type Tone } from '../../shared/ui/Badge.tsx';
 import { Button, buttonClass } from '../../shared/ui/Button.tsx';
 import { Spinner } from '../../shared/ui/States.tsx';
@@ -114,7 +115,7 @@ export function GeneralTaskReport({
         {(loading || (run.status !== 'idle' && statusText !== error)) && (
           <p className={styles.placeholder} role="status">
             {(loading || run.status === 'running') && <Spinner />}
-            {statusText}
+            {taskMessage(statusText)}
             {observing && (
               <Button size="small" variant="ghost" onClick={run.cancel}>
                 Stop waiting
@@ -124,7 +125,7 @@ export function GeneralTaskReport({
         )}
         {error && (
           <p className={styles.error} role="alert">
-            {error}
+            {taskMessage(error)}
           </p>
         )}
         {record &&

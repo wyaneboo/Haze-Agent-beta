@@ -23,6 +23,7 @@ import {
 import { TaskRuntime, localTaskIdentity } from '../../app/tasks/runtime.js';
 import { TaskStore } from '../../app/tasks/store.js';
 import { managerDecisionSchema } from '../../app/contracts/manager.js';
+import { worldLookupInputSchema } from '../../app/contracts/world-services.js';
 import { validateArtifactClosure } from '../../app/orchestration/runtime.js';
 
 const cleanups: (() => Promise<void>)[] = [];
@@ -566,7 +567,7 @@ describe('persistent Manager supervision', () => {
       },
     });
   });
-  it('recovers a persisted lookup receipt before decision dispatch without another model or tool charge', async () => {
+  it('recovers a corrected lookup receipt without replaying the rejected input or charging another lookup', async () => {
     const directory = await mkdtemp(
       join(tmpdir(), 'haze-manager-lookup-recovery-'),
     );
@@ -641,6 +642,23 @@ describe('persistent Manager supervision', () => {
         output_tokens: 20,
       },
     };
+    // A rejected proposal has a charged model receipt but no dispatched action.
+    const rejected = store.chargeAttempt(
+      admitted.task.id,
+      coordinator.id,
+      'model',
+    );
+    store.completeAttempt(admitted.task.id, rejected.id, {
+      output: JSON.stringify({
+        ...decision,
+        action: {
+          type: 'lookup',
+          tool: 'test.lookup',
+          input: { artifacts: ['ref:1'], purpose: 'Read the source.' },
+        },
+      }),
+      receipt: { ...response.receipt, response_id: 'rejected-response' },
+    });
     const modelAttempt = store.chargeAttempt(
       admitted.task.id,
       coordinator.id,
@@ -735,7 +753,7 @@ describe('persistent Manager supervision', () => {
     expect(reads).toBe(0);
     expect(modelCalls).toBe(1);
     expect(task.usage).toMatchObject({
-      model_calls: 2,
+      model_calls: 3,
       tool_calls: 1,
       assignments: 1,
     });
@@ -757,6 +775,89 @@ describe('persistent Manager supervision', () => {
       tool: 'test.lookup',
       result: { value: 7 },
     });
+  });
+  function worldLookup(reads: unknown[]) {
+    return (registry: ExecutionRegistry) => {
+      registry.registerTool({
+        id: 'world.lookup',
+        version: '1',
+        mode: 'live',
+        description: 'Read retained world records.',
+        manager_read_only: true,
+        inputSchema: worldLookupInputSchema,
+        outputSchema: z.strictObject({ records: z.array(z.string()) }),
+        execute(input) {
+          reads.push(input);
+          return Promise.resolve({ records: [] });
+        },
+      });
+    };
+  }
+  it('advertises the registered lookup input and repairs an invalid research lookup before dispatch', async () => {
+    const reads: unknown[] = [];
+    const { instance, id, contexts } = await setup(
+      (context) => {
+        if (context.artifacts.some((a) => a.kind === 'manager.lookup'))
+          return {
+            ...finish(context),
+            answer: 'No matching records were found.',
+            unfinished: ['Locate a matched historical episode.'],
+          };
+        return {
+          type: 'lookup',
+          tool: 'world.lookup',
+          input:
+            'decision_feedback' in context
+              ? { artifact_kind: 'research.calculation', limit: 2 }
+              : { artifacts: ['ref:1'], purpose: 'Read retained evidence.' },
+        };
+      },
+      { configure: worldLookup(reads) },
+    );
+    const task = await until(instance, id, terminal);
+    expect(task.status, task.error?.message).toBe('completed');
+    expect(
+      contexts[0]?.lookups.find((t) => t.id === 'world.lookup'),
+    ).toMatchObject({
+      input_schema: {
+        additionalProperties: false,
+        properties: {
+          artifact_kind: { type: 'string' },
+          limit: { maximum: 50 },
+        },
+      },
+    });
+    expect(contexts[1]).toMatchObject({
+      decision_id: contexts[0]?.decision_id,
+      decision_feedback: { code: 'invalid_lookup_input' },
+    });
+    expect(contexts[1]).toHaveProperty(
+      'decision_feedback.message',
+      expect.stringMatching(/world\.lookup.*artifacts.*purpose/),
+    );
+    expect(reads).toEqual([
+      { artifact_kind: 'research.calculation', limit: 2 },
+    ]);
+    expect(task.usage.tool_calls).toBe(1);
+    expect(task.usage.model_calls).toBe(3);
+  });
+  it('stops a repeated invalid lookup without charging a tool or exposing input values', async () => {
+    const reads: unknown[] = [];
+    const { instance, id, contexts } = await setup(
+      () => ({
+        type: 'lookup',
+        tool: 'world.lookup',
+        input: { limit: 200, purpose: 'private-value' },
+      }),
+      { configure: worldLookup(reads) },
+    );
+    const task = await until(instance, id, terminal);
+    expect(task.error?.code).toBe('invalid_lookup_input');
+    expect(task.error?.message).toContain('limit');
+    expect(task.error?.message).not.toContain('private-value');
+    expect(contexts).toHaveLength(2);
+    expect(reads).toEqual([]);
+    expect(task.usage.tool_calls).toBe(0);
   });
   it('returns known read-only lookup failures to the Manager with their charged attempt', async () => {
     const { instance, id, contexts } = await setup(

@@ -1,4 +1,5 @@
 import { isDeepStrictEqual } from 'node:util';
+import { z } from 'zod';
 import type {
   Artifact,
   ArtifactRef,
@@ -316,7 +317,18 @@ export function assembleManagerContext(
           task.permissions.tools.includes(tool.id) &&
           tool.mode === task.mode,
       )
-      .map((tool) => ({ id: tool.id, description: tool.description })),
+      .map((tool) => {
+        const input = z.toJSONSchema(tool.inputSchema, {
+          io: 'input',
+          unrepresentable: 'any',
+        });
+        delete input.$schema;
+        return {
+          id: tool.id,
+          description: tool.description,
+          input_schema: input,
+        };
+      }),
     assignments: task.assignments
       .filter(
         (a) =>
@@ -645,6 +657,15 @@ export function assembleManagerContext(
       else delete event.data;
       status.truncated = true;
     }
+  // Keep each lookup together with its schema. An explicit inspection
+  // should get space before optional tools for further exploration.
+  const trimLookups = () => {
+    while (context.lookups.length && bytes(context) > limit) {
+      context.lookups.pop();
+      status.truncated = true;
+    }
+  };
+  if (context.inspections.length) trimLookups();
   if (bytes(context) > limit)
     for (const artifact of [...context.artifacts].sort(
       (a, b) =>
@@ -1000,6 +1021,8 @@ export function assembleManagerContext(
   }
   if (research && !scopedCorrection && bytes(context) > limit)
     referenceDuplicateReview(context, limit, task, currentPlan);
+  // In all other cases, trim lookups only as a last resort.
+  trimLookups();
   if (bytes(context) > limit)
     throw new TaskError(
       422,

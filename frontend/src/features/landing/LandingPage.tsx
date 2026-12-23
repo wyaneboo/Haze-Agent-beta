@@ -115,8 +115,8 @@ const BUILT_ON = [
   },
   {
     icon: Cpu,
-    name: 'NVIDIA',
-    body: 'Nemotron through the NVIDIA API is the default model provider for agent reasoning.',
+    name: 'OpenAI',
+    body: 'GPT-6 Luna is the default model for chat, task planning and research decisions.',
   },
 ] as const;
 

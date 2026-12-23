@@ -55,12 +55,73 @@ function requestUrl(value: Parameters<typeof fetch>[0] | undefined): string {
       : (value?.url ?? '');
 }
 describe('admitted model route registry', () => {
+  const luna = {
+    HAZE_PROVIDER: 'openai-compatible',
+    HAZE_PROVIDER_BASE_URL: 'https://api.openai.com/v1/',
+    HAZE_MODEL: 'gpt-6-luna',
+  };
+
+  it('pins the OpenAI key for inherited and research Luna routes even before the key is available', async () => {
+    const env: NodeJS.ProcessEnv = {
+      ...luna,
+      HAZE_PROVIDER_API_KEY: '',
+      HAZE_RESEARCH_CLOUD_PROFILE: 'research',
+      HAZE_MODEL_ROUTES_JSON: JSON.stringify({
+        version: 1,
+        profiles: {
+          research: {
+            provider: 'openai-compatible',
+            model: 'gpt-6-luna',
+            base_url: 'https://api.openai.com/v1',
+          },
+        },
+      }),
+    };
+    const registry = new ModelRouteRegistry(env);
+    const ordinary = registry.snapshot().routes.Manager;
+    const research = registry.scheduledResearchSnapshot()!.routes.HazeOps;
+    for (const route of [ordinary, research]) {
+      expect(route.credential_ref).toBe('env:OPENAI_API_KEY');
+      expect(() => registry.resolve(route)).toThrow('credential');
+    }
+    env.OPENAI_API_KEY = 'openai-key';
+    expect(() => registry.resolve(research)).not.toThrow();
+    expect(
+      (await registry.readiness()).routes.every(
+        (entry) => entry.reachability === 'unchecked',
+      ),
+    ).toBe(true);
+  });
+
+  it('prefers OpenAI for new Luna admissions without switching a saved route to a different credential', async () => {
+    const oldEnv = { ...luna, HAZE_PROVIDER_API_KEY: 'old-key' };
+    const saved = new ModelRouteRegistry(oldEnv).snapshot().routes.Manager;
+    const env = { ...oldEnv, OPENAI_API_KEY: 'openai-key' };
+    const fetcher = vi
+      .fn<typeof fetch>()
+      .mockImplementation(() => Promise.resolve(response('gpt-6-luna')));
+    const registry = new ModelRouteRegistry(env, fetcher);
+    const current = registry.snapshot().routes.Manager;
+    expect(current.credential_ref).toBe('env:OPENAI_API_KEY');
+    for (const route of [saved, current])
+      await registry
+        .resolve(route)
+        .complete(input, new AbortController().signal);
+    expect(
+      fetcher.mock.calls.map(([, request]) =>
+        new Headers(request?.headers).get('Authorization'),
+      ),
+    ).toEqual(['Bearer old-key', 'Bearer openai-key']);
+    env.HAZE_PROVIDER_API_KEY = '';
+    expect(() => registry.resolve(saved)).toThrow('credential');
+  });
+
   it('pins credential-free local sample routes and dispatches an actual provider request', async () => {
     const fetcher = vi
       .fn<typeof fetch>()
       .mockImplementation((url) =>
         Promise.resolve(
-          new URL(String(url)).pathname === '/api/show'
+          new URL(requestUrl(url)).pathname === '/api/show'
             ? Response.json({ parameters: 'num_ctx 16384' })
             : response('qwen2.5:7b'),
         ),

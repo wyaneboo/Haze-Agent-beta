@@ -126,7 +126,7 @@ async function setup() {
       }
       tick();
     };
-    return { status, tick, control, configure, finish };
+    return { status, tick, control, configure, finish, repo, store, service };
   }
   const f = await open();
   f.configure();
@@ -134,6 +134,70 @@ async function setup() {
   expect(dispatched).toHaveLength(1);
   return { ...f, dispatched, open };
 }
+
+it.each([
+  ['invalid_lookup_input', 'Lookup rejected.', /lookup/i],
+  [
+    'execution_failed',
+    JSON.stringify([
+      {
+        code: 'unrecognized_keys',
+        keys: ['artifacts', 'purpose'],
+        path: [],
+        message: 'Unrecognized keys',
+      },
+    ]),
+    /validation/i,
+  ],
+  ['provider_error', 'Private provider diagnostic', /provider/i],
+] as const)(
+  'keeps %s out of research evidence and library leads',
+  async (code, message, expected) => {
+    const { dispatched, store, service, repo, tick } = await setup();
+    const id = dispatched[0]!;
+    store.stop(id, 'failed', code, message);
+    tick();
+    const item = repo.byTask(id)!;
+    expect(item.gaps).toEqual([]);
+    expect(item.failure?.code).toBe(code);
+    expect(item.summary).toMatch(expected);
+    expect(item.summary).not.toContain(message);
+    const [hit] = service.library.search(repo.scope, item.id, {
+      includeStale: true,
+    }).items;
+    expect(hit?.nextEvidence).toEqual([]);
+    expect(hit?.summary).toMatch(expected);
+    expect(store.read(id, localTaskIdentity).error).toEqual({ code, message });
+  },
+);
+
+it('projects legacy task failures without changing saved diagnostics or scientific gaps', async () => {
+  const { dispatched, store, service, repo, tick } = await setup();
+  const id = dispatched[0]!;
+  const message = 'Private provider diagnostic';
+  const gap = 'Missing exposure measurements.';
+  store.stop(id, 'failed', 'provider_error', message);
+  tick();
+  const item = repo.byTask(id)!;
+  delete item.failure;
+  item.summary = 'Klang — ' + message;
+  item.gaps = [
+    message,
+    'The exact assessment and independent review were not both completed.',
+    gap,
+  ];
+  repo.saveAttempt(item);
+  const [history] = service.history(repo, item.objective_id, {
+    limit: 5,
+    offset: 0,
+  }).items;
+  for (const row of [history!, service.detail(repo, item.id)]) {
+    expect(row.gaps).toEqual([gap]);
+    expect(row.summary).not.toContain(message);
+    expect(row.failure?.code).toBe('provider_error');
+  }
+  expect(repo.byTask(id)).toEqual(item);
+});
 
 it.each([503, 500, 429, 'offline', 'timeout'] as const)(
   'defers other scheduled work after %s without another charge and wakes at the retry time',

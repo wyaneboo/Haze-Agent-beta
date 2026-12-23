@@ -8,12 +8,60 @@ const selected = {
   HAZE_PROVIDER_API_KEY: 'test-secret',
 };
 
+function requestUrl(input: Parameters<typeof fetch>[0]) {
+  return new URL(input instanceof Request ? input.url : input);
+}
+
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
 
 describe('selected-provider compatibility probe', () => {
+  it('probes OpenAI Luna with the OpenAI key and no reasoning overhead', async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
+      Response.json({
+        choices: [{ message: { role: 'assistant', content: 'HAZE_OK' } }],
+      }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    const provider = resolveProbeProvider({
+      ...selected,
+      HAZE_PROVIDER_BASE_URL: 'https://api.openai.com/v1/',
+      HAZE_MODEL: 'gpt-6-luna',
+      OPENAI_API_KEY: 'openai-key',
+    });
+    expect(await provider.probe()).toMatchObject({ status: 'passed' });
+    const [url, request] = fetchMock.mock.calls[0]!;
+    expect(requestUrl(url).href).toBe(
+      'https://api.openai.com/v1/chat/completions',
+    );
+    expect(request?.headers).toMatchObject({
+      Authorization: 'Bearer openai-key',
+    });
+    const body: unknown = JSON.parse(request?.body as string);
+    expect(body).toMatchObject({
+      model: 'gpt-6-luna',
+      max_completion_tokens: 32,
+      reasoning_effort: 'none',
+    });
+    expect(body).not.toHaveProperty('temperature');
+  });
+
+  it('never uses the OpenAI key to probe a compatible third-party Luna endpoint', async () => {
+    const fetchMock = vi.fn<typeof fetch>();
+    vi.stubGlobal('fetch', fetchMock);
+    const probe = resolveProbeProvider({
+      ...selected,
+      HAZE_PROVIDER_BASE_URL: 'https://api.openai.com.example/v1',
+      HAZE_MODEL: 'gpt-6-luna',
+      HAZE_PROVIDER_API_KEY: '',
+      OPENAI_API_KEY: 'openai-key',
+    });
+    expect(await probe.probe()).toMatchObject({ status: 'blocked' });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it.each([{}, { HAZE_PROVIDER: 'offline' }])(
     'reports a skipped inference probe for offline configuration %j',
     async (env) => {
@@ -139,7 +187,7 @@ describe('selected-provider compatibility probe', () => {
   it('uses the local sample fallback without sending any credential and blocks unauthenticated remote probes', async () => {
     const fetchMock = vi.fn<typeof fetch>().mockImplementation((url) =>
       Promise.resolve(
-        new URL(String(url)).pathname === '/api/show'
+        requestUrl(url).pathname === '/api/show'
           ? Response.json({ parameters: 'num_ctx 16384' })
           : Response.json({
               choices: [{ message: { role: 'assistant', content: 'HAZE_OK' } }],
@@ -154,7 +202,7 @@ describe('selected-provider compatibility probe', () => {
       model: 'haze-sample-qwen2.5-7b-16k-v1:latest',
     });
     const inference = fetchMock.mock.calls.find(
-      ([url]) => new URL(String(url)).pathname === '/v1/chat/completions',
+      ([url]) => requestUrl(url).pathname === '/v1/chat/completions',
     );
     expect(inference?.[0]).toEqual(
       new URL('http://127.0.0.1:11434/v1/chat/completions'),

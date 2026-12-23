@@ -267,6 +267,22 @@ export class GraphLedger {
       .get(threadId) as Body | undefined;
     return row ? parse<GraphWait>(row) : undefined;
   }
+  /** A ready wait already has a wakeup, even if the task still says waiting. */
+  isIdleManagerWait(authority: GraphAuthority): boolean {
+    const wait = this.wait(graphThreadId('manager', authority));
+    if (
+      wait?.status !== 'parked' ||
+      wait.task_id !== authority.task_id ||
+      wait.objective_revision !== authority.objective_revision ||
+      this.pending().some((job) => job.run_id === authority.run_id)
+    )
+      return false;
+    return !this.db
+      .prepare(
+        "SELECT 1 FROM graph_operations WHERE run_id=? AND json_extract(body,'$.status') <> 'completed' LIMIT 1",
+      )
+      .get(authority.run_id);
+  }
   latestAssignmentWait(
     runId: string,
     assignmentId: string,

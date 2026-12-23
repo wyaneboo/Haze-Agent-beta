@@ -14,7 +14,11 @@ import type {
   ModelReadiness,
   ModelRouteSnapshot,
 } from '../contracts/model-routes.js';
-import { isOpenAILuna, resolveAgentModel } from './agent-model.js';
+import {
+  directCredentialEnv,
+  isOpenAILuna,
+  resolveAgentModel,
+} from './agent-model.js';
 import type { AgentModel } from './agent-model.js';
 import {
   isResearchOllamaRoute,
@@ -136,6 +140,21 @@ function normalizeBase(
   url.pathname = url.pathname.replace(/\/+$/u, '');
   return url.toString().replace(/\/+$/u, '');
 }
+function defaultCredentialRef(
+  env: NodeJS.ProcessEnv,
+  provider: EffectiveModelRoute['provider'],
+  baseUrl: string | null,
+  model: string | null,
+): string | null {
+  if (provider === 'offline') return null;
+  if (provider === 'nightshift') return nightshiftCredentialReference(env);
+  if (
+    sampleModelAllowsNoCredential(env, provider, baseUrl) &&
+    !env.HAZE_PROVIDER_API_KEY?.trim()
+  )
+    return null;
+  return `env:${directCredentialEnv(env, provider, baseUrl, model)}`;
+}
 function freezeRoute(
   values: Omit<
     EffectiveModelRoute,
@@ -208,27 +227,22 @@ export class ModelRouteRegistry implements ModelRouteService {
       throw new Error('Inherited model route requires HAZE_MODEL.');
     if (model && (model.length > 256 || hasControlCharacters(model)))
       throw new Error('Invalid inherited model route model.');
+    const inheritedBase = normalizeBase(
+      inheritedEnv.HAZE_PROVIDER_BASE_URL?.trim(),
+      defaultProvider,
+    );
     const inherited = freezeRoute(
       {
         profile: 'inherited',
         provider: defaultProvider,
         requested_model: model,
-        base_url: normalizeBase(
-          inheritedEnv.HAZE_PROVIDER_BASE_URL?.trim(),
+        base_url: inheritedBase,
+        credential_ref: defaultCredentialRef(
+          inheritedEnv,
           defaultProvider,
+          inheritedBase,
+          model,
         ),
-        credential_ref:
-          provider === 'offline' ||
-          (sampleModelAllowsNoCredential(
-            inheritedEnv,
-            provider,
-            inheritedEnv.HAZE_PROVIDER_BASE_URL,
-          ) &&
-            !inheritedEnv.HAZE_PROVIDER_API_KEY?.trim())
-            ? null
-            : provider === 'nightshift'
-              ? nightshiftCredentialReference(env)
-              : `env:${provider === 'nvidia' && !inheritedEnv.HAZE_PROVIDER_API_KEY?.trim() ? 'NVIDIA_API_KEY' : 'HAZE_PROVIDER_API_KEY'}`,
         policy: 'provider-default',
       },
       sampleModelUsesBuiltinFallback(env),
@@ -237,24 +251,17 @@ export class ModelRouteRegistry implements ModelRouteService {
     for (const [name, profile] of Object.entries(profiles)) {
       if (hasControlCharacters(profile.model))
         throw new Error('Invalid model route model.');
+      const baseUrl = normalizeBase(profile.base_url, profile.provider);
       const ref = profile.credential_env
         ? `env:${profile.credential_env}`
-        : profile.provider === 'nightshift'
-          ? nightshiftCredentialReference(env)
-          : sampleModelAllowsNoCredential(
-                env,
-                profile.provider,
-                profile.base_url,
-              ) && !env.HAZE_PROVIDER_API_KEY?.trim()
-            ? null
-            : `env:${profile.provider === 'nvidia' && !env.HAZE_PROVIDER_API_KEY?.trim() ? 'NVIDIA_API_KEY' : 'HAZE_PROVIDER_API_KEY'}`;
+        : defaultCredentialRef(env, profile.provider, baseUrl, profile.model);
       resolved.set(
         name,
         freezeRoute({
           profile: name,
           provider: profile.provider,
           requested_model: profile.model,
-          base_url: normalizeBase(profile.base_url, profile.provider),
+          base_url: baseUrl,
           credential_ref: ref,
           policy: profile.policy,
         }),

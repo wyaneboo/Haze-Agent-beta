@@ -149,6 +149,18 @@ function ObjectionReview({ detail }: { detail: InvestigationDetail }) {
     </section>
   );
 }
+function InvestigationSummary({ detail }: { detail: InvestigationDetail }) {
+  const { summary, failure } = detail;
+  return (
+    <>
+      <p>{summary}</p>
+      {failure && !summary.includes(failure.message) && (
+        <p className={s.note}>{failure.message}</p>
+      )}
+    </>
+  );
+}
+
 function provenance(detail: InvestigationDetail) {
   return (
     <div className={s.row}>
@@ -170,7 +182,11 @@ function provenance(detail: InvestigationDetail) {
           {detail.current ? 'Current' : 'No longer current'}
         </Badge>
       )}
-      <Badge>{detail.assessment?.status ?? detail.status}</Badge>
+      {detail.failure ? (
+        <Badge tone="warn">Technical failure</Badge>
+      ) : (
+        <Badge>{detail.assessment?.status ?? detail.status}</Badge>
+      )}
     </div>
   );
 }
@@ -330,7 +346,7 @@ export function InvestigationProgress({
   return (
     <div className={s.stack}>
       {provenance(detail)}
-      <p>{detail.summary}</p>
+      <InvestigationSummary detail={detail} />
       <RelatedInvestigation related={detail.related_investigation} />
       {detail.activities.length > 0 && (
         <div className={s.row}>
@@ -1664,7 +1680,7 @@ export function ResearchResult({
         <h1>
           {view === 'comparison' ? 'Damage reduction' : 'Damage Appraisal'}
         </h1>
-        <p>{detail.summary}</p>
+        <InvestigationSummary detail={detail} />
         <p className={s.note}>
           Historical comparisons are conditional. They do not establish a
           measured impact, scientific qualification or authority to act.

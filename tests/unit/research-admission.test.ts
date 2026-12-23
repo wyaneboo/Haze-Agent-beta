@@ -79,7 +79,7 @@ it('prepares a public search for the episode without copying private chat text',
   expect(search.query).not.toContain('JAYA');
 });
 
-it('closes a scheduled request with a recorded gap if the Manager repeatedly asks the operator to answer it', async () => {
+it('records a scheduled Manager clarification failure separately from evidence gaps', async () => {
   const stateDirectory = await mkdtemp(join(tmpdir(), 'haze-unattended-'));
   const handler = createTaskHandler({
     stateDirectory,
@@ -129,7 +129,9 @@ it('closes a scheduled request with a recorded gap if the Manager repeatedly ask
   const item = repo.byTask(first.task_id)!;
   expect(item.finished_at).toBeTruthy();
   expect(item.current).toBe(false);
-  expect(item.gaps.join(' ')).toMatch(/scheduled research/i);
+  expect(item.failure?.code).toBe('unattended_question');
+  expect(item.failure?.message).toMatch(/scheduled research/i);
+  expect(item.gaps).toEqual([]);
   runtime.store.transaction(() =>
     service.control(repo, repo.state().revision, 'stop'),
   );

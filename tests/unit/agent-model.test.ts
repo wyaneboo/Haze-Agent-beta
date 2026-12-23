@@ -75,6 +75,23 @@ afterEach(() => {
 });
 
 describe('office agent model adapter', () => {
+  it.each([
+    ['https://api.openai.com/v1/', 'gpt-6-luna', 'openai-key'],
+    ['https://other.example/v1', 'gpt-6-luna', 'test-server-secret'],
+    ['https://api.openai.com/v1', 'another-model', 'test-server-secret'],
+  ])('selects the credential for %s and %s', async (baseUrl, model, key) => {
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(completion());
+    await run(fetcher, {
+      ...selected,
+      HAZE_PROVIDER_BASE_URL: baseUrl,
+      HAZE_MODEL: model,
+      OPENAI_API_KEY: 'openai-key',
+    });
+    expect(fetcher.mock.calls[0]?.[1]?.headers).toMatchObject({
+      Authorization: `Bearer ${key}`,
+    });
+  });
+
   it('sends Luna JSON actions to OpenAI within the output budget without temperature', async () => {
     const fetcher = vi
       .fn<typeof fetch>()

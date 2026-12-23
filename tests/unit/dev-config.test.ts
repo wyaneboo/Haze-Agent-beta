@@ -48,6 +48,26 @@ afterEach(async () => {
 });
 
 describe('development console configuration', () => {
+  it('launches Luna with a redacted OpenAI key independently of the generic provider key', async () => {
+    const { configuration } = await workspace('', {
+      HAZE_PROVIDER: 'openai-compatible',
+      HAZE_MODEL: 'gpt-6-luna',
+      HAZE_PROVIDER_BASE_URL: 'https://api.openai.com/v1',
+      HAZE_PROVIDER_API_KEY: '',
+      OPENAI_API_KEY: 'openai-key',
+    });
+    expect(configuration.launchEnvironment()).toMatchObject({
+      OPENAI_API_KEY: 'openai-key',
+      HAZE_PROVIDER_API_KEY: '',
+    });
+    expect(await configuration.execute(['config', 'validate'])).toContain(
+      'Configuration syntax is valid',
+    );
+    expect(
+      await configuration.execute(['config', 'get', 'OPENAI_API_KEY']),
+    ).toBe('OPENAI_API_KEY = [redacted]  [environment]');
+  });
+
   it('loads sample mode from .env and isolates its default state without changing model settings', async () => {
     const content = [
       'SAMPLE_MODE=true',

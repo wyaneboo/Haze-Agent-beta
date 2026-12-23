@@ -11,6 +11,7 @@ import { Spinner } from '../../shared/ui/States.tsx';
 import styles from './ManagerPage.module.css';
 import { BackLink } from '../../shared/ui/BackLink.tsx';
 import type { TaskStatus } from '../../../../app/contracts/tasks.ts';
+import { taskMessage } from '../../../../app/contracts/research-failure.ts';
 
 const statusWording: Record<TaskStatus, string> = {
   queued: 'Waiting to start',
@@ -150,11 +151,13 @@ export function ManagerTaskView({
             )}
             <p role="status" className={styles.note}>
               {loading && <Spinner />}
-              {loading ? 'Loading the saved task...' : run.statusText}
+              {loading
+                ? 'Loading the saved task...'
+                : taskMessage(run.statusText)}
             </p>
             {error && (
               <p role="alert" className={styles.error}>
-                {error}
+                {taskMessage(error)}
               </p>
             )}
             {observing && (

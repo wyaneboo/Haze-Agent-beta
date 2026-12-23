@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { directCredentialEnv, isOpenAILuna } from './agent-model.js';
 import {
   sampleModelAllowsNoCredential,
   sampleModelEnvironment,
@@ -152,12 +153,15 @@ export function resolveProbeProvider(env: NodeJS.ProcessEnv): ProbeProvider {
   if (!model) {
     throw new Error('HAZE_MODEL is required for the selected-provider probe.');
   }
-  const url = completionUrl(
-    provider === 'nvidia' ? NVIDIA_API_BASE_URL : env.HAZE_PROVIDER_BASE_URL,
-  );
+  const baseUrl =
+    provider === 'nvidia'
+      ? NVIDIA_API_BASE_URL
+      : env.HAZE_PROVIDER_BASE_URL?.trim();
+  const url = completionUrl(baseUrl);
+  const luna =
+    provider === 'openai-compatible' && isOpenAILuna(baseUrl ?? null, model);
   const apiKey =
-    env.HAZE_PROVIDER_API_KEY?.trim() ||
-    (provider === 'nvidia' ? env.NVIDIA_API_KEY?.trim() : undefined);
+    env[directCredentialEnv(env, provider, baseUrl ?? null, model)]?.trim();
   const selection = { provider, model };
 
   return {
@@ -178,7 +182,9 @@ export function resolveProbeProvider(env: NodeJS.ProcessEnv): ProbeProvider {
           reason:
             provider === 'nvidia'
               ? 'NVIDIA_API_KEY or HAZE_PROVIDER_API_KEY is required; no NVIDIA request was made.'
-              : 'HAZE_PROVIDER_API_KEY is required unless sample mode selects a loopback model; no request was made.',
+              : luna
+                ? 'OPENAI_API_KEY or HAZE_PROVIDER_API_KEY is required; no OpenAI request was made.'
+                : 'HAZE_PROVIDER_API_KEY is required unless sample mode selects a loopback model; no request was made.',
         };
       }
       // Only synthetic text is sent. Neither credentials nor response text are
@@ -213,6 +219,7 @@ export function resolveProbeProvider(env: NodeJS.ProcessEnv): ProbeProvider {
               : localSampleDefault
                 ? { max_tokens: 32 }
                 : { max_completion_tokens: 32 }),
+            ...(luna ? { reasoning_effort: 'none' } : {}),
             stream: false,
           }),
           signal,

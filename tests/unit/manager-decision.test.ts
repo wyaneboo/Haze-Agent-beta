@@ -2079,6 +2079,42 @@ describe('registered Manager decision layer', () => {
     expect(registry.tools.get(lookupIds[0]!)?.description).toBe(description);
     expect(state).toEqual(originalState);
   });
+  it('preserves inspected evidence when an optional lookup schema cannot fit', async () => {
+    const { task, registry, store } = await setup();
+    const original = [...registry.tools.values()].find(
+      (tool) => tool.manager_read_only,
+    )!;
+    const id = 'budget.large-lookup';
+    registry.registerTool({
+      ...original,
+      id,
+      inputSchema: z.strictObject({
+        topic: z.enum(Array.from({ length: 800 }, (_, i) => `topic-${i}`)),
+      }),
+    });
+    task.permissions.tools = [id];
+    const state = store.managerState(task.id, identity)!;
+    state.inspections.push({
+      artifact: { id: randomUUID(), version: 1, sha256: 'a'.repeat(64) },
+      run_id: task.current_run_id,
+      objective_revision: task.objective_revision,
+      plan_revision: 0,
+      excerpt: 'The source covers a single historical episode.',
+      inspected_at: new Date().toISOString(),
+    });
+    const context = assembleManagerContext(task, registry, state, {
+      events: [],
+      artifacts: [],
+      maxBytes: 6000,
+    });
+    expect(context.lookups).toEqual([]);
+    expect(context.inspections).toEqual(state.inspections);
+    expect(context.context_status.truncated).toBe(true);
+    expect(Buffer.byteLength(JSON.stringify(context))).toBeLessThanOrEqual(
+      6000,
+    );
+  });
+
   it('compacts unrelated phases within the same capability before displacing exact starting-plan evidence', async () => {
     const { task, registry, store } = await setup();
     const source = store.importArtifact(

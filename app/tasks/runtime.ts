@@ -1725,6 +1725,8 @@ export class TaskRuntime {
             (a) => a.id === state.coordinator_assignment_id,
           )!;
           const agent = this.options.registry.agents.get('Manager')!;
+          const lookupInputSchema = (toolId: string) =>
+            this.managerLookupTool(task, coordinator, toolId)?.inputSchema;
           let response: AgentModelCompletion | undefined;
           let modelInvocation = 0;
           const pending = this.store
@@ -1750,6 +1752,8 @@ export class TaskRuntime {
               'A persisted Manager action belongs to a corrected or superseded plan.',
             );
           if (!original) {
+            // A rejected proposal also has a charged receipt. Only the latest
+            // reply can be pending, and its tool input still needs validation.
             const accepted = this.store
               .attempts(id, task.identity)
               .findLast(
@@ -1758,24 +1762,31 @@ export class TaskRuntime {
                   attempt.assignment_revision === coordinator.revision &&
                   attempt.accepted &&
                   attempt.kind === 'model' &&
-                  typeof attempt.output === 'string' &&
-                  !this.store
-                    .actions(id, task.identity)
-                    .some(
-                      (action) =>
-                        typeof action.response === 'object' &&
-                        action.response !== null &&
-                        !Array.isArray(action.response) &&
-                        action.response.text === attempt.output,
-                    ),
+                  typeof attempt.output === 'string',
               );
-            if (accepted) {
+            if (
+              accepted &&
+              !this.store
+                .actions(id, task.identity)
+                .some(
+                  (action) =>
+                    typeof action.response === 'object' &&
+                    action.response !== null &&
+                    !Array.isArray(action.response) &&
+                    action.response.text === accepted.output,
+                )
+            ) {
               const parsed = managerDecisionSchema.safeParse(
                 parseContractJson(accepted.output as string),
               );
+              const action = parsed.data?.action;
               if (
                 parsed.success &&
-                parsed.data.generation !== task.generation
+                parsed.data.generation !== task.generation &&
+                (action?.type !== 'lookup' ||
+                  (context.lookups.some((entry) => entry.id === action.tool) &&
+                    lookupInputSchema(action.tool)?.safeParse(action.input)
+                      .success))
               ) {
                 original = parsed.data;
                 response = {
@@ -1845,6 +1856,7 @@ export class TaskRuntime {
                 }
               : await agent.decide!({
                   context,
+                  lookupInputSchema,
                   model: async (input) => {
                     const invocation = modelInvocation++;
                     if (task.mode === 'fixture') {
@@ -2204,6 +2216,20 @@ export class TaskRuntime {
     }
     return [...artifacts.values()];
   }
+  private managerLookupTool(
+    task: TaskRecord,
+    coordinator: Assignment,
+    toolId: string,
+  ) {
+    const tool = this.options.registry.tools.get(toolId);
+    return tool?.manager_read_only &&
+      tool.mode === task.mode &&
+      task.permissions.tools.includes(toolId) &&
+      coordinator.tools.includes(toolId)
+      ? tool
+      : undefined;
+  }
+
   private async managerLookup(
     task: TaskRecord,
     coordinator: Assignment,
@@ -2213,13 +2239,8 @@ export class TaskRuntime {
     signal: AbortSignal,
   ) {
     this.current(task.id, task.generation, task.objective_revision);
-    const tool = this.options.registry.tools.get(action.tool);
-    if (
-      !tool?.manager_read_only ||
-      tool.mode !== task.mode ||
-      !task.permissions.tools.includes(action.tool) ||
-      !coordinator.tools.includes(action.tool)
-    )
+    const tool = this.managerLookupTool(task, coordinator, action.tool);
+    if (!tool)
       throw new TaskError(
         403,
         'tool_denied',

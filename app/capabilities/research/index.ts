@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { TaskError } from '../../contracts/tasks.js';
 import {
   researchControlSchema as control,
+  researchAdvanceSchema as advance,
   researchSettingsRequestSchema as settings,
   researchPromoteSchema as promote,
   researchPairedUpdateSchema as pairedUpdate,
@@ -117,6 +118,8 @@ function route(
           service.control(store, input.expected_revision, input.action),
         );
       }
+      if (path === '/advance')
+        return ok(service.advance(store, parse(advance, body)));
       if (path === '/replace')
         return ok(service.replace(store, parse(replace, body)));
       if (path === '/settings') {

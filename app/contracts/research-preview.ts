@@ -1,9 +1,11 @@
 import { z } from 'zod';
+import { projectFailure, taskMessage } from './research-failure.js';
 import { artifactRefSchema } from './artifacts.js';
 import { timestampSchema } from './common.js';
 import {
   categorySchema,
   settingsSchema,
+  researchAdvanceTarget,
   researchReplacementTarget,
 } from './research.js';
 import {
@@ -150,6 +152,7 @@ export const researchStatusSchema = z.object({
         category: categorySchema,
         status: text,
         parked: z.boolean(),
+        advance: researchAdvanceTarget.extend({ reason: text }).optional(),
       }),
     )
     .max(20)
@@ -193,7 +196,7 @@ const objective = z.object({
   task_id: text.nullable(),
   investigation_id: text.nullable(),
   next_due: timestampSchema.nullable(),
-  reason: text,
+  reason: text.transform(taskMessage),
   updated_at: timestampSchema,
 });
 export const researchObjectivesSchema = z.object({
@@ -212,13 +215,14 @@ const investigation = z.object({
   started_at: timestampSchema,
   finished_at: timestampSchema.nullable(),
   summary: text,
+  failure: z.object({ code: text, message: text }).optional(),
   gaps: strings,
   current: z.boolean(),
   predecessor: text.nullable(),
   settings_revision: count,
 });
 export const researchHistorySchema = z.object({
-  items: z.array(investigation),
+  items: z.array(investigation.transform((item) => projectFailure(item))),
   total: count,
 });
 
@@ -578,7 +582,7 @@ const regionalModelCheck = z.strictObject({
   }),
   ranking_eligible: z.literal(false),
 });
-export const researchInvestigationSchema = investigation.extend({
+const investigationDetail = investigation.extend({
   paired_update: z.literal(true).optional(),
   regional_model_check: regionalModelCheck.optional(),
   related_investigation: z
@@ -642,23 +646,37 @@ export const researchInvestigationSchema = investigation.extend({
   ),
   sources: z.array(artifactRefSchema),
 });
+export const researchInvestigationSchema = investigationDetail.transform(
+  (item) => projectFailure(item),
+);
 export const researchLibrarySchema = z.object({
   items: z.array(
-    z.object({
-      id: text.optional(),
-      staleReason: text.nullish(),
-      synthetic: z.boolean().optional(),
-      kind: text.optional(),
-      investigation_id: text,
-      status: text.optional(),
-      projectedResult: text.optional(),
-      passCount: count.optional(),
-      caseCount: count.optional(),
-      verification: strings.optional(),
-      nextEvidence: strings.optional(),
-      summary: text,
-      reasons: strings,
-    }),
+    z
+      .object({
+        id: text.optional(),
+        staleReason: text.nullish(),
+        synthetic: z.boolean().optional(),
+        kind: text.optional(),
+        investigation_id: text,
+        status: text.optional(),
+        projectedResult: text.optional(),
+        passCount: count.optional(),
+        caseCount: count.optional(),
+        verification: strings.optional(),
+        nextEvidence: strings.optional(),
+        summary: text,
+        reasons: strings,
+      })
+      .transform((entry) => {
+        if (entry.status !== 'failed' && entry.status !== 'timed_out')
+          return entry;
+        const { summary, gaps } = projectFailure({
+          status: entry.status,
+          summary: entry.summary,
+          gaps: entry.nextEvidence ?? [],
+        });
+        return { ...entry, summary, nextEvidence: gaps };
+      }),
   ),
   degraded: z.boolean(),
   nextOffset: count.nullable(),

@@ -9,6 +9,7 @@ import { BudgetNotice, NextReservation } from './ResearchBudget.tsx';
 import { InvestigationProgress, PreviewLinks } from './ResearchPreview.tsx';
 import {
   ResearchIntent,
+  advanceFor,
   replacementFor,
   keys,
   problem,
@@ -22,6 +23,7 @@ import {
   researchObjectivesSchema,
   researchStatusSchema,
   type Status,
+  type Advance,
   type Replacement,
   type Settings,
   type Action,
@@ -70,11 +72,13 @@ function remoteMessage(
 export function ResearchStatus({
   status,
   onControl,
+  onAdvance,
   onReplace,
   disabled,
 }: {
   status: Status;
   onControl: (action: Action) => void;
+  onAdvance?: (advance: Advance) => void;
   onReplace?: (replacement: Replacement) => void;
   disabled: boolean;
 }) {
@@ -312,21 +316,61 @@ export function ResearchStatus({
       </p>
       {!!status.owned_work?.length && (
         <ul className={s.leads} aria-label="Background investigations">
-          {status.owned_work.map((work) => (
-            <li key={work.task_id}>
-              <Link to={'/manager/' + encodeURIComponent(work.task_id)}>
-                {outcomes[work.category]} task
-              </Link>
-              {' · '}
-              {work.status === 'paused'
-                ? work.parked
-                  ? 'Paused by the researcher'
-                  : 'Task paused · Review or resume in Manager'
-                : work.status === 'waiting'
-                  ? 'Waiting · check the task for questions'
-                  : work.status}
-            </li>
-          ))}
+          {status.owned_work.map((work) => {
+            const wait = advanceFor(status, work.task_id);
+            return (
+              <li key={work.task_id}>
+                <Link to={'/manager/' + encodeURIComponent(work.task_id)}>
+                  {outcomes[work.category]} task
+                </Link>
+                {' · '}
+                {wait ? (
+                  <>
+                    Waiting · No pending operations
+                    <div
+                      className={s.meter + ' ' + s.wait}
+                      id={wait.id}
+                      tabIndex={-1}
+                    >
+                      <p id={wait.id + '-reason'}>{wait.reason}</p>
+                      {onAdvance && (
+                        <>
+                          <p className={s.note} id={wait.id + '-effect'}>
+                            Skipping cancels only this attempt and keeps its
+                            history. The next eligible task runs when due,
+                            subject to your budget and permissions.
+                          </p>
+                          <div className={s.row}>
+                            <Button
+                              key={wait.payload.decision_id}
+                              size="small"
+                              disabled={disabled}
+                              aria-describedby={
+                                wait.id + '-reason ' + wait.id + '-effect'
+                              }
+                              onClick={() => onAdvance(wait.payload)}
+                            >
+                              Skip to next scheduled task
+                            </Button>
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  </>
+                ) : work.status === 'paused' ? (
+                  work.parked ? (
+                    'Paused by the researcher'
+                  ) : (
+                    'Task paused · Review or resume in Manager'
+                  )
+                ) : work.status === 'waiting' ? (
+                  'Waiting · check the task for questions'
+                ) : (
+                  work.status
+                )}
+              </li>
+            );
+          })}
         </ul>
       )}
     </div>
@@ -415,11 +459,13 @@ function Detail({ id }: { id: string }) {
 function ObjectiveCard({
   item,
   tracked,
+  waitId,
   promote,
   disabled,
 }: {
   item: Objective;
   tracked: boolean;
+  waitId?: string;
   promote: (item: Objective) => void;
   disabled: boolean;
 }) {
@@ -438,6 +484,9 @@ function ObjectiveCard({
       <p className={s.note}>
         {item.reason} · Next check {when(item.next_due)}
       </p>
+      {waitId && (tracked || expanded) && (
+        <a href={'#' + waitId}>Review wait reason and skip option</a>
+      )}
       {item.investigation_id && (tracked || expanded) && (
         <Detail id={item.investigation_id} />
       )}
@@ -675,20 +724,36 @@ export function ResearchDashboard({ taskId }: { taskId?: string }) {
   const [intent] = useState(() => new ResearchIntent());
   const [draft, edit] = useState<{ revision: number; value: Settings }>();
   const [pending, busy] = useState(false);
+  const [advanceFrom, setAdvanceFrom] = useState<Status>();
   const [failure, fail] = useState('');
   const [message, notify] = useState('');
   const disabled = pending || !!error || !status;
   const update = () => reload((n) => n + 1);
   async function mutate(
-    operation: Action | 'settings' | 'promote' | { replace: Replacement },
+    operation:
+      | Action
+      | 'settings'
+      | 'promote'
+      | { replace: Replacement }
+      | { advance: Advance },
     item?: Objective,
   ) {
     if (disabled) return;
+    setAdvanceFrom(
+      typeof operation === 'object' && 'advance' in operation
+        ? status
+        : undefined,
+    );
     busy(true);
     fail('');
     notify('');
     try {
-      if (typeof operation === 'object') {
+      if (typeof operation === 'object' && 'advance' in operation) {
+        await intent.send('advance', operation.advance);
+        notify(
+          'Attempt skipped. Its history is saved. The scheduler checks for eligible work.',
+        );
+      } else if (typeof operation === 'object') {
         await intent.send('replace', operation.replace);
         notify('Replacement authorised. The earlier call remains unconfirmed.');
       } else if (operation === 'settings') {
@@ -724,9 +789,26 @@ export function ResearchDashboard({ taskId }: { taskId?: string }) {
       key={item.id}
       item={item}
       tracked={tracked}
+      waitId={
+        status && item.task_id && (!tracked || item.task_id === taskId)
+          ? advanceFor(status, item.task_id, item.investigation_id)?.id
+          : undefined
+      }
       disabled={disabled}
       promote={(o) => void mutate('promote', o)}
     />
+  );
+  const feedback = (
+    <>
+      {failure && (
+        <p role="alert" className={s.error}>
+          {failure}
+        </p>
+      )}
+      {(message || pending) && (
+        <p role="status">{pending ? 'Updating research…' : message}</p>
+      )}
+    </>
   );
   return (
     <section className={s.panel} aria-label="Research workspace">
@@ -749,12 +831,14 @@ export function ResearchDashboard({ taskId }: { taskId?: string }) {
         <ResearchStatus
           status={status}
           onControl={(action) => void mutate(action)}
+          onAdvance={(advance) => void mutate({ advance })}
           onReplace={(replace) => void mutate({ replace })}
-          disabled={disabled}
+          disabled={disabled || status === advanceFrom}
         />
       ) : (
         !error && <p role="status">Loading research status…</p>
       )}
+      {advanceFrom && feedback}
       {linked.error && <p role="alert">{linked.error}</p>}
       {linked.data?.items.map((item) => card(item, true))}
       <details onToggle={(e) => open(e.currentTarget.open)}>
@@ -812,14 +896,7 @@ export function ResearchDashboard({ taskId }: { taskId?: string }) {
           <NextTaskPermissions />
         </div>
       </details>
-      {failure && (
-        <p role="alert" className={s.error}>
-          {failure}
-        </p>
-      )}
-      {(message || pending) && (
-        <p role="status">{pending ? 'Updating research…' : message}</p>
-      )}
+      {!advanceFrom && feedback}
     </section>
   );
 }

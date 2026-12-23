@@ -10,9 +10,12 @@ import {
 } from './ResearchDashboard.tsx';
 import {
   ResearchIntent,
+  advanceFor,
   replacementFor,
+  researchHistorySchema,
   researchInvestigationSchema,
   researchLibrarySchema,
+  researchObjectivesSchema,
   researchStatusSchema,
 } from './research-api.ts';
 import { ResearchForm } from './ResearchSettings.tsx';
@@ -373,6 +376,126 @@ it('links to open work and distinguishes task pauses from researcher pauses', ()
   expect(html).toMatch(/href="\/manager\/active".*Productivity.*running/i);
   expect(html.match(/<button/g)).toHaveLength(2);
   expect(budgetPanel(current)).not.toContain('Background investigations');
+});
+const waitingTask = '3fafdb08-edcc-493c-b125-efa2ec7f9c97';
+const wait = {
+  investigation_id: '3a18a971-2253-4319-abd2-707aa05f6122',
+  run_id: '8f404450-d1e5-417e-beb7-c03756c9e3b4',
+  decision_id: '76512f8d-4ea6-4dce-8d4e-506b4f47f34e',
+  expected_state_revision: 12,
+  reason: 'Waiting for a reviewed mortality estimate.',
+};
+function waitingStatus(changes: Record<string, unknown> = {}) {
+  return researchStatusSchema.parse({
+    ...status,
+    state: 'running',
+    active: 1,
+    remote_pending: [],
+    owned_work: [
+      {
+        task_id: waitingTask,
+        category: 'mortality',
+        status: 'waiting',
+        parked: false,
+        advance: wait,
+        ...changes,
+      },
+    ],
+  });
+}
+function waitingPanel(current: Status, disabled = false) {
+  return render(
+    <ResearchStatus
+      status={current}
+      onControl={() => {}}
+      onAdvance={() => {
+        throw Error('Skipping requires a click');
+      }}
+      disabled={disabled}
+    />,
+  );
+}
+it('shows why the Manager is waiting and what skipping the attempt will do before the manual button', () => {
+  const current = waitingStatus();
+  const html = waitingPanel(current);
+  const [before, after] = html.split('Skip to next scheduled task');
+  expect(after).toBeDefined();
+  expect(before).toContain(wait.reason);
+  expect(before).toContain('No pending operations');
+  expect(before).toMatch(/cancel.*attempt.*history/i);
+  expect(before).toMatch(/next.*eligible|next.*due/i);
+  expect(before).not.toContain('check the task for questions');
+  expect(html.match(/Skip to next scheduled task/g)).toHaveLength(1);
+  expect(waitingPanel(current, true)).toMatch(
+    /<button[^>]*disabled[^>]*>Skip to next scheduled task/,
+  );
+});
+it('withholds skip when the scheduler or task state no longer supports it', () => {
+  for (const current of [
+    waitingStatus({ advance: undefined }),
+    waitingStatus({ parked: true }),
+    waitingStatus({ status: 'running' }),
+    { ...waitingStatus(), state: 'paused' as const },
+    { ...waitingStatus(), state: 'stopped' as const },
+    { ...waitingStatus(), remote_pending: [waitingTask] },
+  ]) {
+    expect(waitingPanel(current)).not.toContain('Skip to next scheduled task');
+  }
+});
+it('matches a waiting objective by both task and investigation before linking to its skip control', () => {
+  const current = waitingStatus();
+  const target = advanceFor(current, waitingTask, wait.investigation_id);
+  expect(target).toBeDefined();
+  expect(waitingPanel(current)).toContain('id="' + target!.id + '"');
+  expect(advanceFor(current, waitingTask, null)).toBeUndefined();
+  expect(advanceFor(current, waitingTask, wait.run_id)).toBeUndefined();
+  expect(
+    advanceFor(current, wait.run_id, wait.investigation_id),
+  ).toBeUndefined();
+});
+it('posts only the reviewed task and revisions, preserving the retry key only for an unchanged wait', async () => {
+  const requests: RequestInit[] = [];
+  vi.stubGlobal('fetch', async (path: string, init: RequestInit) => {
+    expect(path).toBe('/api/research/advance');
+    requests.push(init);
+    return Response.json(
+      { error: { message: 'This task has changed.' } },
+      { status: 409 },
+    );
+  });
+  const intent = new ResearchIntent();
+  const original = waitingStatus();
+  const changed = waitingStatus({
+    advance: { ...wait, expected_state_revision: 13 },
+  });
+  for (const current of [
+    original,
+    original,
+    changed,
+    { ...changed, revision: 3 },
+  ]) {
+    const { payload } = advanceFor(current, waitingTask)!;
+    await expect(intent.send('advance', payload)).rejects.toThrow(
+      'This task has changed.',
+    );
+  }
+  expect(requests[0].method).toBe('POST');
+  expect(JSON.parse(String(requests[0].body))).toEqual({
+    schema_version: 'haze.research.advance.v1',
+    expected_revision: 2,
+    task_id: waitingTask,
+    investigation_id: wait.investigation_id,
+    run_id: wait.run_id,
+    expected_state_revision: 12,
+    decision_id: wait.decision_id,
+  });
+  const keys = requests.map((request) =>
+    new Headers(request.headers).get('Idempotency-Key'),
+  );
+  expect(keys[0]).toBeTruthy();
+  expect(keys[0]).toBe(keys[1]);
+  expect(keys[1]).not.toBe(keys[2]);
+  expect(keys[2]).not.toBe(keys[3]);
 });
 it('distinguishes pending receipts from unknown outcomes and explains manual recovery', () => {
   const html = render(
@@ -831,6 +954,152 @@ it('keeps tracked progress, specialist activity and exact preview links together
   expect(html).toContain('Missing exposure observations');
   expect(html).not.toMatch(/Open (uncertainty review|conditional preview)/i);
   expect(html).not.toContain('Task review details');
+});
+const lookupDiagnostic = JSON.stringify(
+  [
+    {
+      code: 'unrecognized_keys',
+      keys: ['artifacts', 'purpose'],
+      path: [],
+      message: 'Unrecognized keys in the lookup request'.repeat(5),
+    },
+  ],
+  null,
+  2,
+);
+const incompleteReview =
+  'The exact assessment and independent review were not both completed.';
+const failedLookup = {
+  ...detail,
+  assessment: null,
+  status: 'failed',
+  finished_at: '2026-09-01T00:00:10Z',
+  summary: 'Klang — ' + lookupDiagnostic,
+  gaps: [lookupDiagnostic, incompleteReview],
+};
+it.each([
+  ['saved', failedLookup],
+  [
+    'new',
+    {
+      ...failedLookup,
+      failure: {
+        code: 'invalid_lookup_input',
+        message: 'The Manager supplied invalid lookup inputs.',
+      },
+      gaps: [],
+      summary: 'Klang — The Manager supplied invalid lookup inputs.',
+    },
+  ],
+] as const)(
+  'separates technical failures from evidence in %s investigations',
+  (_, row) => {
+    const saved = researchInvestigationSchema.parse(row);
+    for (const html of [
+      render(<InvestigationProgress detail={saved} />),
+      render(<ResearchResult detail={saved} view="appraisal" />),
+      render(<ResearchResult detail={saved} view="comparison" />),
+    ]) {
+      expect(html).toContain('Technical failure');
+      expect(html).toMatch(/validation|lookup/i);
+      expect(html).not.toMatch(
+        /Evidence gaps|unrecognized_keys|artifacts|purpose/,
+      );
+    }
+  },
+);
+it('shows the technical error when a saved summary describes only an evidence gap', () => {
+  const gap = 'The historical episode has no confirmed year.';
+  const saved = researchInvestigationSchema.parse({
+    ...failedLookup,
+    summary: 'Lost workdays — ' + gap,
+    gaps: [gap, lookupDiagnostic],
+  });
+  for (const html of [
+    render(<InvestigationProgress detail={saved} />),
+    render(<ResearchResult detail={saved} view="comparison" />),
+  ]) {
+    expect(html).toContain('A tool request failed input validation.');
+    expect(html).toContain('<li>' + gap + '</li>');
+    expect(html).not.toContain('unrecognized_keys');
+  }
+});
+it('keeps scientific gaps visible alongside a legacy failure across research views', () => {
+  const gap = 'Missing exposure measurements.';
+  const saved = researchInvestigationSchema.parse({
+    ...failedLookup,
+    gaps: [...failedLookup.gaps, gap],
+  });
+  expect(render(<InvestigationProgress detail={saved} />)).toContain(
+    '<li>' + gap + '</li>',
+  );
+  const history = researchHistorySchema.parse({
+    items: [failedLookup],
+    total: 1,
+  });
+  const objectives = researchObjectivesSchema.parse({
+    items: [
+      {
+        id: 'obj',
+        question: 'Klang',
+        category: 'mortality',
+        origin: 'user',
+        ongoing: false,
+        revision: 1,
+        status: 'failed',
+        task_id: 'tracked',
+        investigation_id: 'trace',
+        next_due: null,
+        reason: lookupDiagnostic,
+        updated_at: failedLookup.finished_at,
+      },
+    ],
+    total: 1,
+  });
+  const library = researchLibrarySchema.parse({
+    items: [
+      {
+        investigation_id: 'trace',
+        status: 'failed',
+        reasons: ['recent'],
+        summary: failedLookup.summary,
+        nextEvidence: [lookupDiagnostic.slice(0, 240), incompleteReview, gap],
+      },
+    ],
+    degraded: false,
+    nextOffset: null,
+  });
+  expect(library.items[0]?.nextEvidence).toEqual([gap]);
+  for (const text of [
+    history.items[0]?.summary,
+    objectives.items[0]?.reason,
+    render(<LibraryResults data={library} />),
+  ]) {
+    expect(text).toContain('validation');
+    expect(text).not.toMatch(/unrecognized_keys|artifacts|purpose/);
+  }
+});
+it('retains structured evidence notes and handles legacy summaries without leads', () => {
+  const note =
+    '[{"code":"invalid_population","path":["Klang"],"missing":"study denominator"}]';
+  const saved = researchInvestigationSchema.parse({
+    ...failedLookup,
+    gaps: [...failedLookup.gaps, note],
+  });
+  expect(saved.gaps).toEqual([note]);
+  const library = researchLibrarySchema.parse({
+    items: [
+      {
+        investigation_id: 'trace',
+        status: 'failed',
+        reasons: ['recent'],
+        summary: failedLookup.summary,
+      },
+    ],
+    degraded: false,
+    nextOffset: null,
+  });
+  expect(library.items[0]?.summary).not.toContain('unrecognized_keys');
 });
 it('collapses only task review messages and leaves scientific gaps visible', () => {
   const id = '9f79ffa0-2194-4671-b213-6a2b159d4a59';

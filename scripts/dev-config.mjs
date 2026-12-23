@@ -333,7 +333,7 @@ export function createDevConfig({ root, env = process.env }) {
       effective.HAZE_TASK_STATE_DIR = '.state/sample-mode';
       sources.HAZE_TASK_STATE_DIR = 'sample mode default';
     }
-    credentialKeys = new Set();
+    credentialKeys = new Set(['OPENAI_API_KEY']);
     try {
       const profiles =
         JSON.parse(effective.HAZE_MODEL_ROUTES_JSON || '{}').profiles || {};

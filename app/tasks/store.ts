@@ -709,6 +709,59 @@ export class TaskStore {
       state?.last_handled_event_cursor ?? 0,
     );
   }
+  /** A wait is idle only when no work or human response can advance this run. */
+  idleManagerWait(task: TaskRecord) {
+    const { id, identity, current_run_id: runId, manager } = task;
+    const decision = manager?.decisions.at(-1)?.decision;
+    if (
+      task.status !== 'waiting' ||
+      manager?.run_id !== runId ||
+      manager.upgrade_required ||
+      decision?.action.type !== 'wait' ||
+      decision.run_id !== runId ||
+      decision.generation !== task.generation ||
+      decision.objective_revision !== task.objective_revision ||
+      decision.plan_revision !== manager.plan_revision
+    )
+      return;
+    const assignments = task.assignments.filter((a) => a.run_id === runId);
+    const coordinator = assignments.find(
+      (a) => a.id === manager.coordinator_assignment_id,
+    );
+    if (
+      coordinator?.status !== 'waiting' ||
+      assignments.some(
+        (a) => a !== coordinator && !terminal(a.status) && a.status !== 'stale',
+      ) ||
+      task.questions.some((q) => q.run_id === runId && q.status === 'open') ||
+      this.pendingManagerEvents(id, identity).length ||
+      !this.graph.isIdleManagerWait({
+        task_id: id,
+        run_id: runId,
+        generation: task.generation,
+        objective_revision: task.objective_revision,
+      }) ||
+      this.attempts(id, identity).some(
+        (a) => a.run_id === runId && ['started', 'unknown'].includes(a.status),
+      ) ||
+      this.actions(id, identity).some(
+        (a) => a.run_id === runId && !a.dispatched && !a.rejected,
+      )
+    )
+      return;
+    const { capacity, waits } = this.externalWaits.view(id, identity);
+    if (
+      capacity.wait_reason ||
+      (capacity.queue && capacity.queue.status !== 'removed') ||
+      waits.some(
+        (w) =>
+          w.authority.run_id === runId &&
+          (w.state === 'waiting' || w.state === 'ready'),
+      )
+    )
+      return;
+    return { decision_id: decision.id, reason: decision.action.reason };
+  }
   ensureManager(
     taskId: string,
     runId: string,

@@ -208,7 +208,12 @@ export interface ManagerContext {
     agent: string;
     tools: string[];
   }[];
-  lookups: { id: string; description: string }[];
+  lookups: {
+    id: string;
+    description: string;
+    /** Older checkpoints only supplied descriptions. */
+    input_schema?: Record<string, unknown>;
+  }[];
   assignments: (Pick<
     Assignment,
     'id' | 'role' | 'revision' | 'status' | 'support' | 'usability' | 'error'

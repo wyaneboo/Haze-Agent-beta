@@ -73,7 +73,28 @@ const NVIDIA_API_BASE_URL = 'https://integrate.api.nvidia.com/v1';
 const NVIDIA_DEFAULT_MODEL = 'nvidia/nemotron-3.5-lightning-30b-a3b';
 export const OPENAI_API_BASE_URL = 'https://api.openai.com/v1';
 export function isOpenAILuna(baseUrl: string | null, model: string | null) {
-  return baseUrl === OPENAI_API_BASE_URL && model === 'gpt-6-luna';
+  return (
+    baseUrl?.replace(/\/+$/u, '') === OPENAI_API_BASE_URL &&
+    model === 'gpt-6-luna'
+  );
+}
+
+/** Select a credential name at admission. Saved routes retain that reference. */
+export function directCredentialEnv(
+  env: NodeJS.ProcessEnv,
+  provider: string,
+  baseUrl: string | null,
+  model: string | null,
+) {
+  if (
+    provider === 'openai-compatible' &&
+    isOpenAILuna(baseUrl, model) &&
+    (env.OPENAI_API_KEY?.trim() || !env.HAZE_PROVIDER_API_KEY?.trim())
+  )
+    return 'OPENAI_API_KEY';
+  if (provider === 'nvidia' && !env.HAZE_PROVIDER_API_KEY?.trim())
+    return 'NVIDIA_API_KEY';
+  return 'HAZE_PROVIDER_API_KEY';
 }
 const OVERLOAD_STATUSES = new Set([429, 502, 503, 504]);
 const OVERLOAD_BACKOFF_MS = 4000;
@@ -288,9 +309,13 @@ export function resolveAgentModel(
     env.HAZE_MODEL?.trim() ||
     (provider === 'nvidia' ? NVIDIA_DEFAULT_MODEL : undefined);
   if (!model) throw new Error('HAZE_MODEL is required to run office agents.');
+  const baseUrl =
+    env.HAZE_PROVIDER_BASE_URL?.trim() ||
+    (provider === 'nvidia' ? NVIDIA_API_BASE_URL : undefined);
+  const luna =
+    provider === 'openai-compatible' && isOpenAILuna(baseUrl ?? null, model);
   const apiKey =
-    env.HAZE_PROVIDER_API_KEY?.trim() ||
-    (provider === 'nvidia' ? env.NVIDIA_API_KEY?.trim() : undefined) ||
+    env[directCredentialEnv(env, provider, baseUrl ?? null, model)]?.trim() ||
     '';
   if (
     !apiKey &&
@@ -299,16 +324,12 @@ export function resolveAgentModel(
     throw new Error(
       provider === 'nvidia'
         ? 'NVIDIA_API_KEY or HAZE_PROVIDER_API_KEY is required to run office agents.'
-        : 'HAZE_PROVIDER_API_KEY is required to run office agents.',
+        : luna
+          ? 'OPENAI_API_KEY or HAZE_PROVIDER_API_KEY is required to run office agents.'
+          : 'HAZE_PROVIDER_API_KEY is required to run office agents.',
     );
   }
-  const baseUrl =
-    env.HAZE_PROVIDER_BASE_URL?.trim() ||
-    (provider === 'nvidia' ? NVIDIA_API_BASE_URL : undefined);
   const url = completionUrl(baseUrl);
-  const luna =
-    provider === 'openai-compatible' &&
-    isOpenAILuna(baseUrl?.replace(/\/+$/u, '') ?? null, model);
 
   const completeWithReceipt = async (
     input: AgentModelInput,

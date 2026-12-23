@@ -4,6 +4,7 @@ import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { it, expect, afterEach, vi } from 'vitest';
+import { createExecutionRegistry } from '../../app/composition.js';
 import { createTaskHandler } from '../../app/tasks/http.js';
 import type { TaskRecord } from '../../app/contracts/tasks.js';
 import type { AttemptRecord } from '../../app/tasks/store.js';
@@ -29,7 +30,12 @@ afterEach(async () => {
   for (const action of cleanup.splice(0).reverse()) await action();
 });
 async function setup(
-  options: { run?: boolean; env?: NodeJS.ProcessEnv; directory?: string } = {},
+  options: {
+    run?: boolean;
+    env?: NodeJS.ProcessEnv;
+    directory?: string;
+    registry?: ReturnType<typeof createExecutionRegistry>;
+  } = {},
 ) {
   const directory =
     options.directory ?? (await mkdtemp(join(tmpdir(), 'haze-research-')));
@@ -40,6 +46,7 @@ async function setup(
     stateDirectory: directory,
     mode: 'fixture',
     env: options.env ?? {},
+    ...(options.registry ? { registry: options.registry } : {}),
     ...(!options.run
       ? {
           dispatchTask: (id: string) => {
@@ -714,6 +721,140 @@ it('enforces the latest budget and slot limit on automatic and individual resume
     }),
   );
   expect(service.status(repo).active).toBe(0);
+});
+
+async function idleResearch() {
+  const registry = createExecutionRegistry({ mode: 'fixture', env: {} });
+  const manager = registry.agents.get('Manager')!;
+  const reason = 'Wait for additional evidence after review.';
+  registry.agents.set('Manager', {
+    ...manager,
+    fixtureDecision(context) {
+      const decision = manager.fixtureDecision!(context);
+      if (decision.action.type === 'finalize')
+        decision.action = { type: 'wait', reason };
+      return decision;
+    },
+  });
+  const api = await setup({ run: true, registry });
+  const { runtime } = api.handler;
+  const service = runtime.extension('research')!.service as ResearchCoordinator;
+  const repo = service.repository(localTaskIdentity);
+  // Reserve the whole pool for the first attempt until the operator skips it.
+  runtime.store.transaction(() =>
+    service.configure(repo, 1, {
+      ...defaults,
+      concurrency: 1,
+      daily: { model_calls: 40, tool_calls: 40, searches: 40 },
+    }),
+  );
+  expect((await api.control('start', 2)).status).toBe(200);
+  const first = repo.open()[0]!;
+  const read = () => runtime.store.read(first.task_id, localTaskIdentity);
+  await expect
+    .poll(
+      () => {
+        const active = runtime.store.graph
+          .pending()
+          .some((j) => j.run_id === first.run_id);
+        return !active && read().status === 'waiting';
+      },
+      { timeout: 15000 },
+    )
+    .toBe(true);
+  service.tick(localTaskIdentity);
+  const task = read();
+  expect(task.manager?.decisions.at(-1)?.decision.action).toEqual({
+    type: 'wait',
+    reason,
+  });
+  const status = await api.get();
+  expect(repo.open().map((i) => i.id)).toEqual([first.id]);
+  expect(status.backlog).toBeGreaterThan(0);
+  const work = status.owned_work.find((w) => w.task_id === first.task_id)!;
+  expect(work.advance).toEqual({
+    reason,
+    investigation_id: first.id,
+    run_id: first.run_id,
+    expected_state_revision: task.state_revision,
+    decision_id: task.manager!.decisions.at(-1)!.decision.id,
+  });
+  const request = {
+    schema_version: 'haze.research.advance.v1' as const,
+    expected_revision: status.revision,
+    task_id: first.task_id,
+    investigation_id: first.id,
+    run_id: first.run_id,
+    expected_state_revision: task.state_revision,
+    decision_id: work.advance!.decision_id,
+  };
+  return { api, runtime, service, repo, first, read, task, request };
+}
+
+it('checks for pending work again before acting on an idle Manager wait', async () => {
+  const { api, runtime, service, repo, task, request } = await idleResearch();
+  const { store } = runtime;
+  const pending = structuredClone(task);
+  const specialist = pending.assignments.find((a) => a.role !== 'Manager')!;
+  for (const status of ['queued', 'running', 'waiting', 'paused'] as const) {
+    specialist.status = status;
+    expect(store.idleManagerWait(pending)).toBeUndefined();
+  }
+  specialist.status = 'completed';
+  pending.questions.push({
+    id: randomUUID(),
+    run_id: task.current_run_id,
+    task_id: task.id,
+    objective_revision: task.objective_revision,
+    question: 'Which period?',
+    kind: 'human',
+    status: 'open',
+    created_at: task.created_at,
+  });
+  expect(store.idleManagerWait(pending)).toBeUndefined();
+
+  // A late event can queue a wakeup while the task still says waiting.
+  store.appendEvent(
+    task.id,
+    'artifact_saved',
+    'Runtime',
+    'New evidence arrived.',
+  );
+  expect(service.status(repo).owned_work[0]?.advance).toBeUndefined();
+  expect((await api.post('advance', request)).status).toBe(409);
+  expect(repo.byTask(task.id)?.skipped_by_operator).toBeUndefined();
+});
+
+it('allows an operator to skip only the exact idle Manager wait and check the next scheduled task once', async () => {
+  const { api, repo, first, read, task, request } = await idleResearch();
+  for (const change of [
+    { decision_id: randomUUID() },
+    { run_id: randomUUID() },
+    { investigation_id: randomUUID() },
+    { expected_state_revision: task.state_revision + 1 },
+    { expected_revision: request.expected_revision - 1 },
+  ])
+    expect((await api.post('advance', { ...request, ...change })).status).toBe(
+      409,
+    );
+  expect(read().status).toBe('waiting');
+  const receipt = await api.post('advance', request, 'advance-idle');
+  expect(receipt.status).toBe(200);
+  expect(
+    await (await api.post('advance', request, 'advance-idle')).json(),
+  ).toEqual(await receipt.json());
+  expect((await api.post('advance', request)).status).toBe(409);
+  expect(read().status).toBe('cancelled');
+  const ended = repo.byTask(first.task_id)!;
+  expect(ended.finished_at).toBeTruthy();
+  expect(ended.current).toBe(false);
+  expect(ended.summary).toMatch(/skipped by (the )?operator/i);
+  expect(ended.sources.length).toBeGreaterThan(0);
+  expect(repo.state().state).toBe('running');
+  expect(repo.objective(first.objective_id).ongoing).toBe(true);
+  expect(repo.objective(first.objective_id).next_due).toBeTruthy();
+  expect(repo.open()).toHaveLength(1);
+  expect(repo.open()[0]!.objective_id).not.toBe(first.objective_id);
 });
 
 it('settles a temporary reservation and keeps a cancelled investigation closed', async () => {

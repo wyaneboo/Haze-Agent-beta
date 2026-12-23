@@ -35,18 +35,18 @@ See the [task engine guide](docs/orchestration/general-engine.md) and [LangGraph
 
 ## 4. Tech stack
 
-| Component            | Technology                                                                                   |
-| -------------------- | -------------------------------------------------------------------------------------------- |
-| Application and API  | TypeScript, Node.js, shared local HTTP APIs                                                  |
-| Frontend             | React, Vite                                                                                  |
-| Orchestration        | LangGraph Manager and specialist workflows                                                   |
-| Contracts            | Zod; `haze.task.request.v3` and related schemas                                              |
-| Persistence          | SQLite task/World Model records and separate execution checkpoints                           |
-| External evidence    | Zetaris REST API and registered source collectors                                            |
-| Model inference      | Nightshift with NVIDIA Nemotron; direct NVIDIA and OpenAI-compatible adapters also supported |
-| Reference components | Checksum-pinned Meterless starter, H-MEM and World Model sources                             |
-| Logging              | Durable SQLite task events; offline example JSONL traces in `logs/`                          |
-| Containers           | Docker Compose for Zetaris; root Dockerfile for the offline metadata example                 |
+| Component            | Technology                                                                         |
+| -------------------- | ---------------------------------------------------------------------------------- |
+| Application and API  | TypeScript, Node.js, shared local HTTP APIs                                        |
+| Frontend             | React, Vite                                                                        |
+| Orchestration        | LangGraph Manager and specialist workflows                                         |
+| Contracts            | Zod; `haze.task.request.v3` and related schemas                                    |
+| Persistence          | SQLite task/World Model records and separate execution checkpoints                 |
+| External evidence    | Zetaris REST API and registered source collectors                                  |
+| Model inference      | OpenAI GPT-6 Luna for all five roles, with optional NVIDIA and Nightshift adapters |
+| Reference components | Checksum-pinned Meterless starter, H-MEM and World Model sources                   |
+| Logging              | Durable SQLite task events; offline example JSONL traces in `logs/`                |
+| Containers           | Docker Compose for Zetaris; root Dockerfile for the offline metadata example       |
 
 ## 5. Setup
 
@@ -60,7 +60,7 @@ npm --prefix frontend ci
 
 On PowerShell, use `Copy-Item .env.example .env`. Keep `.env` private and use your own credentials; server keys must stay out of browser `VITE_*` variables.
 
-Configure the Zetaris image references, `POSTGRES_PASSWORD` and `ZETARIS_ADMIN_PASSWORD` using the [platform guide](app/adapters/zetaris/zetaris-platform/README.md). For direct NVIDIA inference, set `HAZE_PROVIDER=nvidia`, supply `NVIDIA_API_KEY` and clear `HAZE_PROVIDER_BASE_URL`. The template defaults to a local Nightshift runtime, which needs configured model access. Provider and role-routing settings are in [.env.example](.env.example).
+Configure the Zetaris image references, `POSTGRES_PASSWORD` and `ZETARIS_ADMIN_PASSWORD` using the [platform guide](app/adapters/zetaris/zetaris-platform/README.md). Set `OPENAI_API_KEY` in the server's `.env`. The [configuration template](.env.example) selects GPT-6 Luna for ordinary chat, tracked tasks and both research modes. Model calls send task context to OpenAI and may incur charges. Restart the backend after changing routes. Existing runs retain the routes they were assigned when they started.
 
 Live PM2.5 retrieval also needs `ZETARIS_API_KEY` and published evidence snapshots; follow the [source guide](docs/evidence/pm25-evidence-source.md) or [historical comparison workflow](docs/guides/historical-haze-comparison.md). Tasks read published data rather than refreshing it automatically.
 
@@ -88,6 +88,8 @@ npm run tasks:serve
 One application process can own a state directory. Stop the dev server first or set a different `HAZE_TASK_STATE_DIR`, which overrides `STATE_DIR`. The default is `.state/general-v2`; incompatible existing state fails without modification. See [sample mode](#7-sample-mode) to run without live services.
 
 ## 6. Usage
+
+See [how research agents communicate](docs/orchestration/research-agent-communication.md) for each role's inputs, outputs, model calls and evidence checks.
 
 In Manager chat, start a tracked task by sending `@task` followed by your objective, such as `@task Investigate PM2.5 for Klang during 2026-10-24 to 2026-10-25`. Ask questions normally for chat replies or lookups. You can import text, Markdown, CSV or JSON as source material for a task. Use `/damage-account` for scoped accounts from compatible retained accounting evidence. The account reports missing inputs explicitly.
 

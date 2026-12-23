@@ -171,6 +171,7 @@ function decisionFeedback(invalid: InvalidOutput, correction = 1) {
           ? 'Copy each full artifact ref (id, version, sha256) from supplied canonical refs. Never infer a hash.'
           : [
                 'invalid_decision_schema',
+                'invalid_lookup_input',
                 'invalid_source_citation',
                 'exact_templates_required',
                 'fixed_plan',
@@ -771,19 +772,55 @@ function knownInvalidOutput(
   };
 }
 
+function lookupFeedback(
+  decision: ManagerDecision,
+  services: ManagerServices,
+): InvalidOutput | null {
+  const { action } = decision;
+  if (action.type !== 'lookup') return null;
+  const schema = services.lookupInputSchema?.(action.tool);
+  // Preserve the runtime's tool_denied outcome for unauthorized calls.
+  if (!schema) return null;
+  if (!services.context.lookups.some((lookup) => lookup.id === action.tool))
+    return {
+      code: 'invalid_lookup_input',
+      message:
+        'This lookup is unavailable. Choose an advertised action and return the full decision with unchanged checkpoint values. Inspect unread artifacts or finalize with the remaining evidence gaps when appropriate.',
+    };
+  const parsed = schema.safeParse(action.input);
+  if (parsed.success) return null;
+  const field = (key: PropertyKey) =>
+    /^[\w.-]{1,48}$/u.test(String(key)) ? String(key) : '(field)';
+  const issues = parsed.error.issues.slice(0, 4).map((issue) => {
+    const path = ['action.input', ...issue.path.slice(0, 3).map(field)].join(
+      '.',
+    );
+    return issue.code === 'unrecognized_keys'
+      ? `${path} has unsupported fields ${issue.keys.slice(0, 4).map(field).join(', ')}`
+      : `${path} (${issue.code})`;
+  });
+  return {
+    code: 'invalid_lookup_input',
+    message: `Invalid input for ${action.tool}. ${issues.join('. ')}. No lookup ran. Return the complete decision at this checkpoint. Match the tool's lookups[].input_schema. Use inspect for unread task artifacts or finalize with remaining evidence gaps if appropriate.`,
+  };
+}
+
 function candidate(
   text: string,
-  context: ManagerContext,
+  services: ManagerServices,
 ):
   | { ok: true; decision: ManagerDecision }
   | { ok: false; invalid: InvalidOutput; schemaError?: unknown } {
+  const { context } = services;
   const value = parseContractJson(text);
   try {
     const decision = withoutReviewReferences(
       parseDecision(value, context),
       context,
     );
-    const invalid = knownInvalidOutput(decision, context);
+    const invalid =
+      knownInvalidOutput(decision, context) ??
+      lookupFeedback(decision, services);
     return invalid ? { ok: false, invalid } : { ok: true, decision };
   } catch (error) {
     const parsed = managerDecisionSchema.safeParse(value);
@@ -870,7 +907,7 @@ export async function decide(
     // Only received invalid output can change the next prompt. Provider failures,
     // unknown outcomes and stale checkpoints propagate without another call.
     const completion = await services.model(input);
-    const proposal = candidate(completion.text, context);
+    const proposal = candidate(completion.text, services);
     if (proposal.ok) return proposal.decision;
     const { invalid } = proposal;
     const issue = `${invalid.code}:${invalid.message}`;

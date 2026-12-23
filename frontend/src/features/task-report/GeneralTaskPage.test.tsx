@@ -92,6 +92,25 @@ describe('general task reports', () => {
     expect(markup).not.toContain('World Model');
   });
 
+  it('explains a saved validation failure without showing the issue array', () => {
+    const run = taskRun();
+    const message = JSON.stringify([
+      {
+        code: 'unrecognized_keys',
+        keys: ['artifacts', 'purpose'],
+        path: [],
+        message: 'Unrecognized keys',
+      },
+    ]);
+    run.status = 'failed';
+    run.statusText = message;
+    run.task!.record!.status = 'failed';
+    run.task!.record!.error = { code: 'execution_failed', message };
+    const markup = render(run);
+    expect(markup).toMatch(/validation/i);
+    expect(markup).not.toContain('unrecognized_keys');
+  });
+
   it('keeps saved server failure and partial results visible after observation ends', () => {
     const run = taskRun();
     run.status = 'failed';

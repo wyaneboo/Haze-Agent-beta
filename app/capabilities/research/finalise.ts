@@ -1,5 +1,9 @@
 import { isDeepStrictEqual } from 'node:util';
 import type { TaskRecord } from '../../contracts/tasks.js';
+import {
+  incompleteAssessment,
+  researchFailure,
+} from '../../contracts/research-failure.js';
 import type { Artifact, ArtifactRef } from '../../contracts/artifacts.js';
 import type { TaskRuntimeExtensionHost } from '../../orchestration/ports.js';
 import { contractHash } from '../../contracts/json.js';
@@ -591,11 +595,12 @@ export function finalise(
     prior.status = 'no_progress';
   item.status =
     task.status === 'completed' ? (assessment?.status ?? 'gap') : task.status;
+  const failure = researchFailure(task.status, task.error);
+  if (failure) item.failure = failure;
   item.gaps = [
     ...new Set([
       ...(assessment?.gaps ?? []),
       ...(task.result?.next_requirements ?? []),
-      ...(task.error ? [task.error.message] : []),
       ...(!scientificReviewCurrent
         ? ['The scientific review has expired. Renew it before reuse.']
         : []),
@@ -609,11 +614,7 @@ export function finalise(
             'The review did not preserve the original objections and required checks.',
           ]
         : []),
-      ...(!assessment
-        ? [
-            'The exact assessment and independent review were not both completed.',
-          ]
-        : []),
+      ...(!assessment && !failure ? [incompleteAssessment] : []),
       ...(!eligible
         ? [
             'An input, permission or objective revision changed. This result is historical.',
@@ -666,7 +667,9 @@ export function finalise(
     (task.mode === 'fixture' ? 'Synthetic exercise · ' : '') +
     objective.question.slice(0, 340) +
     ' — ' +
-    explanation
+    (item.skipped_by_operator
+      ? 'Skipped by the operator while the Manager was waiting with no pending work.'
+      : (failure?.message ?? explanation))
   ).slice(0, 900);
   if (!item.current && task.status === 'completed' && !eligible)
     item.status = 'superseded';
@@ -865,7 +868,9 @@ export function finalise(
             item.resolution.activity;
           objective.next_due = iso(now);
         }
-      } else objective.reason = item.gaps[0] ?? 'Investigation concluded';
+      } else
+        objective.reason =
+          failure?.message ?? item.gaps[0] ?? 'Investigation concluded';
     }
     repo.saveObjective(objective);
   }

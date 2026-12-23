@@ -2,11 +2,13 @@ import { useEffect, useState } from 'react';
 import { z } from 'zod';
 import type { ArtifactRef } from '../../../../app/contracts/artifacts.ts';
 import {
+  researchAdvanceSchema,
   researchControlSchema,
   researchPairedUpdateSchema,
   researchSettingsRequestSchema,
   researchPromoteSchema,
   researchReplaceSchema,
+  type ResearchAdvance,
   type ResearchReplacement,
   type Settings,
 } from '../../../../app/contracts/research.ts';
@@ -139,6 +141,33 @@ export async function startPairedUpdate(
 }
 
 export type Replacement = Omit<ResearchReplacement, 'schema_version'>;
+export type Advance = Omit<ResearchAdvance, 'schema_version'>;
+
+/** A waiting label alone can also mean an open question or a pending call. */
+export function advanceFor(
+  status: Status,
+  taskId: string,
+  investigationId?: string | null,
+) {
+  const work = status.owned_work?.find((row) => row.task_id === taskId);
+  if (
+    !work?.advance ||
+    status.state !== 'running' ||
+    work.status !== 'waiting' ||
+    work.parked ||
+    status.remote_pending.includes(taskId) ||
+    (investigationId !== undefined &&
+      investigationId !== work.advance.investigation_id)
+  )
+    return;
+  const { reason, ...target } = work.advance;
+  const payload: Advance = {
+    expected_revision: status.revision,
+    task_id: taskId,
+    ...target,
+  };
+  return { id: 'research-wait-' + target.investigation_id, reason, payload };
+}
 
 /** A changed call, question or scheduler state must close the previous review. */
 export function replacementFor(status: Status, task_id: string) {
@@ -170,13 +199,14 @@ type Operation = { expected_revision: number } & (
   | { settings: Settings }
   | { action: Action }
   | { objectiveId: string }
+  | Advance
   | Replacement
 );
 /** Only an unchanged retry may reuse a receipt. */
 export class ResearchIntent {
   private previous?: { body: string; path: string; key: string };
   async send(
-    operation: 'settings' | 'control' | 'promote' | 'replace',
+    operation: 'settings' | 'control' | 'promote' | 'replace' | 'advance',
     input: Operation,
   ) {
     const { expected_revision } = input;
@@ -189,6 +219,7 @@ export class ResearchIntent {
       settings: researchSettingsRequestSchema,
       promote: researchPromoteSchema,
       replace: researchReplaceSchema,
+      advance: researchAdvanceSchema,
     }[operation];
     const parsed = schema.safeParse({
       schema_version: `haze.research.${operation}.v1`,

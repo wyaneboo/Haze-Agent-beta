@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
+import { projectFailure } from '../../contracts/research-failure.js';
 import type {
+  ResearchAdvance,
   ResearchPairedUpdate,
   ResearchReplacement,
 } from '../../contracts/research.js';
@@ -37,6 +39,7 @@ import {
   ResearchRepository,
   type Objective,
   type Investigation,
+  type Researcher,
   type Page,
 } from './repository.js';
 import {
@@ -287,7 +290,11 @@ export class ResearchCoordinator {
     }
     await this.rebuilding;
   }
-  private changeTask(task: TaskRecord, action: 'pause' | 'resume' | 'cancel') {
+  private changeTask(
+    task: TaskRecord,
+    action: 'pause' | 'resume' | 'cancel',
+    reason = 'Autonomous research ' + action,
+  ) {
     this.changing = true;
     try {
       return this.host.controlTask(
@@ -299,7 +306,7 @@ export class ResearchCoordinator {
           expected_generation: task.generation,
           expected_state_revision: task.state_revision,
           expected_objective_revision: task.objective_revision,
-          reason: 'Autonomous research ' + action,
+          reason,
         },
         'research-control-' + randomUUID(),
         task.identity,
@@ -508,6 +515,83 @@ export class ResearchCoordinator {
       repo.saveState(state);
       return nextTaskDeadline;
     });
+  }
+  private advanceTarget(
+    repo: ResearchRepository,
+    state: Researcher,
+    item: Investigation,
+  ) {
+    if (
+      state.state !== 'running' ||
+      !item.owned ||
+      item.status !== 'waiting' ||
+      item.parked ||
+      item.finished_at ||
+      item.remote_pending ||
+      item.generation !== state.generation ||
+      this.blocked()
+    )
+      return;
+    const now = this.clock();
+    const objective = repo.objective(item.objective_id);
+    if (
+      !objective.ongoing ||
+      objective.investigation_id !== item.id ||
+      objective.revision !== item.objective_revision ||
+      resolutionExpired(item.resolution, now)
+    )
+      return;
+    const task = this.host.readTask(item.task_id, identityOf(repo));
+    if (
+      task.current_run_id !== item.run_id ||
+      task.objective_revision !== item.task_revision ||
+      Date.parse(task.limits.deadline) <= now
+    )
+      return;
+    const wait = this.host.store.idleManagerWait(task);
+    if (!wait) return;
+    return {
+      task,
+      target: {
+        investigation_id: item.id,
+        run_id: item.run_id,
+        expected_state_revision: task.state_revision,
+        ...wait,
+      },
+    };
+  }
+  advance(repo: ResearchRepository, input: ResearchAdvance) {
+    // Recheck the exact wait inside the mutation transaction. A specialist or
+    // external result may have arrived since the operator saw the button.
+    const state = repo.state();
+    const item = repo.byTask(input.task_id);
+    const current = item && this.advanceTarget(repo, state, item);
+    if (
+      !item ||
+      !current ||
+      input.expected_revision !== state.revision ||
+      input.investigation_id !== current.target.investigation_id ||
+      input.run_id !== current.target.run_id ||
+      input.expected_state_revision !==
+        current.target.expected_state_revision ||
+      input.decision_id !== current.target.decision_id
+    )
+      conflict(
+        'This wait has changed or work is pending. Refresh the research workspace.',
+      );
+    this.changeTask(
+      current.task,
+      'cancel',
+      'Operator skipped an idle Manager wait to check the next scheduled task.',
+    );
+    item.skipped_by_operator = true;
+    repo.saveAttempt(item);
+    state.revision++;
+    repo.saveState(state);
+    this.reconcile(repo);
+    // Keep normal due times, provider backoff, permissions and daily limits.
+    this.host.afterCommit(() => this.tick(identityOf(repo)));
+    return { revision: state.revision, state: state.state, skipped: item.id };
   }
   private replacementTarget(
     repo: ResearchRepository,
@@ -775,14 +859,17 @@ export class ResearchCoordinator {
       defaults,
       categories: allocation(state.settings),
       active,
-      owned_work: owned
-        .slice(0, 20)
-        .map(({ task_id, category, status, parked }) => ({
+      owned_work: owned.slice(0, 20).map((item) => {
+        const { task_id, category, status, parked } = item;
+        const advance = this.advanceTarget(repo, state, item)?.target;
+        return {
           task_id,
           category,
           status,
           parked,
-        })),
+          ...(advance ? { advance } : {}),
+        };
+      }),
       backlog: due.filter((d) => Date.parse(d.next_due!) <= now).length,
       next_due:
         state.state === 'running' && Number.isFinite(next)
@@ -1578,6 +1665,16 @@ export class ResearchCoordinator {
     repo: ResearchRepository,
     item: T,
   ) {
+    if (
+      !item.failure &&
+      (item.status === 'failed' || item.status === 'timed_out')
+    ) {
+      const task = this.host.readTask(item.task_id, identityOf(repo));
+      projectFailure(
+        item,
+        task.current_run_id === item.run_id ? task.error : undefined,
+      );
+    }
     if (!item.current) return item;
     const objective = repo.objective(item.objective_id);
     if (

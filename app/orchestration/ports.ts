@@ -439,6 +439,8 @@ export interface AgentDefinition {
 }
 export interface ManagerServices {
   readonly context: ManagerContext;
+  /** Runtime-only validation. Never serialize executable schemas into model context. */
+  lookupInputSchema?(id: string): z.ZodType | undefined;
   model(context: unknown): Promise<AgentModelCompletion>;
 }
 export type { ManagerContext } from '../contracts/manager.js';

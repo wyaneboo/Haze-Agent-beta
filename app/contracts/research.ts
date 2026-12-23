@@ -74,6 +74,19 @@ export const researchControlSchema = z.strictObject({
   expected_revision,
   action: z.enum(['start', 'stop', 'pause', 'resume']),
 });
+export const researchAdvanceTarget = z.object({
+  investigation_id: z.uuid(),
+  run_id: z.uuid(),
+  expected_state_revision: expected_revision,
+  decision_id: z.string().min(1).max(128),
+});
+export const researchAdvanceSchema = z.strictObject({
+  schema_version: z.literal('haze.research.advance.v1'),
+  expected_revision,
+  task_id: z.uuid(),
+  ...researchAdvanceTarget.shape,
+});
+export type ResearchAdvance = z.infer<typeof researchAdvanceSchema>;
 export const researchSettingsRequestSchema = z.strictObject({
   schema_version: z.literal('haze.research.settings.v1'),
   expected_revision,
